@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Flag, Trash2 } from "lucide-react";
 import { FadeIn } from "@/components/FadeIn";
+import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
 import { resolveIdNumber } from "@/lib/idNumber";
 import type { ItemFlag } from "@/services/itemService";
@@ -123,7 +124,7 @@ function buildCanonicalFacts(report: AdminReport): ReviewFactRow[] {
     {
       id: "color",
       label: "Primary color",
-      value: report.color?.trim() || "Not specified",
+      value: <ColorValue value={report.color} fallback="Not specified" />,
     },
     {
       id: "location",

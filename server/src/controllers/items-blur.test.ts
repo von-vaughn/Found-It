@@ -19,7 +19,9 @@ describe('Secure Item Image Blurring & Role-Based Delivery', () => {
     assert.ok(catRes.rows[0], 'A category should exist in the database');
     categoryId = catRes.rows[0].id;
 
-    const userRes = await pool.query<{ id: string }>('SELECT id FROM "user" LIMIT 1');
+    const userRes = await pool.query<{ id: string }>(
+      'SELECT id FROM "user" WHERE is_active = TRUE LIMIT 1',
+    );
     assert.ok(userRes.rows[0], 'A user should exist in the database');
     testUserId = userRes.rows[0].id;
 

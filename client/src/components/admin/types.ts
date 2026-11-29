@@ -41,7 +41,9 @@ export interface AdminReport {
   color: string;
   reportedBy: string;
   reporterEmail: string;
+  reporterContact?: string;
   reporterSchoolId?: string;
+  reporterIsWalkIn?: boolean;
   resolvedBy?: string;
   resolvedByEmail?: string;
   resolvedBySchoolId?: string;

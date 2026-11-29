@@ -19,6 +19,7 @@ import { selectRelatedItems } from "@/components/school_user/relatedItems";
 import { ReportPostDialog } from "@/components/school_user/ReportPostDialog";
 import { formatCategoryLabel } from "@/hooks/useCategories";
 import { EMPTY_ITEMS } from "@/data/mockItems";
+import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
 import { useAuth } from "@/context/useAuth";
 import {
@@ -559,8 +560,8 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
               {item.color && (
                 <div className="min-w-0 py-3">
                   <dt className="font-bold text-neutral-900 dark:text-neutral-100">Primary color</dt>
-                  <dd className="mt-1 capitalize text-neutral-500 dark:text-neutral-400">
-                    {item.color}
+                  <dd className="mt-1 text-neutral-500 dark:text-neutral-400">
+                    <ColorValue value={item.color} />
                   </dd>
                 </div>
               )}
@@ -689,8 +690,8 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
                                 <dt className="text-[11px] text-neutral-400 dark:text-neutral-500">
                                   Primary color
                                 </dt>
-                                <dd className="mt-1 font-semibold capitalize text-neutral-900 dark:text-neutral-100">
-                                  {claim.color?.trim() || "Not provided"}
+                                <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
+                                  <ColorValue value={claim.color} />
                                 </dd>
                               </div>
                               <div className="bg-white px-3 py-3 dark:bg-neutral-900">

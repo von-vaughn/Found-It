@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
 import type { Item } from "@/data/mockItems";
+import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
 import { formatCategoryLabel } from "@/hooks/useCategories";
 import { parseItemEventDate } from "@/lib/date";
@@ -131,8 +132,8 @@ export const ItemModal: React.FC<ItemModalProps> = ({ item, onClose }) => {
               {item.color && (
                 <div className="min-w-0 py-3">
                   <dt className="font-bold text-neutral-900 dark:text-neutral-100">Primary color</dt>
-                  <dd className="mt-1 capitalize text-neutral-500 dark:text-neutral-400">
-                    {item.color}
+                  <dd className="mt-1 text-neutral-500 dark:text-neutral-400">
+                    <ColorValue value={item.color} />
                   </dd>
                 </div>
               )}

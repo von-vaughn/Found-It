@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { env } from '../config/env';
 import type { SafeUser } from '../types/roles';
 import {
-  createUser,
   findUserByEmail,
   findUserById,
   findUserWithHashByEmail,
@@ -13,6 +12,11 @@ import {
   setUserVerified,
   updateUserPassword,
 } from '../repositories/user.repository';
+import {
+  completePendingRegistration,
+  refreshPendingOtp,
+  upsertPendingRegistration,
+} from '../repositories/pending-registration.repository';
 import {
   findRefreshTokenRecord,
   revokeAllUserTokens,
@@ -94,16 +98,24 @@ const loginSchema = z
   })
   .strict();
 
+const registrationTokenSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-f0-9]{64}$/i, 'Invalid registration session')
+  .optional();
+
 const verifyEmailSchema = z
   .object({
     email: z.string().trim().toLowerCase().email('Invalid email address'),
     otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+    registrationToken: registrationTokenSchema,
   })
   .strict();
 
 const resendOtpSchema = z
   .object({
     email: z.string().trim().toLowerCase().email('Invalid email address'),
+    registrationToken: registrationTokenSchema,
   })
   .strict();
 
@@ -193,7 +205,8 @@ export async function checkEmail(req: Request, res: Response): Promise<void> {
   }
   const { email } = parsed.data;
   const existing = await findUserByEmail(email);
-  if (existing) {
+  // Unverified legacy rows do not hold the address; the inbox owner can still sign up.
+  if (existing?.isVerified) {
     res.status(409).json({
       available: false,
       message: 'An account with this email already exists.',
@@ -208,7 +221,9 @@ export async function checkEmail(req: Request, res: Response): Promise<void> {
 
 /**
  * POST /api/auth/register — public.
- * Registers a new school user. Duplicate emails already existing in the system are rejected.
+ * Stages a school user sign-up in pending_registration and emails an OTP. No
+ * row is written to "user" until the OTP proves ownership of the inbox, and
+ * re-registering an unverified email replaces the earlier attempt.
  */
 export async function register(req: Request, res: Response): Promise<void> {
   const parsed = registerSchema.safeParse(req.body);
@@ -218,9 +233,8 @@ export async function register(req: Request, res: Response): Promise<void> {
   }
   const { name, email, schoolId, password } = parsed.data;
 
-  // Duplicate email check: duplicate emails already existing within the system are strictly not allowed
   const existing = await findUserByEmail(email);
-  if (existing) {
+  if (existing?.isVerified) {
     res.status(409).json({ message: 'An account with this email already exists.' });
     return;
   }
@@ -229,37 +243,39 @@ export async function register(req: Request, res: Response): Promise<void> {
   const firstName = firstNameRaw;
   const lastName = restRaw.join(' ') || firstName;
 
-  const passwordHash = await hashPassword(password);
+  const otp = generateOtp();
+  const staged = await upsertPendingRegistration({
+    email,
+    firstName,
+    lastName,
+    schoolId,
+    passwordHash: await hashPassword(password),
+    otp,
+    otpExpiresAt: otpExpiryDate(),
+  });
 
-  let user: SafeUser;
-  try {
-    user = await createUser({
-      firstName,
-      lastName,
-      email,
-      schoolId,
-      passwordHash,
-      role: 'school_user',
-      isVerified: false,
+  if (!staged.ok) {
+    res.status(429).json({
+      message:
+        staged.reason === 'locked'
+          ? 'Too many failed attempts for this email. Try again in an hour.'
+          : 'A verification code was just sent to this email. Please wait a minute and try again.',
     });
-  } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
-      res.status(409).json({ message: 'An account with this email already exists.' });
-      return;
-    }
-    throw error;
+    return;
   }
 
-  const otp = generateOtp();
-  await storeOtp(user.id, otp, otpExpiryDate());
-  void dispatchOtpEmail(user.email, otp, user.name);
+  void dispatchOtpEmail(email, otp, firstName);
 
-  res.status(200).json(GENERIC_OTP_RESPONSE);
+  res.status(200).json({ ...GENERIC_OTP_RESPONSE, registrationToken: staged.registrationToken });
+}
+
+function issueSession(res: Response, user: SafeUser, message: string): Promise<void> {
+  const accessToken = signAccessToken(user);
+  const refreshToken = signRefreshToken(user);
+  return storeRefreshToken(user.id, refreshToken, refreshExpiryDate()).then(() => {
+    setRefreshTokenCookie(res, refreshToken);
+    res.json({ message, user, accessToken });
+  });
 }
 
 /** POST /api/auth/verify-email — public. Verifies OTP and issues host-only cookie. */
@@ -269,6 +285,31 @@ export async function verifyEmail(req: Request, res: Response): Promise<void> {
     zodError(res, parsed.error);
     return;
   }
+
+  // Staged sign-up: the account is created only now, after the OTP matches.
+  if (parsed.data.registrationToken) {
+    const completed = await completePendingRegistration({
+      email: parsed.data.email,
+      registrationToken: parsed.data.registrationToken,
+      otp: parsed.data.otp,
+    });
+    if (!completed.ok) {
+      if (completed.reason === 'locked') {
+        res.status(429).json({ message: 'Verification locked due to too many failed attempts. Try again in an hour.' });
+        return;
+      }
+      if (completed.reason === 'exists') {
+        res.status(409).json({ message: 'An account with this email already exists. Please sign in.' });
+        return;
+      }
+      res.status(400).json({ message: GENERIC_OTP_ERROR });
+      return;
+    }
+    await issueSession(res, completed.user, 'Email verified successfully.');
+    return;
+  }
+
+  // Legacy path for unverified accounts created before staged sign-ups.
   const user = await findUserByEmail(parsed.data.email);
   // Unknown, already-verified, and bad-code cases are indistinguishable on purpose:
   // this endpoint is public, so any status difference enumerates the account list.
@@ -310,6 +351,21 @@ export async function resendOtp(req: Request, res: Response): Promise<void> {
   }
   // Always the same 200 body: a 429 here would tell an attacker that the address
   // exists and is unverified. Cooldowns are enforced by silently not sending.
+  if (parsed.data.registrationToken) {
+    const otp = generateOtp();
+    const refreshed = await refreshPendingOtp({
+      email: parsed.data.email,
+      registrationToken: parsed.data.registrationToken,
+      otp,
+      otpExpiresAt: otpExpiryDate(),
+    });
+    if (refreshed.sent) {
+      void dispatchOtpEmail(parsed.data.email, otp, refreshed.firstName ?? '');
+    }
+    res.status(200).json(GENERIC_OTP_RESPONSE);
+    return;
+  }
+
   const user = await findUserByEmail(parsed.data.email);
   if (user && !user.isVerified) {
     const eligibility = await checkResendEligibility(user.id);

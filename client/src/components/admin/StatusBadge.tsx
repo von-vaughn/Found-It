@@ -9,6 +9,7 @@ export function StatusBadge({ status }: { status: string }) {
     Pending: "bg-amber-500 text-white",
     Rejected: "bg-rose-600 text-white",
     Deleted: "bg-rose-600 text-white",
+    Viewed: "bg-indigo-600 text-white",
     Flagged: "bg-amber-500 text-white",
     Active: "bg-lime-600 text-white",
     Inactive: "bg-stone-500 text-white",

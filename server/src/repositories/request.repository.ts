@@ -674,6 +674,7 @@ export async function publishRejectedReturn(
       importantDetails: request.important_details ?? undefined,
       images: parseEvidence(request.evidence),
       receivedByOsa: true,
+      postedAsStaff: !request.user_id,
     });
     await client.query(
       "UPDATE request SET published_item_id = $2 WHERE id = $1",
@@ -703,13 +704,33 @@ export async function publishRejectedReturn(
 export async function updateReturnOsaReceipt(
   requestId: string,
   receivedByOsa: boolean,
+  actorUserId?: string,
 ): Promise<Claim | null> {
-  if (!receivedByOsa) {
-    const { rows: existing } = await pool.query<{ status: ClaimStatus }>(
-      `SELECT status FROM request WHERE id = $1 AND kind = 'return' LIMIT 1`,
-      [requestId],
+  const { rows: existing } = await pool.query<{
+    status: ClaimStatus;
+    item_owner_id: string;
+    posted_as_staff: boolean;
+  }>(
+    `SELECT rq.status, r.user_id AS item_owner_id, r.posted_as_staff
+     FROM request rq
+     JOIN item i ON i.id = rq.item_id
+     JOIN report r ON r.id = i.report_id
+     WHERE rq.id = $1 AND rq.kind = 'return'
+     LIMIT 1`,
+    [requestId],
+  );
+  if (!existing[0]) return null;
+  if (
+    actorUserId &&
+    !existing[0].posted_as_staff &&
+    existing[0].item_owner_id === actorUserId
+  ) {
+    throw new CannotReviewOwnPostError(
+      "return",
+      "You cannot update OSA receipt status on your own personal post. Another staff member or admin must verify it.",
     );
-    if (!existing[0]) return null;
+  }
+  if (!receivedByOsa) {
     if (existing[0].status === "approved" || existing[0].status === "returned") {
       throw new CannotRevokeOsaReceiptError();
     }
@@ -755,6 +776,18 @@ export class AnotherClaimAlreadyApprovedError extends Error {
   }
 }
 
+export class CannotReviewOwnPostError extends Error {
+  constructor(kind: "claim" | "return" = "claim", customMessage?: string) {
+    super(
+      customMessage ??
+        (kind === "return"
+          ? "You cannot review or update return requests on your own personal post. Another staff member or admin must review it."
+          : "You cannot review or update claims on your own personal post. Another staff member or admin must review it."),
+    );
+    this.name = "CannotReviewOwnPostError";
+  }
+}
+
 async function updateRequestStatusById(
   kind: "claim" | "return",
   id: string,
@@ -786,6 +819,7 @@ async function updateRequestStatusById(
       category_id: string;
       custom_category: string | null;
       item_owner_id: string;
+      posted_as_staff: boolean;
       status: ClaimStatus;
       item_received_by_osa: boolean;
       request_received_by_osa: boolean;
@@ -802,7 +836,7 @@ async function updateRequestStatusById(
     }>(
       `SELECT rq.user_id, rq.recorded_by, rq.item_id, item.name AS item_name,
               item.category_id, item.custom_category,
-              report.user_id AS item_owner_id, rq.status,
+              report.user_id AS item_owner_id, report.posted_as_staff, rq.status,
               item.received_by_osa AS item_received_by_osa,
               rq.received_by_osa AS request_received_by_osa,
               rq.published_item_id, rq.claimant_title, rq.primary_color,
@@ -819,6 +853,14 @@ async function updateRequestStatusById(
     if (!current || !predecessors.includes(current.status)) {
       await client.query("ROLLBACK");
       return null;
+    }
+    if (
+      releasedByUserId &&
+      !current.posted_as_staff &&
+      current.item_owner_id === releasedByUserId
+    ) {
+      await client.query("ROLLBACK");
+      throw new CannotReviewOwnPostError(kind);
     }
     if (
       status === "approved" &&
@@ -913,6 +955,7 @@ async function updateRequestStatusById(
           importantDetails: current.important_details ?? undefined,
           images: parseEvidence(current.evidence),
           receivedByOsa: Boolean(current.request_received_by_osa),
+          postedAsStaff: !current.user_id,
         });
         await client.query(
           "UPDATE request SET published_item_id = $2 WHERE id = $1",
@@ -1370,11 +1413,13 @@ export async function createWalkInClaim(
       name: string;
       report_type: "lost" | "found";
       received_by_osa: boolean;
+      posted_as_staff: boolean;
       reporter_id: string;
       reporter_school_id: string | null;
       reporter_email: string | null;
     }>(
-      `SELECT i.id, i.name, r.report_type, i.received_by_osa, r.user_id AS reporter_id,
+      `SELECT i.id, i.name, r.report_type, i.received_by_osa, r.posted_as_staff,
+              r.user_id AS reporter_id,
               ru.school_id AS reporter_school_id, ru.email AS reporter_email
        FROM item i
        JOIN report r ON r.id = i.report_id
@@ -1386,6 +1431,12 @@ export async function createWalkInClaim(
     const item = itemRows[0];
     if (!item) {
       throw new WalkInClaimError(404, "Item not found.");
+    }
+    if (!item.posted_as_staff && item.reporter_id === input.releasedByUserId) {
+      throw new WalkInClaimError(
+        403,
+        "You cannot process a walk-in claim on your own personal post. Another staff member or admin must handle it.",
+      );
     }
     if (item.report_type !== "found") {
       throw new WalkInClaimError(
@@ -1568,13 +1619,14 @@ export async function createWalkInReturn(
       id: string;
       name: string;
       report_type: "lost" | "found";
+      posted_as_staff: boolean;
       reporter_id: string;
       reporter_school_id: string | null;
       reporter_email: string | null;
       reporter_active: boolean | null;
       reporter_suspended_until: Date | string | null;
     }>(
-      `SELECT i.id, i.name, r.report_type, r.user_id AS reporter_id,
+      `SELECT i.id, i.name, r.report_type, r.posted_as_staff, r.user_id AS reporter_id,
               ru.school_id AS reporter_school_id, ru.email AS reporter_email,
               ru.is_active AS reporter_active, ru.suspended_until AS reporter_suspended_until
        FROM item i
@@ -1587,6 +1639,12 @@ export async function createWalkInReturn(
     const item = itemRows[0];
     if (!item) {
       throw new WalkInReturnError(404, "Item not found.");
+    }
+    if (!item.posted_as_staff && item.reporter_id === input.recordedByUserId) {
+      throw new WalkInReturnError(
+        403,
+        "You cannot process a walk-in return on your own personal post. Another staff member or admin must handle it.",
+      );
     }
     if (item.report_type !== "lost") {
       throw new WalkInReturnError(

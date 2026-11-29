@@ -18,6 +18,7 @@ export function AdminCreatePostPage() {
         onAddItem={() => {}}
         onSubmitted={() => navigate(paths.adminItems)}
         initialType="lost"
+        postedAsStaff
       />
     </AdminLayout>
   );

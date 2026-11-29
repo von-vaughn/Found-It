@@ -9,7 +9,8 @@ export type AuditAction =
   | "published"
   | "deleted"
   | "created"
-  | "updated";
+  | "updated"
+  | "viewed";
 
 export type AuditEntityType =
   | "item"
@@ -34,6 +35,14 @@ export interface AuditLogEntry {
 export async function fetchAuditLogs(): Promise<AuditLogEntry[]> {
   const { data } = await api.get<{ logs: AuditLogEntry[] }>("/audit-logs");
   return data.logs;
+}
+
+export async function logImportantDetailsView(payload: {
+  entityType: "item" | "claim" | "return";
+  entityId: string;
+  itemTitle?: string;
+}): Promise<void> {
+  await api.post("/audit-logs/important-details-view", payload);
 }
 
 export function useAuditLogs(enabled = true) {

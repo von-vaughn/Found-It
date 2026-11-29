@@ -16,6 +16,7 @@ export interface ServerItem {
   reportType: "lost" | "found";
   isClaimed: boolean;
   isReturned: boolean;
+  postedAsStaff?: boolean;
   receivedByOsa?: boolean;
   lastFinderReminderAt?: string | null;
   name: string;
@@ -31,7 +32,14 @@ export interface ServerItem {
   importantDetails?: string;
   image?: string | null;
   images?: string[];
-  user: { id: string; name: string; email?: string; schoolId?: string };
+  user: {
+    id: string;
+    name: string;
+    email?: string;
+    contact?: string;
+    schoolId?: string;
+    isWalkIn?: boolean;
+  };
   resolvedBy?: { id?: string | null; name: string; email?: string; schoolId?: string; isWalkIn?: boolean } | null;
   releasedBy?: { id: string; name: string; email?: string; role?: "staff" | "admin" } | null;
   releasedAt?: string | null;
@@ -76,6 +84,14 @@ export interface CreateItemPayload {
   images?: string[];
   blurredImage?: string;
   blurredImages?: string[];
+  postedAsStaff?: boolean;
+  ownerMode?: "account" | "guest";
+  ownerUserId?: string;
+  walkInOwner?: {
+    fullName: string;
+    schoolId: string;
+    contact: string;
+  };
 }
 
 export interface ListItemsParams {
@@ -152,6 +168,7 @@ export interface UpdateItemPayload {
   images?: string[];
   blurredImage?: string;
   blurredImages?: string[];
+  postedAsStaff?: boolean;
 }
 
 export interface UploadImageResponse {

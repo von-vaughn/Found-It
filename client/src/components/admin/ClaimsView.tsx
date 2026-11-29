@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { Bell, Check, ChevronRight, X } from "lucide-react";
+import { ColorValue } from "@/components/ColorPickerField";
 import { FadeIn } from "@/components/FadeIn";
 import { NoItemImage } from "@/components/NoItemImage";
 import { resolveIdNumber } from "@/lib/idNumber";
@@ -16,7 +17,7 @@ import {
   SubmittedRequestCard,
   type ReviewFactRow,
 } from "./ReviewLayout";
-import { AdminPasswordModal, LockedValue } from "./SensitiveDetails";
+import { LockedValue } from "./SensitiveDetails";
 import type { AdminReport } from "./types";
 import {
   formatAdminEventDate,
@@ -53,7 +54,7 @@ function buildPostFacts(
     {
       id: "color",
       label: "Primary color",
-      value: post.color?.trim() || "None",
+      value: <ColorValue value={post.color} fallback="None" />,
     },
     {
       id: "location",
@@ -356,8 +357,7 @@ export function ClaimDetailPanel({
     }
   }, [pendingStatusChange]);
 
-  const { unlocked, promptOpen, requestUnlock, submitPassword, setPromptOpen } =
-    useSensitiveUnlock();
+  const { isUnlocked, reveal } = useSensitiveUnlock();
 
   const claimsToAutoReject =
     claimForStatusChange && pendingStatusChange?.status === "ItemClaimed"
@@ -482,11 +482,21 @@ export function ClaimDetailPanel({
     return () => window.clearInterval(timer);
   }, [isReminderCoolingDown]);
 
+  const postUnlocked = selectedItemPost
+    ? isUnlocked("item", selectedItemPost.id)
+    : false;
   const postFacts = buildPostFacts(
     selectedItemPost,
     claim.item,
-    unlocked,
-    requestUnlock,
+    postUnlocked,
+    () => {
+      if (!selectedItemPost) return;
+      reveal({
+        entityType: "item",
+        entityId: selectedItemPost.id,
+        itemTitle: selectedItemPost.title || claim.item,
+      });
+    },
   );
   if (selectedItemPost?.type === "Found") {
     postFacts.push({
@@ -562,7 +572,7 @@ export function ClaimDetailPanel({
     {
       id: "color",
       label: "Primary color",
-      value: requestItem.color?.trim() || "None",
+      value: <ColorValue value={requestItem.color} fallback="None" />,
     },
     {
       id: "location",
@@ -590,13 +600,19 @@ export function ClaimDetailPanel({
       value: (
         <LockedValue
           value={requestItem.importantDetails}
-          unlocked={unlocked}
-          onUnlock={requestUnlock}
+          unlocked={isUnlocked("claim", requestItem.id)}
+          onUnlock={() =>
+            reveal({
+              entityType: "claim",
+              entityId: requestItem.id,
+              itemTitle: selectedItemPost?.title || requestItem.item,
+            })
+          }
         />
       ),
-      note: unlocked
+      note: isUnlocked("claim", requestItem.id)
         ? undefined
-        : "Protected detail. Enter your staff or admin password to reveal.",
+        : "Viewing this detail is recorded in the admin audit logs.",
     },
     ...(requestItem.releasedBy
       ? [
@@ -964,12 +980,6 @@ export function ClaimDetailPanel({
           );
           setConfirmOsaReceipt(null);
         }}
-      />
-
-      <AdminPasswordModal
-        open={promptOpen}
-        onClose={() => setPromptOpen(false)}
-        onSubmit={submitPassword}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import toast from "react-hot-toast";
+import { ColorPickerField } from "@/components/ColorPickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
@@ -138,7 +139,9 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
     setFormError("");
   };
 
-  const handleNextStep = () => {
+  const handleNextStep = (event?: React.MouseEvent<HTMLButtonElement>) => {
+    event?.preventDefault();
+    setFieldErrors({});
     setFormError("");
     setStep("details");
   };
@@ -321,15 +324,11 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
             <label htmlFor="claim-color" className={labelClass}>
               Primary color
             </label>
-            <input
+            <ColorPickerField
               id="claim-color"
-              name="color"
-              type="text"
               value={color}
-              onChange={(event) => setColor(event.target.value)}
-              placeholder="Black…"
-              autoComplete="off"
-              spellCheck={false}
+              onChange={setColor}
+              disabled={isSubmitting}
               className={inputClass}
             />
           </div>
@@ -527,6 +526,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
                 Cancel
               </button>
               <button
+                key="next-step"
                 type="button"
                 onClick={handleNextStep}
                 className="h-11 rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
@@ -537,8 +537,10 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
           ) : (
             <>
               <button
+                key="back-step"
                 type="button"
                 onClick={() => {
+                  setFieldErrors({});
                   setFormError("");
                   setStep("evidence");
                 }}
@@ -548,6 +550,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
                 Back
               </button>
               <button
+                key="submit-claim"
                 type="submit"
                 disabled={isSubmitting}
                 className="h-11 rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"

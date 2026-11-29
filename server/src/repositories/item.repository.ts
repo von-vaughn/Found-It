@@ -7,6 +7,7 @@ interface ItemRow {
   id: string;
   reporter_id: string;
   report_type: ReportType;
+  posted_as_staff: boolean;
   is_claimed: boolean;
   is_returned: boolean;
   return_response_count: number;
@@ -27,6 +28,9 @@ interface ItemRow {
   reporter_name: string;
   reporter_email: string;
   reporter_school_id: string | null;
+  walkin_owner_name: string | null;
+  walkin_owner_school_id: string | null;
+  walkin_owner_contact: string | null;
   resolved_by: {
     id: string | null;
     name: string;
@@ -70,7 +74,7 @@ function toDateOnly(value: Date | string): string {
 
 // report is the parent of item: who reported, where, when.
 const ITEM_COLUMNS = `
-  i.id, r.user_id AS reporter_id, r.report_type,
+  i.id, r.user_id AS reporter_id, r.report_type, r.posted_as_staff,
   i.received_by_osa, i.last_finder_reminder_at,
   EXISTS (
     SELECT 1 FROM request claim_request
@@ -106,6 +110,7 @@ const ITEM_COLUMNS = `
   loc.description AS location, b.name AS building,
   c.id AS category_id, c.name AS category_name, i.custom_category,
   u.first_name || ' ' || u.last_name AS reporter_name, u.email AS reporter_email, u.school_id AS reporter_school_id,
+  r.walkin_owner_name, r.walkin_owner_school_id, r.walkin_owner_contact,
   (
     SELECT json_build_object(
       'id', ru.id,
@@ -227,6 +232,7 @@ function toItem(row: ItemRow, isAdmin: boolean, viewerId: string): Item {
     reportType: row.report_type,
     isClaimed: row.is_claimed,
     isReturned: row.is_returned,
+    postedAsStaff: Boolean(row.posted_as_staff),
     ...(isAdmin
       ? {
           receivedByOsa: row.received_by_osa,
@@ -256,14 +262,31 @@ function toItem(row: ItemRow, isAdmin: boolean, viewerId: string): Item {
           hasApprovedReturn: Boolean(row.has_approved_return),
         }
       : {}),
-    user: isAdmin
-      ? {
-          id: row.reporter_id,
-          name: row.reporter_name,
-          email: row.reporter_email,
-          ...(row.reporter_school_id ? { schoolId: row.reporter_school_id } : {}),
-        }
-      : { id: row.reporter_id, name: row.reporter_name },
+    user: row.walkin_owner_name
+      ? isAdmin
+        ? {
+            id: row.reporter_id,
+            name: row.walkin_owner_name,
+            ...(row.walkin_owner_contact
+              ? {
+                  email: row.walkin_owner_contact,
+                  contact: row.walkin_owner_contact,
+                }
+              : {}),
+            ...(row.walkin_owner_school_id
+              ? { schoolId: row.walkin_owner_school_id }
+              : {}),
+            isWalkIn: true,
+          }
+        : { id: row.reporter_id, name: row.walkin_owner_name }
+      : isAdmin
+        ? {
+            id: row.reporter_id,
+            name: row.reporter_name,
+            email: row.reporter_email,
+            ...(row.reporter_school_id ? { schoolId: row.reporter_school_id } : {}),
+          }
+        : { id: row.reporter_id, name: row.reporter_name },
     ...(isAdmin
       ? {
           resolvedBy: row.resolved_by
@@ -370,6 +393,12 @@ export interface CreateItemInput {
   images?: string[];
   blurredImages?: string[];
   receivedByOsa?: boolean;
+  postedAsStaff?: boolean;
+  walkInOwner?: {
+    fullName: string;
+    schoolId: string;
+    contact: string;
+  } | null;
 }
 
 /** Creates the parent report row and its item (plus any location) in one transaction. */
@@ -383,8 +412,11 @@ export async function createItemWithClient(
       ? await upsertLocation(client, buildingId, input.location ?? '')
       : null;
   const { rows: reportRows } = await client.query<{ id: string }>(
-    `INSERT INTO report (user_id, report_type, date, time, important_details, location_id)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    `INSERT INTO report (
+       user_id, report_type, date, time, important_details, location_id, posted_as_staff,
+       walkin_owner_name, walkin_owner_school_id, walkin_owner_contact
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
     [
       input.reporterId,
       input.reportType,
@@ -392,6 +424,10 @@ export async function createItemWithClient(
       input.itemTime ?? null,
       input.importantDetails ?? null,
       locationId,
+      Boolean(input.postedAsStaff),
+      input.walkInOwner?.fullName.trim() ?? null,
+      input.walkInOwner?.schoolId.trim() ?? null,
+      input.walkInOwner?.contact.trim() ?? null,
     ],
   );
   const { rows: itemRows } = await client.query<{ id: string }>(
@@ -457,6 +493,7 @@ export async function listItemsPage(
     categoryId?: string;
     search?: string;
     reporterId?: string;
+    excludeStaffPosts?: boolean;
   },
   isAdmin: boolean,
   viewerId: string,
@@ -478,6 +515,9 @@ export async function listItemsPage(
   if (filter?.reporterId) {
     params.push(filter.reporterId);
     conditions.push(`r.user_id = $${params.length}`);
+  }
+  if (filter?.excludeStaffPosts) {
+    conditions.push(`r.posted_as_staff = FALSE`);
   }
   if (filter?.search) {
     params.push(`%${filter.search.toLowerCase()}%`);
@@ -533,6 +573,7 @@ export async function findItemOwner(
   id: string,
 ): Promise<{
   reporterId: string;
+  postedAsStaff: boolean;
   name: string;
   categoryName: string;
   customCategory: string | null;
@@ -541,13 +582,14 @@ export async function findItemOwner(
 } | null> {
   const { rows } = await pool.query<{
     reporter_id: string;
+    posted_as_staff: boolean;
     name: string;
     category_name: string;
     custom_category: string | null;
     has_resolved_request: boolean;
     has_pending_request: boolean;
   }>(
-    `SELECT r.user_id AS reporter_id, i.name,
+    `SELECT r.user_id AS reporter_id, r.posted_as_staff, i.name,
        c.name AS category_name, i.custom_category,
        EXISTS (
          SELECT 1 FROM request resolved_request
@@ -568,6 +610,7 @@ export async function findItemOwner(
   return rows[0]
     ? {
         reporterId: rows[0].reporter_id,
+        postedAsStaff: Boolean(rows[0].posted_as_staff),
         name: rows[0].name,
         categoryName: rows[0].category_name,
         customCategory: rows[0].custom_category,

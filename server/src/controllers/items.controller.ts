@@ -22,6 +22,7 @@ import {
   createItemDeletedNotification,
 } from '../repositories/notification.repository';
 import { recordAuditLog } from '../repositories/audit-log.repository';
+import { findUserById } from '../repositories/user.repository';
 import { REPORT_TYPES, type ReportType } from '../types/items';
 import { fetchRemoteImageBuffer, generateBlurredImage } from '../utils/image-blur';
 import { parsePagination } from '../validation/pagination';
@@ -59,6 +60,16 @@ const imageUrlSchema = z
   .min(1)
   .refine(isTrustedImageUrl, 'Image URL must come from approved storage.');
 
+function isValidEmailOrPhone(value: string): boolean {
+  const trimmed = value.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return true;
+  if (/^[+\d\s().-]+$/.test(trimmed)) {
+    const digits = trimmed.replace(/\D/g, '');
+    return digits.length >= 7 && digits.length <= 15;
+  }
+  return false;
+}
+
 const createItemSchema = z.object({
   reportType: z.enum(REPORT_TYPES),
   name: z.string().trim().min(2, 'Item name must be at least 2 characters').max(100),
@@ -75,6 +86,21 @@ const createItemSchema = z.object({
   images: z.array(imageUrlSchema).max(10).optional(),
   blurredImage: imageUrlSchema.optional(),
   blurredImages: z.array(imageUrlSchema).max(10).optional(),
+  postedAsStaff: z.boolean().optional(),
+  ownerMode: z.enum(['account', 'guest']).optional(),
+  ownerUserId: z.string().uuid('Invalid owner user ID').optional(),
+  walkInOwner: z
+    .object({
+      fullName: z.string().trim().min(2, 'Owner full name must be at least 2 characters').max(100),
+      schoolId: z.string().trim().min(2, 'Owner School ID must be at least 2 characters').max(30),
+      contact: z
+        .string()
+        .trim()
+        .min(5, 'Enter a valid email address or phone number')
+        .max(150)
+        .refine(isValidEmailOrPhone, 'Enter a valid email address or phone number'),
+    })
+    .optional(),
 });
 
 const updateItemSchema = z.object({
@@ -206,15 +232,60 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
   if (!blurredImages && data.blurredImage) {
     blurredImages = [data.blurredImage];
   }
+  const isStaffDeskPost = isAdminUser(req) && Boolean(data.postedAsStaff);
+  let reporterId = req.user!.sub;
+  let postedAsStaff = isStaffDeskPost;
+  let walkInOwner: { fullName: string; schoolId: string; contact: string } | null = null;
+  let delegatedOwnerLabel: string | null = null;
+
+  if (isStaffDeskPost && data.reportType === 'lost') {
+    if (data.ownerMode === 'account') {
+      if (!data.ownerUserId) {
+        res.status(400).json({ message: 'Select a registered School User account for this lost item.' });
+        return;
+      }
+      const ownerUser = await findUserById(data.ownerUserId);
+      if (!ownerUser || !ownerUser.isActive || ownerUser.role !== 'school_user') {
+        res.status(400).json({ message: 'Selected owner must be an active School User account.' });
+        return;
+      }
+      reporterId = ownerUser.id;
+      // Attributed to the School User so it appears in their Profile and notifies them.
+      postedAsStaff = false;
+      delegatedOwnerLabel = `${ownerUser.name}${ownerUser.schoolId ? ` (ID ${ownerUser.schoolId})` : ''}`;
+    } else if (data.ownerMode === 'guest') {
+      if (!data.walkInOwner) {
+        res.status(400).json({ message: 'Provide the walk-in owner name, School ID, and email or phone number.' });
+        return;
+      }
+      walkInOwner = data.walkInOwner;
+      postedAsStaff = true;
+      delegatedOwnerLabel = `${data.walkInOwner.fullName} (ID ${data.walkInOwner.schoolId}, walk-in)`;
+    }
+  }
+
   const { id } = await createItem({
-    reporterId: req.user!.sub,
+    reporterId,
     ...data,
     customCategory: resolvedCustomCategory.value,
     images,
     blurredImages,
-    receivedByOsa: isAdminUser(req) && data.reportType === 'found',
+    postedAsStaff,
+    walkInOwner,
+    receivedByOsa: postedAsStaff && data.reportType === 'found',
   });
   const item = await findItemById(id, isAdminUser(req), req.user!.sub);
+  if (delegatedOwnerLabel && item) {
+    await recordAuditLog({
+      actorId: req.user!.sub,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      action: 'created',
+      entityType: 'item',
+      entityId: item.id,
+      summary: `Posted lost item "${item.name}" on behalf of ${delegatedOwnerLabel}`,
+    });
+  }
   res.status(201).json({ message: 'Item report submitted.', item });
 }
 
@@ -236,7 +307,13 @@ export async function getAllItems(req: Request, res: Response): Promise<void> {
   const viewerId = req.user?.sub ?? '';
   const pagination = parsePagination(req.query, { limit: 200, maxLimit: 200 });
   const { items, hasMore } = await listItemsPage(
-    { reportType, categoryId, search, reporterId: mine },
+    {
+      reportType,
+      categoryId,
+      search,
+      reporterId: mine,
+      excludeStaffPosts: Boolean(mine),
+    },
     isAdminUser(req),
     viewerId,
     pagination,
@@ -355,6 +432,14 @@ export async function updateItemOsaReceipt(req: Request, res: Response): Promise
   const parsed = updateOsaReceiptSchema.safeParse(req.body);
   if (!parsed.success) {
     zodError(res, parsed.error);
+    return;
+  }
+  const owner = await findItemOwner(id);
+  if (owner && !owner.postedAsStaff && owner.reporterId === req.user!.sub) {
+    res.status(403).json({
+      message:
+        'You cannot update OSA receipt status on your own personal post. Another staff member or admin must verify it.',
+    });
     return;
   }
   let updated;

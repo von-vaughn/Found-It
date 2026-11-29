@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import {
   AnotherClaimAlreadyApprovedError,
+  CannotReviewOwnPostError,
   countRejectedReturnsForUserAndItem,
   createReturnRequest,
   createWalkInReturn,
@@ -235,6 +236,10 @@ export async function updateAdminReturnStatus(
       req.user!.sub,
     );
   } catch (error) {
+    if (error instanceof CannotReviewOwnPostError) {
+      res.status(403).json({ message: error.message });
+      return;
+    }
     if (
       error instanceof PhysicalItemNotReceivedError ||
       error instanceof AnotherClaimAlreadyApprovedError
@@ -282,8 +287,13 @@ export async function updateAdminReturnOsaReceipt(
     returnRequest = await updateReturnOsaReceipt(
       requestId,
       parsed.data.receivedByOsa,
+      req.user!.sub,
     );
   } catch (err) {
+    if (err instanceof CannotReviewOwnPostError) {
+      res.status(403).json({ message: err.message });
+      return;
+    }
     if (err instanceof CannotRevokeOsaReceiptError) {
       res.status(409).json({ message: err.message });
       return;

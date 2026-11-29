@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import {
   AnotherClaimAlreadyApprovedError,
+  CannotReviewOwnPostError,
   countRejectedClaimsForUserAndItem,
   createClaim,
   createWalkInClaim,
@@ -262,6 +263,10 @@ export async function updateAdminClaimStatus(
       req.user!.sub,
     );
   } catch (error) {
+    if (error instanceof CannotReviewOwnPostError) {
+      res.status(403).json({ message: error.message });
+      return;
+    }
     if (
       error instanceof PhysicalItemNotReceivedError ||
       error instanceof AnotherClaimAlreadyApprovedError

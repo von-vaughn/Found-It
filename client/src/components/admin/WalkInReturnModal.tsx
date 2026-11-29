@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { ColorPickerField } from "@/components/ColorPickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
@@ -792,18 +793,14 @@ export function WalkInReturnModal({
                 <label htmlFor="walkin-found-item-color" className={labelClass}>
                   Primary color
                 </label>
-                <input
+                <ColorPickerField
                   id="walkin-found-item-color"
-                  name="color"
-                  type="text"
                   value={color}
-                  onChange={(event) => {
-                    setColor(event.target.value);
+                  onChange={(nextColor) => {
+                    setColor(nextColor);
                     setFormError(null);
                   }}
-                  placeholder="Black…"
-                  autoComplete="off"
-                  spellCheck={false}
+                  disabled={isSubmitting}
                   className={inputClass}
                 />
               </div>

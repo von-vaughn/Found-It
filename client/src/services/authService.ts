@@ -59,17 +59,18 @@ export const authService = {
     email: string;
     schoolId: string;
     password: string;
-  }): Promise<{ message: string }> {
-    const { data } = await api.post<{ message: string }>(
-      "/auth/register",
-      payload,
-    );
+  }): Promise<{ message: string; registrationToken?: string }> {
+    const { data } = await api.post<{
+      message: string;
+      registrationToken?: string;
+    }>("/auth/register", payload);
     return data;
   },
 
   async verifyEmail(payload: {
     email: string;
     otp: string;
+    registrationToken?: string;
   }): Promise<AuthResponse> {
     const { data } = await api.post<AuthResponse>(
       "/auth/verify-email",
@@ -81,7 +82,10 @@ export const authService = {
     return data;
   },
 
-  async resendOtp(payload: { email: string }): Promise<{ message: string }> {
+  async resendOtp(payload: {
+    email: string;
+    registrationToken?: string;
+  }): Promise<{ message: string }> {
     const { data } = await api.post<{ message: string }>(
       "/auth/resend-otp",
       payload,

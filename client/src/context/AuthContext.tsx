@@ -17,6 +17,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const queryClient = useQueryClient();
   const [pendingEmail, setPendingEmailState] = useState<string | null>(null);
+  const [pendingRegistrationToken, setPendingRegistrationToken] = useState<
+    string | null
+  >(null);
   const [wasExplicitLogout, setWasExplicitLogout] = useState(false);
 
   useEffect(() => {
@@ -118,6 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         predicate: (q) => q.queryKey[0] !== "auth",
       });
       setPendingEmailState(null);
+      setPendingRegistrationToken(null);
       toast.success(`Welcome back, ${data.user.name}!`);
       return {
         success: true,
@@ -135,6 +139,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       if (status === 403 && message.toLowerCase().includes("not verified")) {
         setPendingEmailState(normalizedEmail);
+        setPendingRegistrationToken(null);
         return {
           success: false,
           message,
@@ -164,6 +169,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         password: userData.password,
       });
       setPendingEmailState(normalizedEmail);
+      setPendingRegistrationToken(data.registrationToken ?? null);
       return { success: true, message: data.message };
     } catch (err: unknown) {
       const message =
@@ -200,12 +206,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const data = await verifyEmailMutation.mutateAsync({
         email,
         otp: code.trim(),
+        ...(pendingRegistrationToken
+          ? { registrationToken: pendingRegistrationToken }
+          : {}),
       });
       setAuthUser(data.user);
       queryClient.removeQueries({
         predicate: (q) => q.queryKey[0] !== "auth",
       });
       setPendingEmailState(null);
+      setPendingRegistrationToken(null);
       toast.success(`Welcome, ${data.user.name}! Your email is verified.`);
       return {
         success: true,
@@ -227,7 +237,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       return { success: false, message: "No email provided." };
     }
     try {
-      const data = await resendOtpMutation.mutateAsync({ email });
+      const data = await resendOtpMutation.mutateAsync({
+        email,
+        ...(pendingRegistrationToken && email === pendingEmail
+          ? { registrationToken: pendingRegistrationToken }
+          : {}),
+      });
       toast.success(data.message || "A new verification code was sent.");
       return { success: true, message: data.message };
     } catch (err: unknown) {
@@ -263,6 +278,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         predicate: (q) => q.queryKey[0] !== "auth",
       });
       setPendingEmailState(null);
+      setPendingRegistrationToken(null);
       toast.success("Successfully signed out.");
     }
   };

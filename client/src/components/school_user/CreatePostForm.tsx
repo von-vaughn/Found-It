@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Camera, CameraOff, ImagePlus, Lock, X } from "lucide-react";
+import {
+  AlertCircle,
+  Camera,
+  CameraOff,
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  Lock,
+  X,
+} from "lucide-react";
+import { ColorPickerField } from "@/components/ColorPickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import {
   MAX_POST_IMAGES,
@@ -19,6 +29,7 @@ import {
   useCategories,
   useCategoryMap,
 } from "@/hooks/useCategories";
+import { checkSchoolUserBySchoolId } from "@/services/claimService";
 import { uploadFoundImage, uploadImages } from "@/services/itemService";
 import { localTodayDate } from "@/lib/date";
 import toast from "react-hot-toast";
@@ -47,9 +58,20 @@ interface CreatePostFormProps {
   initialType?: "lost" | "found";
   initialItem?: Item | null;
   initialDraft?: CreatePostDraft | null;
+  postedAsStaff?: boolean;
 }
 
 const DEFAULT_DESCRIPTION_PLACEHOLDER = "No additional description provided.";
+
+function isValidEmailOrPhone(value: string): boolean {
+  const trimmed = value.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return true;
+  if (/^[+\d\s().-]+$/.test(trimmed)) {
+    const digits = trimmed.replace(/\D/g, "");
+    return digits.length >= 7 && digits.length <= 15;
+  }
+  return false;
+}
 
 function splitDateTime(item: Item): { date: string; time: string } {
   if (item.dateTime) {
@@ -80,7 +102,11 @@ type FieldId =
   | "report-category"
   | "report-custom-category"
   | "report-description"
-  | "report-important-details";
+  | "report-important-details"
+  | "report-owner-school-id"
+  | "report-walkin-owner-name"
+  | "report-walkin-owner-school-id"
+  | "report-walkin-owner-contact";
 
 type FieldErrors = Partial<Record<FieldId, string>>;
 
@@ -151,6 +177,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
   initialType = "lost",
   initialItem = null,
   initialDraft = null,
+  postedAsStaff = false,
 }) => {
   const createItemMutation = useCreateItem();
   const updateItemMutation = useUpdateItem();
@@ -188,6 +215,59 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
   const lostUrlsRef = useRef<string[]>([]);
   const [photoRequiredError, setPhotoRequiredError] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  // Staff/Admin Lost item owner attribution (registered School User or walk-in guest)
+  const [ownerMode, setOwnerMode] = useState<"account" | "guest">("account");
+  const [ownerSchoolIdInput, setOwnerSchoolIdInput] = useState("");
+  const [ownerLookupState, setOwnerLookupState] = useState<
+    "idle" | "checking" | "found" | "not_found"
+  >("idle");
+  const [matchedOwnerUserId, setMatchedOwnerUserId] = useState<string | null>(
+    null,
+  );
+  const [walkInOwnerName, setWalkInOwnerName] = useState("");
+  const [walkInOwnerSchoolId, setWalkInOwnerSchoolId] = useState("");
+  const [walkInOwnerContact, setWalkInOwnerContact] = useState("");
+
+  useEffect(() => {
+    if (
+      !postedAsStaff ||
+      isEditing ||
+      type !== "lost" ||
+      ownerMode !== "account"
+    ) {
+      return;
+    }
+    const trimmed = ownerSchoolIdInput.trim();
+    if (!trimmed) {
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setOwnerLookupState("checking");
+      checkSchoolUserBySchoolId(trimmed)
+        .then((res) => {
+          if (cancelled) return;
+          if (res.exists && res.userId) {
+            setOwnerLookupState("found");
+            setMatchedOwnerUserId(res.userId);
+          } else {
+            setOwnerLookupState("not_found");
+            setMatchedOwnerUserId(null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setOwnerLookupState("not_found");
+            setMatchedOwnerUserId(null);
+          }
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [postedAsStaff, isEditing, type, ownerMode, ownerSchoolIdInput]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileCameraInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -627,6 +707,33 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
       errors["report-important-details"] = "Use 2,000 characters or fewer.";
     }
 
+    if (postedAsStaff && !isEditing && type === "lost") {
+      if (ownerMode === "account") {
+        if (!ownerSchoolIdInput.trim()) {
+          errors["report-owner-school-id"] = "Enter the owner's School ID.";
+        } else if (ownerLookupState === "checking") {
+          errors["report-owner-school-id"] =
+            "Checking School ID. Please wait a moment.";
+        } else if (ownerLookupState !== "found" || !matchedOwnerUserId) {
+          errors["report-owner-school-id"] =
+            'No registered account found for this School ID. Use "No account" instead.';
+        }
+      } else {
+        if (walkInOwnerName.trim().length < 2) {
+          errors["report-walkin-owner-name"] =
+            "Enter the owner's full name (at least 2 characters).";
+        }
+        if (walkInOwnerSchoolId.trim().length < 2) {
+          errors["report-walkin-owner-school-id"] =
+            "Enter the owner's School ID.";
+        }
+        if (!isValidEmailOrPhone(walkInOwnerContact)) {
+          errors["report-walkin-owner-contact"] =
+            "Enter a valid email address or phone number.";
+        }
+      }
+    }
+
     return errors;
   };
 
@@ -778,6 +885,22 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
           image: finalImageUrl || undefined,
           images: finalImageUrls.length > 0 ? finalImageUrls : undefined,
           blurredImages: finalBlurredUrls.length > 0 ? finalBlurredUrls : undefined,
+          ...(postedAsStaff ? { postedAsStaff: true } : {}),
+          ...(postedAsStaff && type === "lost"
+            ? ownerMode === "account" && matchedOwnerUserId
+              ? {
+                  ownerMode: "account" as const,
+                  ownerUserId: matchedOwnerUserId,
+                }
+              : {
+                  ownerMode: "guest" as const,
+                  walkInOwner: {
+                    fullName: walkInOwnerName.trim(),
+                    schoolId: walkInOwnerSchoolId.trim(),
+                    contact: walkInOwnerContact.trim(),
+                  },
+                }
+            : {}),
         });
 
         onAddItem(toClientItem(created));
@@ -1123,6 +1246,226 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
 
         {/* Right: details */}
         <div className="min-w-0 space-y-4">
+          {postedAsStaff && !isEditing && type === "lost" && (
+            <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900/60">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                  Reported for (Owner){" "}
+                  <span className="text-[#E5192D]" aria-hidden="true">
+                    *
+                  </span>
+                </span>
+                <div
+                  role="tablist"
+                  aria-label="Lost item owner account status"
+                  className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5 dark:border-neutral-800 dark:bg-neutral-900"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ownerMode === "account"}
+                    onClick={() => {
+                      setOwnerMode("account");
+                      setFieldErrors((prev) => {
+                        const next = { ...prev };
+                        delete next["report-walkin-owner-name"];
+                        delete next["report-walkin-owner-school-id"];
+                        delete next["report-walkin-owner-contact"];
+                        return next;
+                      });
+                    }}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      ownerMode === "account"
+                        ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                        : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                    }`}
+                  >
+                    Has account
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ownerMode === "guest"}
+                    onClick={() => {
+                      setOwnerMode("guest");
+                      setFieldErrors((prev) => {
+                        const next = { ...prev };
+                        delete next["report-owner-school-id"];
+                        return next;
+                      });
+                    }}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      ownerMode === "guest"
+                        ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                        : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                    }`}
+                  >
+                    No account
+                  </button>
+                </div>
+              </div>
+
+              {ownerMode === "account" ? (
+                <div>
+                  <label htmlFor="report-owner-school-id" className={labelClass}>
+                    Owner&apos;s School ID{" "}
+                    <span className="text-[#E5192D]" aria-hidden="true">
+                      *
+                    </span>
+                  </label>
+                  <input
+                    id="report-owner-school-id"
+                    name="ownerSchoolId"
+                    type="text"
+                    value={ownerSchoolIdInput}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setOwnerSchoolIdInput(next);
+                      setMatchedOwnerUserId(null);
+                      if (!next.trim()) {
+                        setOwnerLookupState("idle");
+                      } else {
+                        setOwnerLookupState("checking");
+                      }
+                      if (fieldErrors["report-owner-school-id"]) {
+                        setFieldErrors((prev) => {
+                          const copy = { ...prev };
+                          delete copy["report-owner-school-id"];
+                          return copy;
+                        });
+                      }
+                    }}
+                    placeholder="e.g. 2025-00492"
+                    className={inputClass}
+                  />
+                  {ownerLookupState === "checking" && (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                      <Loader2
+                        className="h-3.5 w-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                      Checking School ID…
+                    </p>
+                  )}
+                  {ownerLookupState === "found" && (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                      Registered School User found — post will be linked to their
+                      account
+                    </p>
+                  )}
+                  {ownerLookupState === "not_found" && (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                      <AlertCircle
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                      No registered account found — switch to &ldquo;No
+                      account&rdquo; to enter walk-in contact details
+                    </p>
+                  )}
+                  {fieldErrors["report-owner-school-id"] && (
+                    <p
+                      role="alert"
+                      className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
+                    >
+                      {fieldErrors["report-owner-school-id"]}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="report-walkin-owner-name"
+                      className={labelClass}
+                    >
+                      Full name{" "}
+                      <span className="text-[#E5192D]" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <input
+                      id="report-walkin-owner-name"
+                      name="walkInOwnerName"
+                      type="text"
+                      value={walkInOwnerName}
+                      onChange={(e) => setWalkInOwnerName(e.target.value)}
+                      placeholder="e.g. Juan Dela Cruz"
+                      className={inputClass}
+                    />
+                    {fieldErrors["report-walkin-owner-name"] && (
+                      <p
+                        role="alert"
+                        className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
+                      >
+                        {fieldErrors["report-walkin-owner-name"]}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="report-walkin-owner-school-id"
+                      className={labelClass}
+                    >
+                      School ID{" "}
+                      <span className="text-[#E5192D]" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <input
+                      id="report-walkin-owner-school-id"
+                      name="walkInOwnerSchoolId"
+                      type="text"
+                      value={walkInOwnerSchoolId}
+                      onChange={(e) => setWalkInOwnerSchoolId(e.target.value)}
+                      placeholder="e.g. 2025-00492"
+                      className={inputClass}
+                    />
+                    {fieldErrors["report-walkin-owner-school-id"] && (
+                      <p
+                        role="alert"
+                        className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
+                      >
+                        {fieldErrors["report-walkin-owner-school-id"]}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="report-walkin-owner-contact"
+                      className={labelClass}
+                    >
+                      Email or phone number{" "}
+                      <span className="text-[#E5192D]" aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <input
+                      id="report-walkin-owner-contact"
+                      name="walkInOwnerContact"
+                      type="text"
+                      value={walkInOwnerContact}
+                      onChange={(e) => setWalkInOwnerContact(e.target.value)}
+                      placeholder="name@wmsu.edu.ph or 0917 123 4567"
+                      className={inputClass}
+                    />
+                    {fieldErrors["report-walkin-owner-contact"] && (
+                      <p
+                        role="alert"
+                        className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
+                      >
+                        {fieldErrors["report-walkin-owner-contact"]}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <div>
             <label htmlFor="report-title" className={labelClass}>
               What is it? <span className="text-[#E5192D]" aria-hidden="true">*</span>
@@ -1151,15 +1494,18 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               <label htmlFor="report-color" className={labelClass}>
                 Primary color
               </label>
-              <input
+              <ColorPickerField
                 id="report-color"
-                name="color"
-                type="text"
                 value={color}
-                onChange={(e) => setColor(e.target.value)}
-                placeholder="Black…"
-                autoComplete="off"
-                spellCheck={false}
+                onChange={(nextColor) => {
+                  setColor(nextColor);
+                  setFieldErrors((current) => {
+                    if (!current["report-color"]) return current;
+                    const next = { ...current };
+                    delete next["report-color"];
+                    return next;
+                  });
+                }}
                 className={inputClass}
                 {...errorProps("report-color")}
               />

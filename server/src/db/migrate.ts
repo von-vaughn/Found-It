@@ -193,7 +193,7 @@ export async function migrate(): Promise<void> {
       actor_name VARCHAR(120) NOT NULL,
       actor_role VARCHAR(20) NOT NULL CHECK (actor_role IN ('staff', 'admin')),
       action VARCHAR(20) NOT NULL
-        CHECK (action IN ('approved', 'rejected', 'claimed', 'returned', 'published', 'deleted', 'created', 'updated')),
+        CHECK (action IN ('approved', 'rejected', 'claimed', 'returned', 'published', 'deleted', 'created', 'updated', 'viewed')),
       entity_type VARCHAR(20) NOT NULL
         CHECK (entity_type IN ('item', 'claim', 'return', 'user', 'category', 'building')),
       entity_id TEXT NOT NULL,
@@ -291,6 +291,27 @@ export async function migrate(): Promise<void> {
         ALTER TABLE audit_log ADD CONSTRAINT audit_log_actor_role_check
           CHECK (actor_role IN ('staff', 'admin'));
       END IF;
+
+      -- Ensure audit_log allows 'viewed' in action CHECK constraint
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'audit_log'::regclass
+          AND contype = 'c'
+          AND pg_get_constraintdef(oid) LIKE '%viewed%'
+      ) THEN
+        EXECUTE (
+          SELECT COALESCE(
+            string_agg('ALTER TABLE audit_log DROP CONSTRAINT ' || quote_ident(conname) || ';', ' '),
+            'SELECT 1'
+          )
+          FROM pg_constraint
+          WHERE conrelid = 'audit_log'::regclass
+            AND contype = 'c'
+            AND pg_get_constraintdef(oid) LIKE '%action%'
+        );
+        ALTER TABLE audit_log ADD CONSTRAINT audit_log_action_check
+          CHECK (action IN ('approved', 'rejected', 'claimed', 'returned', 'published', 'deleted', 'created', 'updated', 'viewed'));
+      END IF;
     END $$;
 
     ALTER TABLE request ADD COLUMN IF NOT EXISTS released_by UUID REFERENCES "user"(id) ON DELETE SET NULL;
@@ -354,6 +375,30 @@ export async function migrate(): Promise<void> {
 
     ALTER TABLE email_otp ADD COLUMN IF NOT EXISTS purpose VARCHAR(20) NOT NULL DEFAULT 'verify_email';
 
+    -- Staged sign-ups: details live here until the email OTP is verified, so an
+    -- unverified (possibly squatted) email never occupies a row in "user".
+    CREATE TABLE IF NOT EXISTS pending_registration (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      email VARCHAR(255) NOT NULL,
+      first_name VARCHAR(50) NOT NULL,
+      last_name VARCHAR(50) NOT NULL,
+      school_id VARCHAR(30) NOT NULL,
+      password_hash TEXT NOT NULL,
+      token_hash TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      otp_expires_at TIMESTAMPTZ NOT NULL,
+      otp_attempts INT NOT NULL DEFAULT 0,
+      failed_attempts INT NOT NULL DEFAULT 0,
+      locked_until TIMESTAMPTZ,
+      last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      send_window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      send_count_window INT NOT NULL DEFAULT 1,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_registration_email
+      ON pending_registration (LOWER(email));
+
     ALTER TABLE refresh_token ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMPTZ;
     ALTER TABLE refresh_token ADD COLUMN IF NOT EXISTS revoked_reason VARCHAR(20);
 
@@ -366,6 +411,10 @@ export async function migrate(): Promise<void> {
     ALTER TABLE item ADD COLUMN IF NOT EXISTS last_finder_reminder_at TIMESTAMPTZ;
     ALTER TABLE item ADD COLUMN IF NOT EXISTS expiry_warning_sent_at TIMESTAMPTZ;
     ALTER TABLE item ADD COLUMN IF NOT EXISTS custom_category VARCHAR(80);
+    ALTER TABLE report ADD COLUMN IF NOT EXISTS posted_as_staff BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE report ADD COLUMN IF NOT EXISTS walkin_owner_name VARCHAR(100);
+    ALTER TABLE report ADD COLUMN IF NOT EXISTS walkin_owner_school_id VARCHAR(30);
+    ALTER TABLE report ADD COLUMN IF NOT EXISTS walkin_owner_contact VARCHAR(150);
     ALTER TABLE "user" ADD COLUMN IF NOT EXISTS suspended_until TIMESTAMPTZ;
     ALTER TABLE "user" ADD COLUMN IF NOT EXISTS suspension_reason TEXT;
     ALTER TABLE category ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;

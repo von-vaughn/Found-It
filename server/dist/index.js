@@ -29,6 +29,7 @@ const rate_limit_1 = require("./middleware/rate-limit");
 const mailer_1 = require("./utils/mailer");
 const google_drive_1 = require("./utils/google-drive");
 const item_repository_1 = require("./repositories/item.repository");
+const pending_registration_repository_1 = require("./repositories/pending-registration.repository");
 const app = (0, express_1.default)();
 exports.app = app;
 // Trust first proxy hop (correct client IP for rate-limiting behind docker/nginx proxy)
@@ -116,6 +117,10 @@ async function boot() {
             const { warnedCount } = await (0, item_repository_1.warnExpiringUnsurrenderedFoundItems)(item_repository_1.FOUND_ITEM_SURRENDER_WARNING_DAYS, item_repository_1.FOUND_ITEM_SURRENDER_EXPIRY_DAYS);
             if (warnedCount > 0) {
                 console.log(`[Expiry Cleanup] Sent pre-deletion warning for ${warnedCount} un-surrendered found item post(s).`);
+            }
+            const purgedPendingCount = await (0, pending_registration_repository_1.purgeExpiredPendingRegistrations)();
+            if (purgedPendingCount > 0) {
+                console.log(`[Expiry Cleanup] Purged ${purgedPendingCount} expired pending registration(s).`);
             }
         }
         catch (err) {

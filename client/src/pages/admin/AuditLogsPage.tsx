@@ -155,6 +155,7 @@ export function AuditLogsPage() {
               <option value="created">Created</option>
               <option value="updated">Updated</option>
               <option value="deleted">Deleted</option>
+              <option value="viewed">Viewed</option>
             </select>
             <label className="sr-only" htmlFor="audit-entity-filter">
               Filter by entity type

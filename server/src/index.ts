@@ -28,6 +28,7 @@ import {
   FOUND_ITEM_SURRENDER_WARNING_DAYS,
   warnExpiringUnsurrenderedFoundItems,
 } from './repositories/item.repository';
+import { purgeExpiredPendingRegistrations } from './repositories/pending-registration.repository';
 
 const app = express();
 
@@ -136,6 +137,13 @@ async function boot(): Promise<void> {
       if (warnedCount > 0) {
         console.log(
           `[Expiry Cleanup] Sent pre-deletion warning for ${warnedCount} un-surrendered found item post(s).`,
+        );
+      }
+
+      const purgedPendingCount = await purgeExpiredPendingRegistrations();
+      if (purgedPendingCount > 0) {
+        console.log(
+          `[Expiry Cleanup] Purged ${purgedPendingCount} expired pending registration(s).`,
         );
       }
     } catch (err) {

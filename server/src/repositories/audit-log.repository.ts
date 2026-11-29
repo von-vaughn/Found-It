@@ -10,7 +10,8 @@ export type AuditAction =
   | 'published'
   | 'deleted'
   | 'created'
-  | 'updated';
+  | 'updated'
+  | 'viewed';
 
 export type AuditEntityType =
   | 'item'

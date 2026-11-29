@@ -16,6 +16,7 @@ export interface Item {
   reportType: ReportType;
   isClaimed: boolean;
   isReturned: boolean;
+  postedAsStaff?: boolean;
   receivedByOsa?: boolean;
   lastFinderReminderAt?: string | null;
   name: string;
@@ -38,8 +39,15 @@ export interface Item {
   images: string[];
   /** Ownership-verification marker. Present for the report owner and admin+ only. */
   importantDetails?: string;
-  /** Reporter identity. Email and schoolId are included for staff/admin only. */
-  user: { id: string; name: string; email?: string; schoolId?: string };
+  /** Reporter identity. Email, contact, and schoolId are included for staff/admin only. */
+  user: {
+    id: string;
+    name: string;
+    email?: string;
+    contact?: string;
+    schoolId?: string;
+    isWalkIn?: boolean;
+  };
   /** Claimant or finder who completed the claim/return (present for staff/admin only). */
   resolvedBy?: { id?: string | null; name: string; email?: string; schoolId?: string; isWalkIn?: boolean } | null;
   /** Staff or admin who marked the item claimed/returned (present for staff/admin only). */

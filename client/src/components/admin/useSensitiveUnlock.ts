@@ -1,25 +1,57 @@
-import { useState } from "react";
-import authService from "@/services/authService";
+import { useCallback, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { logImportantDetailsView } from "@/lib/auditLog";
 
+export interface SensitiveViewTarget {
+  entityType: "item" | "claim" | "return";
+  entityId: string;
+  itemTitle?: string;
+}
+
+/**
+ * Manages one-click reveal of Important Details for staff/admin and records
+ * every reveal in the admin Audit Logs without requiring a password prompt.
+ */
 export function useSensitiveUnlock() {
-  const [unlocked, setUnlocked] = useState<boolean>(false);
-  const [promptOpen, setPromptOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const [unlockedKeys, setUnlockedKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const loggedKeysRef = useRef<Set<string>>(new Set());
 
-  const requestUnlock = () => setPromptOpen(true);
+  const keyFor = (entityType: SensitiveViewTarget["entityType"], entityId: string) =>
+    `${entityType}:${entityId}`;
 
-  const submitPassword = async (password: string): Promise<boolean> => {
-    try {
-      const ok = await authService.verifyPassword(password);
-      if (ok) {
-        setUnlocked(true);
-        setPromptOpen(false);
-        return true;
+  const isUnlocked = useCallback(
+    (entityType: SensitiveViewTarget["entityType"], entityId: string) =>
+      unlockedKeys.has(keyFor(entityType, entityId)),
+    [unlockedKeys],
+  );
+
+  const reveal = useCallback(
+    (target: SensitiveViewTarget) => {
+      const key = keyFor(target.entityType, target.entityId);
+      setUnlockedKeys((current) => {
+        if (current.has(key)) return current;
+        const next = new Set(current);
+        next.add(key);
+        return next;
+      });
+
+      if (!loggedKeysRef.current.has(key)) {
+        loggedKeysRef.current.add(key);
+        void logImportantDetailsView(target)
+          .then(() => {
+            void queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
+          })
+          .catch(() => {
+            // Allow retry if the audit request failed momentarily.
+            loggedKeysRef.current.delete(key);
+          });
       }
-      return false;
-    } catch {
-      return false;
-    }
-  };
+    },
+    [queryClient],
+  );
 
-  return { unlocked, promptOpen, requestUnlock, submitPassword, setPromptOpen };
+  return { isUnlocked, reveal };
 }

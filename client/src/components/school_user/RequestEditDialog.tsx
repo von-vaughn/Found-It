@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, CameraOff, ImagePlus, X } from "lucide-react";
+import { ColorPickerField } from "@/components/ColorPickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
@@ -641,14 +642,11 @@ function RequestEditForm({
             <label className={labelClass} htmlFor="edit-request-color">
               Primary color
             </label>
-            <input
+            <ColorPickerField
               id="edit-request-color"
               className={inputClass}
               value={color}
-              onChange={(event) => setColor(event.target.value)}
-              placeholder="Black…"
-              autoComplete="off"
-              spellCheck={false}
+              onChange={setColor}
               disabled={isBusy}
             />
           </div>

@@ -23,6 +23,7 @@ import {
   submissionStatusLabel,
   type StatusFilter,
 } from "@/components/school_user/claimStatus";
+import { ColorValue } from "@/components/ColorPickerField";
 import { FadeIn } from "@/components/FadeIn";
 import { PhotoCarousel } from "@/components/PhotoCarousel";
 import { StaggerGrid, StaggerItem } from "@/components/StaggerGridItem";
@@ -413,8 +414,8 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
                                       <dt className="text-[11px] text-neutral-400 dark:text-neutral-500">
                                         Primary color
                                       </dt>
-                                      <dd className="mt-1 font-semibold capitalize text-neutral-900 dark:text-neutral-100">
-                                        {claim.color?.trim() || "Not provided"}
+                                      <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
+                                        <ColorValue value={claim.color} />
                                       </dd>
                                     </div>
                                     <div className="bg-white px-3 py-3 dark:bg-neutral-900">

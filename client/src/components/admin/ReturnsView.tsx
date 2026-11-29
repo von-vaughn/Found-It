@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Bell, Check, ChevronRight, Loader2, Send, X } from "lucide-react";
+import { ColorValue } from "@/components/ColorPickerField";
 import { FadeIn } from "@/components/FadeIn";
 import { NoItemImage } from "@/components/NoItemImage";
 import { resolveIdNumber } from "@/lib/idNumber";
@@ -16,7 +17,7 @@ import {
   SubmittedRequestCard,
   type ReviewFactRow,
 } from "./ReviewLayout";
-import { AdminPasswordModal, LockedValue } from "./SensitiveDetails";
+import { LockedValue } from "./SensitiveDetails";
 import type { AdminReport } from "./types";
 import {
   formatAdminEventDate,
@@ -67,7 +68,7 @@ function buildLostPostFacts(
     {
       id: "color",
       label: "Primary color",
-      value: report.color?.trim() || "Not provided",
+      value: <ColorValue value={report.color} fallback="Not provided" />,
     },
     {
       id: "location-lost",
@@ -392,8 +393,7 @@ export function ReturnDetailPanel({
     (entry) => entry.status === "Approved",
   );
 
-  const { unlocked, promptOpen, requestUnlock, submitPassword, setPromptOpen } =
-    useSensitiveUnlock();
+  const { isUnlocked, reveal } = useSensitiveUnlock();
 
   const requestStatusChange = (requestId: string, status: StatusDecision) => {
     const target = allRequests.find((item) => item.id === requestId);
@@ -527,11 +527,21 @@ export function ReturnDetailPanel({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [confirmAction, confirmPublishRequest, isPublishing, savingStatusChange]);
 
+  const lostPostUnlocked = selectedLostReport
+    ? isUnlocked("item", selectedLostReport.id)
+    : false;
   const postFacts = buildLostPostFacts(
     selectedLostReport,
     selectedRequest.item,
-    unlocked,
-    requestUnlock,
+    lostPostUnlocked,
+    () => {
+      if (!selectedLostReport) return;
+      reveal({
+        entityType: "item",
+        entityId: selectedLostReport.id,
+        itemTitle: selectedLostReport.title || selectedRequest.item,
+      });
+    },
   );
   const ownerId = selectedLostReport
     ? resolveIdNumber(
@@ -584,7 +594,7 @@ export function ReturnDetailPanel({
       {
         id: "color",
         label: "Primary color",
-        value: entry.color?.trim() || "None",
+        value: <ColorValue value={entry.color} fallback="None" />,
       },
       {
         id: "location-found",
@@ -667,13 +677,19 @@ export function ReturnDetailPanel({
         value: (
           <LockedValue
             value={entry.importantDetails}
-            unlocked={unlocked}
-            onUnlock={requestUnlock}
+            unlocked={isUnlocked("return", entry.id)}
+            onUnlock={() =>
+              reveal({
+                entityType: "return",
+                entityId: entry.id,
+                itemTitle: selectedLostReport?.title || entry.item,
+              })
+            }
           />
         ),
-        note: unlocked
+        note: isUnlocked("return", entry.id)
           ? undefined
-          : "Protected detail. Enter your staff or admin password to reveal.",
+          : "Viewing this detail is recorded in the admin audit logs.",
       },
       ...(entry.releasedBy
         ? [
@@ -1112,12 +1128,6 @@ export function ReturnDetailPanel({
           );
           setConfirmOsaReceipt(null);
         }}
-      />
-
-      <AdminPasswordModal
-        open={promptOpen}
-        onClose={() => setPromptOpen(false)}
-        onSubmit={submitPassword}
       />
     </>
   );

@@ -9,8 +9,9 @@ import {
 } from "lucide-react";
 import { OsaReceiptConfirmModal } from "./OsaReceiptConfirmModal";
 import { OsaReceiptStatus } from "./OsaReceiptStatus";
-import { AdminPasswordModal, LockedValue } from "./SensitiveDetails";
+import { LockedValue } from "./SensitiveDetails";
 import { useSensitiveUnlock } from "./useSensitiveUnlock";
+import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
 import type { AdminReport } from "./types";
 import { resolveIdNumber } from "@/lib/idNumber";
@@ -62,8 +63,7 @@ export function ItemDetailsDialog({
   const [deleteError, setDeleteError] = useState("");
   const [imageFailed, setImageFailed] = useState(false);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
-  const { unlocked, promptOpen, requestUnlock, submitPassword, setPromptOpen } =
-    useSensitiveUnlock();
+  const { isUnlocked, reveal } = useSensitiveUnlock();
 
   useEffect(() => {
     const dialog = deleteDialogRef.current;
@@ -145,14 +145,25 @@ export function ItemDetailsDialog({
             >
               {report.title}
             </h2>
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-800 dark:text-neutral-200">
+            <p className="inline-flex flex-wrap items-center gap-1.5 text-xs font-medium text-neutral-800 dark:text-neutral-200">
               <UserRound className="h-3 w-3 text-neutral-400 dark:text-neutral-500" aria-hidden="true" />
-              Reported by {report.reportedBy}
+              <span>Reported by {report.reportedBy}</span>
+              {report.reporterIsWalkIn && (
+                <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                  Walk-in
+                </span>
+              )}
             </p>
             <p className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
               <Mail className="h-3 w-3" aria-hidden="true" />
               ID Number: {resolveIdNumber(report.reporterSchoolId, report.reporterEmail) || "N/A"}
             </p>
+            {report.reporterContact && (
+              <p className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                <Mail className="h-3 w-3" aria-hidden="true" />
+                Contact: {report.reporterContact}
+              </p>
+            )}
           </div>
           <div>
             <h3 className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
@@ -168,7 +179,7 @@ export function ItemDetailsDialog({
               Primary color
             </dt>
             <dd className="mt-1 font-semibold text-neutral-800 dark:text-neutral-200">
-              {report.color || "Not specified"}
+              <ColorValue value={report.color} fallback="Not specified" />
             </dd>
           </div>
           <div>
@@ -241,13 +252,19 @@ export function ItemDetailsDialog({
               <LockedValue
                 value={report.confidentialInfo}
                 fallback="Not provided"
-                unlocked={unlocked}
-                onUnlock={requestUnlock}
+                unlocked={isUnlocked("item", report.id)}
+                onUnlock={() =>
+                  reveal({
+                    entityType: "item",
+                    entityId: report.id,
+                    itemTitle: report.title,
+                  })
+                }
               />
             </dd>
-            {!unlocked && (
+            {!isUnlocked("item", report.id) && (
               <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-                Protected detail. Enter your staff or admin password to reveal.
+                Viewing this detail is recorded in the admin audit logs.
               </p>
             )}
           </div>
@@ -452,11 +469,6 @@ export function ItemDetailsDialog({
           }}
         />
       )}
-      <AdminPasswordModal
-        open={promptOpen}
-        onClose={() => setPromptOpen(false)}
-        onSubmit={submitPassword}
-      />
     </dialog>
   );
 }

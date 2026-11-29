@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it, before, after } from 'node:test';
 import { pool } from '../config/db';
-import { checkEmail, register } from './auth.controller';
+import { checkEmail, register, verifyEmail } from './auth.controller';
 import { createUser, findUserByEmail } from '../repositories/user.repository';
+import { hashPendingOtp } from '../repositories/pending-registration.repository';
 import { hashPassword } from '../utils/password';
 
 function createMockRes() {
@@ -11,6 +12,7 @@ function createMockRes() {
     body: any;
     status: (code: number) => any;
     json: (data: any) => any;
+    cookie: () => any;
   } = {
     statusCode: 200,
     body: null,
@@ -20,6 +22,9 @@ function createMockRes() {
     },
     json(data: any) {
       this.body = data;
+      return this;
+    },
+    cookie() {
       return this;
     },
   };
@@ -124,7 +129,7 @@ describe('Duplicate Email Prevention in Account Creation', () => {
     assert.equal(res.body.message, 'Validation failed');
   });
 
-  it('stores manually provided schoolId on registration', async () => {
+  it('stages registration in pending_registration without creating a user row', async () => {
     const schoolUserEmail = `manual.id.${Date.now()}@wmsu.edu.ph`;
     const req = {
       method: 'POST',
@@ -141,11 +146,132 @@ describe('Duplicate Email Prevention in Account Creation', () => {
     try {
       await register(req, res as any);
       assert.equal(res.statusCode, 200);
-      const saved = await findUserByEmail(schoolUserEmail);
-      assert.ok(saved, 'Registered user should exist in DB');
-      assert.equal(saved.schoolId, '2024-01234');
+      assert.match(res.body.registrationToken, /^[a-f0-9]{64}$/);
+      assert.equal(await findUserByEmail(schoolUserEmail), null);
+      const { rows } = await pool.query(
+        'SELECT school_id FROM pending_registration WHERE LOWER(email) = $1',
+        [schoolUserEmail],
+      );
+      assert.equal(rows[0]?.school_id, '2024-01234');
     } finally {
-      await pool.query('DELETE FROM "user" WHERE email = $1', [schoolUserEmail]);
+      await pool.query('DELETE FROM pending_registration WHERE LOWER(email) = $1', [schoolUserEmail]);
+    }
+  });
+
+  it('lets the real inbox owner reclaim an email that someone else tried to register', async () => {
+    const email = `squat.${Date.now()}@wmsu.edu.ph`;
+    try {
+      // Squatter registers with the victim's email and their own password.
+      const squatRes = createMockRes();
+      await register(
+        { body: { name: 'Squatter', email, schoolId: '2024-99999', password: 'Squatter123!' } } as any,
+        squatRes as any,
+      );
+      assert.equal(squatRes.statusCode, 200);
+      const squatToken = squatRes.body.registrationToken as string;
+
+      // Bypass the resend cooldown so the real owner can register right away in the test.
+      await pool.query(
+        `UPDATE pending_registration SET last_sent_at = NOW() - INTERVAL '2 minutes' WHERE LOWER(email) = $1`,
+        [email],
+      );
+
+      // Real owner registers the same email: allowed, overwrites the staged details.
+      const ownerRes = createMockRes();
+      await register(
+        { body: { name: 'Real Owner', email, schoolId: '2024-11111', password: 'Owner12345!' } } as any,
+        ownerRes as any,
+      );
+      assert.equal(ownerRes.statusCode, 200);
+      const ownerToken = ownerRes.body.registrationToken as string;
+      assert.notEqual(ownerToken, squatToken);
+
+      // Put a known OTP on the staged row (the real one only exists in the email).
+      const { rows } = await pool.query(
+        'SELECT id FROM pending_registration WHERE LOWER(email) = $1',
+        [email],
+      );
+      await pool.query('UPDATE pending_registration SET otp_hash = $2 WHERE id = $1', [
+        rows[0].id,
+        hashPendingOtp(rows[0].id, '424242'),
+      ]);
+
+      // The squatter's stale token cannot complete verification even with the right code.
+      const squatVerify = createMockRes();
+      await verifyEmail(
+        { body: { email, otp: '424242', registrationToken: squatToken } } as any,
+        squatVerify as any,
+      );
+      assert.equal(squatVerify.statusCode, 400);
+      assert.equal(await findUserByEmail(email), null);
+
+      // The owner's token + OTP creates the verified account with the owner's details.
+      const ownerVerify = createMockRes();
+      await verifyEmail(
+        { body: { email, otp: '424242', registrationToken: ownerToken } } as any,
+        ownerVerify as any,
+      );
+      assert.equal(ownerVerify.statusCode, 200);
+      const created = await findUserByEmail(email);
+      assert.ok(created);
+      assert.equal(created.isVerified, true);
+      assert.equal(created.schoolId, '2024-11111');
+      const { rows: leftover } = await pool.query(
+        'SELECT id FROM pending_registration WHERE LOWER(email) = $1',
+        [email],
+      );
+      assert.equal(leftover.length, 0);
+    } finally {
+      await pool.query('DELETE FROM pending_registration WHERE LOWER(email) = $1', [email]);
+      await pool.query('DELETE FROM "user" WHERE LOWER(email) = $1', [email]);
+    }
+  });
+
+  it('allows registering over a legacy unverified account and replaces it after OTP verification', async () => {
+    const email = `legacy.${Date.now()}@wmsu.edu.ph`;
+    try {
+      await createUser({
+        firstName: 'Legacy',
+        lastName: 'Squatter',
+        email,
+        passwordHash: await hashPassword('Legacy12345!'),
+        role: 'school_user',
+        isVerified: false,
+      });
+
+      const checkRes = createMockRes();
+      await checkEmail({ method: 'POST', body: { email }, query: {} } as any, checkRes as any);
+      assert.equal(checkRes.statusCode, 200);
+
+      const regRes = createMockRes();
+      await register(
+        { body: { name: 'Real Owner', email, schoolId: '2024-22222', password: 'Owner12345!' } } as any,
+        regRes as any,
+      );
+      assert.equal(regRes.statusCode, 200);
+
+      const { rows } = await pool.query(
+        'SELECT id FROM pending_registration WHERE LOWER(email) = $1',
+        [email],
+      );
+      await pool.query('UPDATE pending_registration SET otp_hash = $2 WHERE id = $1', [
+        rows[0].id,
+        hashPendingOtp(rows[0].id, '135790'),
+      ]);
+
+      const verifyRes = createMockRes();
+      await verifyEmail(
+        { body: { email, otp: '135790', registrationToken: regRes.body.registrationToken } } as any,
+        verifyRes as any,
+      );
+      assert.equal(verifyRes.statusCode, 200);
+      const created = await findUserByEmail(email);
+      assert.ok(created);
+      assert.equal(created.isVerified, true);
+      assert.equal(created.name, 'Real Owner');
+    } finally {
+      await pool.query('DELETE FROM pending_registration WHERE LOWER(email) = $1', [email]);
+      await pool.query('DELETE FROM "user" WHERE LOWER(email) = $1', [email]);
     }
   });
 
