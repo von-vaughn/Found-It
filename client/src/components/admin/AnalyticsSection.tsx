@@ -269,15 +269,17 @@ export function AnalyticsSection({
 
                   {/* X-axis labels */}
                   <div
-                    className="mt-2 grid gap-2 text-center"
+                    className="mt-2 grid gap-1 text-center sm:gap-2"
                     style={{
                       gridTemplateColumns: `repeat(${trendBuckets.length}, minmax(0, 1fr))`,
                     }}
                   >
-                    {trendBuckets.map((bucket) => (
+                    {trendBuckets.map((bucket, index) => (
                       <span
                         key={bucket.key}
                         className={`truncate font-mono text-xs transition-colors duration-150 ${
+                          index % 2 === 1 ? "hidden sm:block" : ""
+                        } ${
                           hoveredBucketKey === bucket.key
                             ? "text-neutral-900 dark:text-neutral-100"
                             : "text-neutral-500 dark:text-neutral-400"

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, Search } from "lucide-react";
@@ -49,7 +49,15 @@ export function AdminLayout({
   const location = useLocation();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Store the path the drawer was opened on so any navigation closes it
+  // without a state-syncing effect.
+  const [mobileNavPath, setMobileNavPath] = useState<string | null>(null);
+  const mobileNavOpen = mobileNavPath === location.pathname;
+  const openMobileNav = useCallback(
+    () => setMobileNavPath(location.pathname),
+    [location.pathname],
+  );
+  const closeMobileNav = useCallback(() => setMobileNavPath(null), []);
   const {
     notifications: serverNotifications,
     unreadCount,
@@ -78,11 +86,6 @@ export function AdminLayout({
   );
 
   const copy = getPageCopy(activeSection, isAdmin);
-
-  // Close the mobile drawer whenever the route changes.
-  useEffect(() => {
-    setMobileNavOpen(false);
-  }, [location.pathname]);
 
   const handleNotificationSelect = (notification: AdminNotification) => {
     if (!notification.read) {
@@ -125,9 +128,9 @@ export function AdminLayout({
         isFetchingMoreNotifications={isFetchingMoreNotifications}
         onLoadMoreNotifications={() => void fetchMoreNotifications()}
         mobileOpen={mobileNavOpen}
-        onMobileClose={() => setMobileNavOpen(false)}
+        onMobileClose={closeMobileNav}
         onSectionChange={(newSection: AdminSection) => {
-          setMobileNavOpen(false);
+          closeMobileNav();
           navigate(adminSectionPaths[newSection]);
         }}
         onNotificationSelect={handleNotificationSelect}
@@ -167,7 +170,7 @@ export function AdminLayout({
         <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-neutral-200/80 bg-[#f7f7f8]/95 px-2 backdrop-blur-sm dark:border-neutral-800 dark:bg-neutral-950/95 md:hidden">
           <button
             type="button"
-            onClick={() => setMobileNavOpen(true)}
+            onClick={openMobileNav}
             aria-label="Open navigation menu"
             aria-expanded={mobileNavOpen}
             aria-controls="admin-mobile-nav"
@@ -191,9 +194,6 @@ export function AdminLayout({
               Found<span className="text-[#E5192D]">It</span>
             </span>
           </Link>
-          <span className="ml-auto min-w-0 truncate pr-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-            {copy.title}
-          </span>
         </header>
 
       {showSearch && onQueryChange && (

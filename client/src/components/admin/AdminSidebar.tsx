@@ -217,6 +217,9 @@ export function AdminSidebar<TSection extends string>({
   mobileOpen = false,
   onMobileClose = () => {},
 }: AdminSidebarProps<TSection>) {
+  const { user } = useAuth();
+  const accountName =
+    user?.name || (user?.role === "admin" ? "Admin" : "Staff");
   const asideRef = useRef<HTMLElement>(null);
   const notificationsPanelRef = useRef<HTMLElement>(null);
   const notificationsButtonRef = useRef<HTMLButtonElement>(null);
@@ -650,8 +653,8 @@ export function AdminSidebar<TSection extends string>({
                 </button>
                 <div className="mt-1 flex items-center gap-1 px-1">
                   <AdminAccountMenu labelsVisible={false} />
-                  <span className="min-w-0 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                    Account & settings
+                  <span className="min-w-0 truncate text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                    {accountName}
                   </span>
                 </div>
               </div>
