@@ -43,7 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
     <header className="h-20 bg-[#f7f7f8] dark:bg-neutral-950 sticky top-20 z-30">
-      <div className="h-full w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12">
+      <div className="h-full w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div className="h-full flex items-center justify-between w-full">
       {/* Search Input Bar */}
         <div className="flex-1">

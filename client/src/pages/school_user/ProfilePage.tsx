@@ -196,7 +196,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           />
         </div>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 bg-[#f7f7f8] px-4 py-8 sm:px-8 lg:px-12 dark:bg-neutral-950">
+        <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 py-8 sm:px-6 lg:px-8 dark:bg-neutral-950">
           <div className="min-w-0 w-full">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-[290px_minmax(0,1fr)] lg:gap-14">
               {/* Left Profile Rail */}

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo } from "react";
 import {
   useLocation,
   useNavigate,
@@ -10,13 +10,8 @@ import {
   type CreatePostDraft,
 } from "@/components/school_user/CreatePostForm";
 import { FadeIn } from "@/components/FadeIn";
-import { Header } from "@/components/school_user/Header";
 import { Sidebar } from "@/components/school_user/Sidebar";
-import {
-  countActiveFilters,
-  defaultFilters,
-  type ItemFilters,
-} from "@/components/school_user/itemFilters";
+import type { ItemFilters } from "@/components/school_user/itemFilters";
 import { useAuth } from "@/context/useAuth";
 import { useItemDetail } from "@/hooks/useItems";
 import { toClientItem } from "@/lib/itemAdapter";
@@ -26,10 +21,7 @@ interface CreatePostPageProps {
   onFiltersChange: (filters: ItemFilters) => void;
 }
 
-export const CreatePostPage: React.FC<CreatePostPageProps> = ({
-  filters,
-  onFiltersChange,
-}) => {
+export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams<{ id?: string }>();
@@ -39,9 +31,6 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
   const { data: serverItem, isLoading: isItemLoading } = useItemDetail(
     id ?? "",
   );
-  const [searchQuery, setSearchQuery] = useState("");
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
   const initialDraft =
     !isEditingRoute
       ? ((location.state as { draftFromRejectedClaim?: CreatePostDraft } | null)
@@ -60,16 +49,6 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
   const isOwnReport = Boolean(
     serverItem && user?.id && serverItem.reporterId === user.id,
   );
-
-  const handleSearchChange = (query: string) => {
-    setSearchQuery(query);
-    navigate(
-      query.trim()
-        ? `/dashboard?q=${encodeURIComponent(query.trim())}`
-        : "/dashboard",
-      { replace: true },
-    );
-  };
 
   const handleAddItem = () => {
     navigate("/dashboard");
@@ -93,19 +72,7 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
       <div
         className="flex min-h-screen min-w-0 flex-1 flex-col"
       >
-        <div className="hidden md:block">
-          <Header
-            searchQuery={searchQuery}
-            onSearchChange={handleSearchChange}
-            searchInputRef={searchInputRef}
-            activeFilterCount={countActiveFilters(filters)}
-            filters={filters}
-            onFiltersChange={onFiltersChange}
-            onClearFilters={() => onFiltersChange(defaultFilters)}
-          />
-        </div>
-
-        <main className="mx-auto w-full max-w-[1440px] flex-1 bg-[#f7f7f8] px-4 py-6 sm:px-8 sm:py-8 lg:px-12 dark:bg-neutral-950">
+        <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 dark:bg-neutral-950">
           <div className="min-w-0 w-full">
             {isEditingRoute && isItemLoading && !initialItem ? (
               <p className="mt-8 text-sm text-neutral-500 dark:text-neutral-400">

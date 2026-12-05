@@ -261,7 +261,7 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
           filterResultCount={applyAdvancedFilters(items, filters).length}
         />
 
-        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col bg-[#f7f7f8] dark:bg-neutral-950 px-4 pt-2 pb-8 sm:px-8 lg:px-12">
+        <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col bg-[#f7f7f8] dark:bg-neutral-950 px-4 pt-2 pb-8 sm:px-6 lg:px-8">
           <div className="flex flex-1 flex-col min-w-0 w-full">
             <h1 className="sr-only">Claims &amp; Returned</h1>
 

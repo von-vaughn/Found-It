@@ -304,7 +304,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         />
 
         {/* Dashboard Main Container */}
-        <main className="flex-1 flex flex-col min-w-0 w-full max-w-[1440px] mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 sm:px-8 lg:px-12 pt-2 pb-5 space-y-5">
+        <main className="flex-1 flex flex-col min-w-0 w-full max-w-7xl mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 sm:px-6 lg:px-8 pt-2 pb-5 space-y-5">
           <div className="@container flex-1 flex flex-col min-w-0 w-full space-y-5">
            {/* Filter Pills and Tabs Bar */}
 

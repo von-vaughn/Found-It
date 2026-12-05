@@ -78,7 +78,7 @@ function SchoolAccountMenu({ onSelect }: { onSelect?: () => void }) {
         aria-label="Open profile menu"
         aria-expanded={open}
         aria-controls="account-profile-dropdown"
-        className="group flex h-10 items-center gap-2 rounded-full px-1.5 text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        className="group flex h-10 w-10 items-center justify-center rounded-full text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-neutral-200 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
           {customAvatar ? (
@@ -94,9 +94,6 @@ function SchoolAccountMenu({ onSelect }: { onSelect?: () => void }) {
               aria-hidden="true"
             />
           )}
-        </span>
-        <span className="hidden max-w-32 truncate text-sm font-semibold lg:block">
-          {name}
         </span>
       </button>
 
@@ -264,6 +261,15 @@ export const Sidebar: FC<SidebarProps> = ({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [menuOpen]);
 
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 4);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
   const selectNotification = (notification: (typeof notifications)[number]) => {
     if (!notification.isRead) {
       markNotificationRead.mutate(notification.id, {
@@ -315,7 +321,13 @@ export const Sidebar: FC<SidebarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-white/50 bg-[#f7f7f8]/80 shadow-sm backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/75">
+      <header
+        className={`sticky top-0 z-40 w-full border-b bg-[#f7f7f8]/80 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 dark:bg-neutral-950/75 ${
+          scrolled
+            ? "border-white/50 shadow-sm dark:border-neutral-800/80"
+            : "border-transparent shadow-none"
+        }`}
+      >
         <div className="relative mx-auto flex h-20 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <button
             type="button"
@@ -330,7 +342,7 @@ export const Sidebar: FC<SidebarProps> = ({
               height={36}
               className="h-9 w-9 object-cover"
             />
-            <span className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
+            <span className="font-sans text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
               Found<span className="text-[#E5192D]">It</span>
             </span>
           </button>
