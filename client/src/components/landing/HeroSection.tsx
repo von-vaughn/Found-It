@@ -84,7 +84,7 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const query = searchQuery.trim();
-    const targetPath = `/browse?type=${searchType}`;
+    const targetPath = "/browse?type=all";
     if (query) {
       navigate(`${targetPath}&q=${encodeURIComponent(query)}`);
     } else {

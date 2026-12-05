@@ -1,6 +1,8 @@
 import { ArrowLeft } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ClaimDetailPanel } from "@/components/admin/ClaimsView";
+import { useAdminClaimById } from "@/hooks/useClaims";
+import { toClaimRequest } from "@/lib/claimAdapter";
 import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
 import { useFoundClaimsWorkflow } from "./useFoundClaimsWorkflow";
@@ -25,18 +27,35 @@ export function ClaimDetailPage() {
     isRemindingFinder,
   } = useFoundClaimsWorkflow();
 
-  const selectedClaim =
+  const listClaim =
     foundItemClaims.find((claim) => claim.id === claimId) ??
     allClaims.find((claim) => claim.id === claimId) ??
     null;
 
+  const singleClaimQuery = useAdminClaimById(claimId, !isLoading && !listClaim);
+
+  const selectedClaim =
+    listClaim ??
+    (singleClaimQuery.data ? toClaimRequest(singleClaimQuery.data) : null);
+
+  const effectiveAllClaims =
+    selectedClaim && !allClaims.some((claim) => claim.id === selectedClaim.id)
+      ? [selectedClaim, ...allClaims]
+      : allClaims;
+
   const siblingClaims = selectedClaim
-    ? foundItemClaims.filter(
+    ? effectiveAllClaims.filter(
         (claim) =>
           claim.itemId === selectedClaim.itemId &&
           claim.id !== selectedClaim.id,
       )
     : [];
+
+  const singleErrorStatus = (
+    singleClaimQuery.error as { response?: { status?: number } } | null
+  )?.response?.status;
+  const isSingleNotFound =
+    singleErrorStatus === 404 || singleErrorStatus === 400;
 
   const backButton = (
     <button
@@ -49,7 +68,7 @@ export function ClaimDetailPage() {
     </button>
   );
 
-  if (isLoading) {
+  if (isLoading || (!listClaim && singleClaimQuery.isLoading)) {
     return (
       <AdminLayout activeSection="claims">
         {backButton}
@@ -60,7 +79,7 @@ export function ClaimDetailPage() {
     );
   }
 
-  if (isError) {
+  if (isError || (!listClaim && singleClaimQuery.isError && !isSingleNotFound)) {
     return (
       <AdminLayout activeSection="claims">
         {backButton}
@@ -70,7 +89,10 @@ export function ClaimDetailPage() {
           </p>
           <button
             type="button"
-            onClick={refetch}
+            onClick={() => {
+              refetch();
+              if (!listClaim) void singleClaimQuery.refetch();
+            }}
             className="inline-flex h-9 items-center rounded-lg border border-neutral-200 dark:border-neutral-700 px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
           >
             Retry
@@ -99,7 +121,7 @@ export function ClaimDetailPage() {
       <ClaimDetailPanel
         claim={selectedClaim}
         siblingClaims={siblingClaims}
-        allClaims={allClaims}
+        allClaims={effectiveAllClaims}
         reports={reports}
         onClaimStatusChange={async (id, status, reason, instructions) => {
           await handleClaimStatusChange(id, status, reason, instructions);

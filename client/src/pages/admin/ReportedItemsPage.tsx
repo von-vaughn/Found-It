@@ -9,7 +9,7 @@ import {
 import {
   useDeleteItem,
   useDismissItemFlags,
-  useItems,
+  useFlaggedItems,
 } from "@/hooks/useItems";
 import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
@@ -25,6 +25,11 @@ export function ReportedItemsPage() {
     return raw === "Lost" || raw === "Found" ? raw : "All";
   });
   const [selectedId, setSelectedId] = useState(itemId ?? "");
+  const [prevItemId, setPrevItemId] = useState(itemId);
+  if (prevItemId !== itemId) {
+    setPrevItemId(itemId);
+    setSelectedId(itemId ?? "");
+  }
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -36,7 +41,7 @@ export function ReportedItemsPage() {
     setSearchParams(next, { replace: true });
   }, [query, searchParams, setSearchParams, typeFilter]);
 
-  const { data: items = [], isLoading, isError, refetch } = useItems();
+  const { data: items = [], isLoading, isError, refetch } = useFlaggedItems();
   const dismissItemFlags = useDismissItemFlags();
   const deleteItem = useDeleteItem();
 

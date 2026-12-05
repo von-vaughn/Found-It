@@ -68,15 +68,34 @@ export function WalkInPage() {
   const updateOsaReceipt = useUpdateOsaReceipt();
   const { data: adminClaims = [] } = useAdminClaims();
 
-  const pendingClaimsByItemId = useMemo(() => {
-    const map = new Map<string, { count: number; firstClaimId: string }>();
+  const activeClaimsByItemId = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        pendingCount: number;
+        firstPendingId: string | null;
+        approvedCount: number;
+        firstApprovedId: string | null;
+      }
+    >();
     for (const claim of adminClaims) {
-      if (claim.status !== "pending") continue;
-      const existing = map.get(claim.itemId);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        map.set(claim.itemId, { count: 1, firstClaimId: claim.id });
+      if (claim.status !== "pending" && claim.status !== "approved") continue;
+      let existing = map.get(claim.itemId);
+      if (!existing) {
+        existing = {
+          pendingCount: 0,
+          firstPendingId: null,
+          approvedCount: 0,
+          firstApprovedId: null,
+        };
+        map.set(claim.itemId, existing);
+      }
+      if (claim.status === "pending") {
+        existing.pendingCount += 1;
+        if (!existing.firstPendingId) existing.firstPendingId = claim.id;
+      } else if (claim.status === "approved") {
+        existing.approvedCount += 1;
+        if (!existing.firstApprovedId) existing.firstApprovedId = claim.id;
       }
     }
     return map;
@@ -347,11 +366,13 @@ export function WalkInPage() {
             ) : (
               <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
                 {pagedList.map((report) => {
-                  const pendingClaimInfo =
+                  const claimInfo =
                     activeTab === "claims"
-                      ? pendingClaimsByItemId.get(report.id)
+                      ? activeClaimsByItemId.get(report.id)
                       : undefined;
-                  const hasPendingClaims = Boolean(pendingClaimInfo);
+                  const hasPendingClaims = Boolean(claimInfo?.pendingCount);
+                  const hasApprovedClaims = Boolean(claimInfo?.approvedCount);
+                  const hasBlockingClaims = hasPendingClaims || hasApprovedClaims;
 
                   return (
                     <div
@@ -386,7 +407,7 @@ export function WalkInPage() {
                             )}
                           </div>
 
-                          {pendingClaimInfo && (
+                          {hasApprovedClaims && claimInfo && (
                             <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
                               <AlertTriangle
                                 className="h-3.5 w-3.5 shrink-0"
@@ -394,8 +415,26 @@ export function WalkInPage() {
                                 aria-hidden="true"
                               />
                               <span>
-                                {pendingClaimInfo.count} pending claim{" "}
-                                {pendingClaimInfo.count === 1
+                                {claimInfo.approvedCount} approved claim{" "}
+                                {claimInfo.approvedCount === 1
+                                  ? "request"
+                                  : "requests"}{" "}
+                                awaiting release — review before recording a
+                                walk-in claim
+                              </span>
+                            </p>
+                          )}
+
+                          {hasPendingClaims && claimInfo && (
+                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                              <AlertTriangle
+                                className="h-3.5 w-3.5 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {claimInfo.pendingCount} pending claim{" "}
+                                {claimInfo.pendingCount === 1
                                   ? "request"
                                   : "requests"}{" "}
                                 — review and reject before recording a walk-in
@@ -409,12 +448,25 @@ export function WalkInPage() {
                       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                         {activeTab === "claims" ? (
                           <>
-                            {pendingClaimInfo && (
+                            {claimInfo?.firstApprovedId && (
                               <button
                                 type="button"
                                 onClick={() =>
                                   navigate(
-                                    `${paths.adminClaims}/${encodeURIComponent(pendingClaimInfo.firstClaimId)}`,
+                                    `${paths.adminClaims}/${encodeURIComponent(claimInfo.firstApprovedId!)}`,
+                                  )
+                                }
+                                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                              >
+                                Review approved
+                              </button>
+                            )}
+                            {claimInfo?.firstPendingId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(
+                                    `${paths.adminClaims}/${encodeURIComponent(claimInfo.firstPendingId!)}`,
                                   )
                                 }
                                 className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
@@ -424,9 +476,17 @@ export function WalkInPage() {
                             )}
                             <button
                               type="button"
-                              disabled={updateOsaReceipt.isPending}
+                              disabled={
+                                updateOsaReceipt.isPending ||
+                                (report.receivedByOsa && hasApprovedClaims)
+                              }
+                              title={
+                                report.receivedByOsa && hasApprovedClaims
+                                  ? "Cannot mark not yet received while an approved claim is awaiting release"
+                                  : undefined
+                              }
                               onClick={() => setReceiveTarget(report)}
-                              className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                              className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                             >
                               {report.receivedByOsa
                                 ? "Mark not yet received"
@@ -434,13 +494,17 @@ export function WalkInPage() {
                             </button>
                             <button
                               type="button"
-                              disabled={!report.receivedByOsa || hasPendingClaims}
+                              disabled={
+                                !report.receivedByOsa || hasBlockingClaims
+                              }
                               title={
-                                hasPendingClaims
-                                  ? "Review and reject all pending claim requests on this item before recording a walk-in claim"
-                                  : !report.receivedByOsa
-                                    ? "Mark the item as received by OSA before recording a walk-in claim"
-                                    : "Record a walk-in claim at the OSA desk"
+                                hasApprovedClaims
+                                  ? "This item has an approved claim awaiting release"
+                                  : hasPendingClaims
+                                    ? "Review and reject all pending claim requests on this item before recording a walk-in claim"
+                                    : !report.receivedByOsa
+                                      ? "Mark the item as received by OSA before recording a walk-in claim"
+                                      : "Record a walk-in claim at the OSA desk"
                               }
                               onClick={() => setClaimTarget(report)}
                               className="inline-flex h-9 items-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#c81526] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 dark:focus-visible:ring-offset-neutral-900"

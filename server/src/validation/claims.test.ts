@@ -14,7 +14,7 @@ const validClaim = {
   location: "Ground floor study area",
   details: "Has a blue star keychain on the front pocket.",
   importantDetails: "Physics notebook inside.",
-  evidence: ["https://example.com/evidence-1.jpg"],
+  evidence: ["https://lh3.googleusercontent.com/d/evidence-1"],
 };
 
 test("accepts a complete claim", () => {
@@ -55,10 +55,27 @@ test("rejects more than four evidence photos", () => {
     ...validClaim,
     evidence: Array.from(
       { length: 5 },
-      (_, index) => `https://example.com/evidence-${index}.jpg`,
+      (_, index) => `https://lh3.googleusercontent.com/d/evidence-${index}`,
     ),
   });
   assert.equal(result.success, false);
+});
+
+test("rejects untrusted external or internal evidence URLs", () => {
+  assert.equal(
+    createClaimSchema.safeParse({
+      ...validClaim,
+      evidence: ["https://example.com/evidence-1.jpg"],
+    }).success,
+    false,
+  );
+  assert.equal(
+    createClaimSchema.safeParse({
+      ...validClaim,
+      evidence: ["http://169.254.169.254/latest/meta-data/"],
+    }).success,
+    false,
+  );
 });
 
 test("uses Asia/Manila date after midnight UTC+8 while UTC is still previous day", () => {

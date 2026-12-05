@@ -1,4 +1,5 @@
 import { useInfiniteItems } from "@/hooks/useItems";
+import { useIsMobileView } from "@/hooks/useIsMobileView";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { formatCategoryLabel, useCategories } from "@/hooks/useCategories";
 import { toClientItems } from "@/lib/itemAdapter";
@@ -75,6 +76,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const isMobileView = useIsMobileView();
   const { user, markTutorialSeen } = useAuth();
   const activeTourRef = useRef<Driver | null>(null);
   const autoTourStartedRef = useRef(false);
@@ -353,7 +355,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             {visibleCategoryCount < categories.length && (
               <button
                 type="button"
-                onClick={() => setFilterModalOpen(true)}
+                onClick={() => {
+                  if (isMobileView) {
+                    navigate("/dashboard/filters");
+                    return;
+                  }
+                  setFilterModalOpen(true);
+                }}
                 aria-label="More category filters"
                 aria-pressed={activeCategoryId === "more"}
                 className={`ml-auto shrink-0 sticky right-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 inline-flex items-center gap-2 ${

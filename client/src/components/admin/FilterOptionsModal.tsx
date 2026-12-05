@@ -164,10 +164,30 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
   const deleteCategoryMutation = useDeleteCategory();
   const deleteBuildingMutation = useDeleteBuilding();
 
+  const [pendingRemoval, setPendingRemoval] = useState<{
+    kind: "category" | "building";
+    id: string;
+    label: string;
+  } | null>(null);
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (!open && pendingRemoval !== null) {
+      setPendingRemoval(null);
+    }
+  }
+  const isDeleting =
+    deleteCategoryMutation.isPending || deleteBuildingMutation.isPending;
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (pendingRemoval) {
+        if (!isDeleting) setPendingRemoval(null);
+        return;
+      }
+      onClose();
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -176,13 +196,7 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, onClose]);
-
-  const [pendingRemoval, setPendingRemoval] = useState<{
-    kind: "category" | "building";
-    id: string;
-    label: string;
-  } | null>(null);
+  }, [open, onClose, pendingRemoval, isDeleting]);
 
   if (!open) return null;
 

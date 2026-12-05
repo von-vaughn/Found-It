@@ -114,8 +114,14 @@ export function ReportsPage() {
               : "Item marked not yet received.",
           );
         },
-        onError: () => {
-          toast.error("Could not update the OSA receipt status. Please try again.");
+        onError: (error) => {
+          const message = (
+            error as { response?: { data?: { message?: string } } }
+          )?.response?.data?.message;
+          toast.error(
+            message ||
+              "Could not update the OSA receipt status. Please try again.",
+          );
         },
       },
     );
@@ -160,11 +166,7 @@ export function ReportsPage() {
       }
       if (
         categoryFilter !== "All categories" &&
-        !categoryOptions.some(
-          (category) =>
-            category.id === categoryFilter &&
-            report.category === category.label,
-        )
+        report.categorySlug.toLowerCase() !== categoryFilter.toLowerCase()
       ) {
         return false;
       }
@@ -183,7 +185,6 @@ export function ReportsPage() {
   }, [
     buildingFilter,
     categoryFilter,
-    categoryOptions,
     osaReceiptFilter,
     query,
     reports,

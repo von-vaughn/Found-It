@@ -21,6 +21,7 @@ import {
   createReturnRequest,
   createWalkInReturn,
   deleteReturnRequest,
+  getAdminReturnById,
   listAllReturns,
   listAllReturnsPage,
   listItemReturns,
@@ -42,6 +43,7 @@ export const returnKeys = {
   all: ["returns"] as const,
   admin: () => [...returnKeys.all, "admin"] as const,
   adminInfinite: () => [...returnKeys.all, "admin-infinite"] as const,
+  adminDetail: (id: string) => [...returnKeys.all, "admin-detail", id] as const,
   mineAll: () => [...returnKeys.all, "mine"] as const,
   mine: (userId?: string) =>
     [...returnKeys.mineAll(), userId ?? "anonymous"] as const,
@@ -122,6 +124,10 @@ function updateReturnAcrossCaches(
         entry.id === id ? updater(entry) : entry,
       ),
   );
+  queryClient.setQueriesData<ServerClaim>(
+    { queryKey: returnKeys.adminDetail(id) },
+    (current) => (current ? updater(current) : current),
+  );
 }
 
 function removeReturnAcrossCaches(queryClient: QueryClient, id: string) {
@@ -151,18 +157,27 @@ function removeReturnAcrossCaches(queryClient: QueryClient, id: string) {
 
 /** The signed-in user's saved found reports. */
 export function useMyReturns(
-  options?: Omit<
-    UseQueryOptions<ServerClaim[], Error>,
-    "queryKey" | "queryFn" | "enabled"
-  >,
+  options?: Omit<UseQueryOptions<ServerClaim[], Error>, "queryKey" | "queryFn">,
 ) {
   const { user } = useAuth();
+  const { enabled = true, ...restOptions } = options ?? {};
   return useQuery<ServerClaim[], Error>({
     queryKey: returnKeys.mine(user?.id),
     queryFn: listMyReturns,
-    enabled: Boolean(user),
+    enabled: Boolean(user) && enabled,
     staleTime: 30_000,
-    ...options,
+    ...restOptions,
+  });
+}
+
+/** Single return detail for admin/staff fallback when outside the paginated list. */
+export function useAdminReturnById(id: string, enabled = true) {
+  return useQuery<ServerClaim, Error>({
+    queryKey: returnKeys.adminDetail(id),
+    queryFn: () => getAdminReturnById(id),
+    enabled: Boolean(id && enabled),
+    staleTime: 15_000,
+    retry: false,
   });
 }
 

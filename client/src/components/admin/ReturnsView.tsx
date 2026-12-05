@@ -83,7 +83,7 @@ function buildLostPostFacts(
     {
       id: "date-lost",
       label: "Date lost",
-      value: formatAdminEventDate(report.eventDateTime),
+      value: formatAdminEventDate(report.eventDateTime ?? report.date),
     },
     {
       id: "time-lost",
@@ -309,7 +309,7 @@ export function ReturnDetailPanel({
   ) => Promise<unknown>;
   onUpdateOsaReceipt: (
     params: { id: string; receivedByOsa: boolean },
-    options: { onSuccess: () => void; onError: () => void },
+    options: { onSuccess: () => void; onError: (error: unknown) => void },
   ) => void;
   isUpdatingOsaReceipt: boolean;
   updatingOsaId?: string;
@@ -450,9 +450,13 @@ export function ReturnDetailPanel({
               : "Item marked not yet received.",
           );
         },
-        onError: () => {
+        onError: (error) => {
+          const responseMessage = (
+            error as { response?: { data?: { message?: string } } }
+          )?.response?.data?.message;
           toast.error(
-            "Could not update the physical item status. Please try again.",
+            responseMessage ||
+              "Could not update the physical item status. Please try again.",
           );
         },
       },
@@ -483,20 +487,27 @@ export function ReturnDetailPanel({
         serverStatus,
         confirmAction.status === "Approved" ? trimmedMessage : undefined,
       );
-    } catch {
-      toast.error("Could not update this return request. Please try again.");
+    } catch (error) {
+      const responseMessage = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
+      toast.error(
+        responseMessage ||
+          "Could not update this return request. Please try again.",
+      );
       return;
     } finally {
       setSavingStatusChange(false);
     }
 
+    const ownerRecipient = selectedLostReport?.reportedBy || "the owner";
     if (confirmAction.status === "Approved") {
       toast.success(
         `Approved return of "${confirmTargetRequest.item}" and notified the lost-item owner.`,
       );
     } else if (confirmAction.status === "Returned") {
       toast.success(
-        `Marked "${confirmTargetRequest.item}" as returned to ${confirmTargetRequest.claimant}.`,
+        `Marked "${confirmTargetRequest.item}" as returned to ${ownerRecipient}.`,
       );
     } else if (wasApprovedBeforeReject) {
       toast.success(
@@ -701,15 +712,18 @@ export function ReturnDetailPanel({
                   {entry.releasedBy.name}
                   <span className="ml-1.5 text-xs font-normal text-neutral-500 dark:text-neutral-400">
                     ({entry.releasedBy.role === "admin" ? "Admin" : "Staff"}
-                    {entry.releasedAt
-                      ? ` · ${new Intl.DateTimeFormat("en", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        }).format(new Date(entry.releasedAt))}`
-                      : ""}
+                    {(() => {
+                      if (!entry.releasedAt) return "";
+                      const d = new Date(entry.releasedAt);
+                      if (Number.isNaN(d.getTime())) return "";
+                      return ` · ${new Intl.DateTimeFormat("en", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      }).format(d)}`;
+                    })()}
                     )
                   </span>
                 </span>
@@ -728,8 +742,8 @@ export function ReturnDetailPanel({
         itemTitle={selectedLostReport?.title || selectedRequest.item}
         reportTypeLabel="Lost item report"
         postedDateLabel={
-          selectedLostReport?.date
-            ? `Posted ${selectedLostReport.date}`
+          selectedLostReport?.reportedAt || selectedLostReport?.date
+            ? `Posted ${formatAdminEventDate(selectedLostReport.reportedAt || selectedLostReport.date)}`
             : "Original post"
         }
         image={selectedLostReport?.image}
@@ -959,7 +973,7 @@ export function ReturnDetailPanel({
               {confirmAction.status === "Approved"
                 ? `"${confirmTargetRequest.item}" should only be approved after it has been turned over to the OSA office.`
                 : confirmAction.status === "Returned"
-                  ? `"${confirmTargetRequest.item}" will be marked as returned to ${confirmTargetRequest.claimant}. Its item report will show Returned.`
+                  ? `"${confirmTargetRequest.item}" will be marked as returned to ${selectedLostReport?.reportedBy || "the owner"}. Its item report will show Returned.`
                   : confirmTargetRequest.status === "Approved"
                     ? `The approved return for "${confirmTargetRequest.item}" by ${confirmTargetRequest.claimant} will be marked as rejected. The lost-item owner will be notified, and this item will be automatically posted as a public found item.`
                     : `The return request for "${confirmTargetRequest.item}" by ${confirmTargetRequest.claimant} will be marked as rejected.`}

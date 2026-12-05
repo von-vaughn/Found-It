@@ -25,7 +25,14 @@ export const FiltersPage: React.FC<FiltersPageProps> = ({
 }) => {
   const navigate = useNavigate();
   const { data: serverItems } = useItems(undefined, { staleTime: 30_000 });
-  const items = serverItems ? toClientItems(serverItems) : EMPTY_ITEMS;
+  const items = useMemo(() => {
+    if (!serverItems) return EMPTY_ITEMS;
+    return toClientItems(
+      serverItems.filter((item) => !item.isHiddenByAccountStatus),
+    ).filter(
+      (item) => !item.isReturned && !(item.type === "found" && item.isClaimed),
+    );
+  }, [serverItems]);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
 

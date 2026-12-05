@@ -62,6 +62,7 @@ function SchoolAccountMenu({
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,8 +83,9 @@ function SchoolAccountMenu({
     };
   }, [open]);
 
-  const name = user?.name || "Vaughn Evangelista";
-  const email = user?.email || "vaughn@wmsu.edu.ph";
+  const name = user?.name || "Campus User";
+  const email = user?.email || "";
+  const customAvatar = !avatarFailed ? user?.avatar : undefined;
 
   return (
     <div className="relative" ref={menuRef}>
@@ -106,21 +108,22 @@ function SchoolAccountMenu({
         }`}
       >
         <span
-          className={`h-8 w-8 shrink-0 overflow-hidden rounded-full border bg-neutral-100 dark:bg-neutral-800 ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-neutral-100 dark:bg-neutral-800 ${
             active
               ? "border-[#E5192D]"
               : "border-neutral-200 dark:border-neutral-800"
           }`}
         >
-          <img
-            src={user?.avatar || "/images/avatars/vaughn_evangelista.svg"}
-            alt=""
-            className="h-full w-full object-cover"
-            onError={(event) => {
-              event.currentTarget.src =
-                "/images/avatars/vaughn_evangelista.svg";
-            }}
-          />
+          {customAvatar ? (
+            <img
+              src={customAvatar}
+              alt=""
+              className="h-full w-full object-cover"
+              onError={() => setAvatarFailed(true)}
+            />
+          ) : (
+            <UserIcon className="h-4 w-4 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
+          )}
         </span>
         <span
           aria-hidden="true"
@@ -177,7 +180,7 @@ function SchoolAccountMenu({
             Tutorial tour
           </button>
 
-          {user?.role === "staff" && (
+          {(user?.role === "staff" || user?.role === "admin") && (
             <button
               type="button"
               role="menuitem"
@@ -191,7 +194,7 @@ function SchoolAccountMenu({
                 className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400"
                 aria-hidden="true"
               />
-              Switch to Staff
+              {user.role === "admin" ? "Switch to Admin" : "Switch to Staff"}
             </button>
           )}
 
@@ -252,6 +255,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [mobileAvatarFailed, setMobileAvatarFailed] = useState(false);
   const {
     notifications,
     unreadCount,
@@ -614,16 +618,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }`}
         >
           <span className="flex h-6 items-center justify-center">
-            <span className="h-5 w-5 overflow-hidden rounded-full border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-800">
-              <img
-                src={user?.avatar || "/images/avatars/vaughn_evangelista.svg"}
-                alt=""
-                className="h-full w-full object-cover"
-                onError={(event) => {
-                  event.currentTarget.src =
-                    "/images/avatars/vaughn_evangelista.svg";
-                }}
-              />
+            <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-full border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-800">
+              {user?.avatar && !mobileAvatarFailed ? (
+                <img
+                  src={user.avatar}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  onError={() => setMobileAvatarFailed(true)}
+                />
+              ) : (
+                <UserIcon className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
+              )}
             </span>
           </span>
         </button>

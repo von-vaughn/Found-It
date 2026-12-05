@@ -77,7 +77,10 @@ export function useFoundClaimsWorkflow() {
     // Exclude items that have already been claimed or returned; they remain visible on the Items page.
     return allClaims.filter(
       (claim) =>
-        foundItemIds.has(claim.itemId) && !resolvedItemIds.has(claim.itemId),
+        (claim.itemReportType
+          ? claim.itemReportType === "found"
+          : foundItemIds.has(claim.itemId)) &&
+        !resolvedItemIds.has(claim.itemId),
     );
   }, [allClaims, foundItemIds, reports]);
 
@@ -125,8 +128,14 @@ export function useFoundClaimsWorkflow() {
               : "Item marked not yet received.",
           );
         },
-        onError: () => {
-          toast.error("Could not update the physical item status. Please try again.");
+        onError: (error) => {
+          const message = (
+            error as { response?: { data?: { message?: string } } }
+          )?.response?.data?.message;
+          toast.error(
+            message ||
+              "Could not update the physical item status. Please try again.",
+          );
         },
       },
     );

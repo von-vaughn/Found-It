@@ -10,6 +10,7 @@ export type ServerClaimStatus =
 export interface ServerClaim {
   id: string;
   itemId: string;
+  itemReportType?: "lost" | "found";
   item: string;
   claimant: string;
   email: string;
@@ -111,6 +112,12 @@ export async function listAllClaimsPage(params?: {
 export async function listAllClaims(): Promise<ServerClaim[]> {
   const { claims } = await listAllClaimsPage();
   return claims;
+}
+
+/** GET /api/claims/admin/:id — single ownership claim detail (staff+). */
+export async function getAdminClaimById(id: string): Promise<ServerClaim> {
+  const { data } = await api.get<{ claim: ServerClaim }>(`/claims/admin/${id}`);
+  return data.claim;
 }
 
 export interface WalkInSchoolUserOption {

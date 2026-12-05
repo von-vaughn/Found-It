@@ -7,6 +7,7 @@ import {
   createReturnRequest,
   createWalkInReturn,
   deleteReturnRequest,
+  findAdminRequestById,
   findClaimableItem,
   findItemEventTiming,
   findReturnEvidenceImageForBlur,
@@ -160,6 +161,21 @@ export async function getAllReturns(req: Request, res: Response): Promise<void> 
 }
 
 /** POST /api/returns/admin/:id/publish — publish rejected found evidence publicly. */
+/** GET /api/returns/admin/:id — single return request detail (staff+). */
+export async function getAdminReturnById(req: Request, res: Response): Promise<void> {
+  const requestId = requestIdParam(req);
+  if (!requestId) {
+    res.status(400).json({ message: "Invalid return request ID." });
+    return;
+  }
+  const returnRequest = await findAdminRequestById(requestId, "return");
+  if (!returnRequest) {
+    res.status(404).json({ message: "Return request not found." });
+    return;
+  }
+  res.json({ returnRequest });
+}
+
 export async function publishRejectedReturnItem(
   req: Request,
   res: Response,
@@ -582,7 +598,11 @@ export async function getBlurredReturnEvidenceImage(
     typeof req.query.index === "string"
       ? Number.parseInt(req.query.index, 10)
       : 0;
-  const imageIndex = Number.isFinite(rawIndex) && rawIndex >= 0 ? rawIndex : 0;
+  if (!Number.isFinite(rawIndex) || rawIndex < 0 || rawIndex >= 20) {
+    res.status(400).json({ message: "Invalid image index." });
+    return;
+  }
+  const imageIndex = rawIndex;
 
   const imageUrl = await findReturnEvidenceImageForBlur(requestId, imageIndex);
   if (!imageUrl) {

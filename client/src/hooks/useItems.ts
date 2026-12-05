@@ -74,6 +74,13 @@ function matchesListParams(
   if (params.reportType && params.reportType !== item.reportType) return false;
   if (params.categoryId && params.categoryId !== item.categoryId) return false;
   if (
+    params.flagged &&
+    (item.flagCount ?? 0) === 0 &&
+    (item.flags?.length ?? 0) === 0
+  ) {
+    return false;
+  }
+  if (
     params.search &&
     !item.name.toLowerCase().includes(params.search.trim().toLowerCase())
   ) {
@@ -183,6 +190,12 @@ export function useItems(
     queryFn: () => listItems(params),
     ...options,
   });
+}
+
+export function useFlaggedItems(
+  options?: Omit<UseQueryOptions<ServerItem[], Error>, "queryKey" | "queryFn">,
+) {
+  return useItems({ flagged: true }, options);
 }
 
 export function useInfiniteItems(

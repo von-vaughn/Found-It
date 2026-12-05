@@ -13,12 +13,10 @@ import { FadeIn } from "@/components/FadeIn";
 import { Header } from "@/components/school_user/Header";
 import { Sidebar } from "@/components/school_user/Sidebar";
 import {
-  applyAdvancedFilters,
   countActiveFilters,
   defaultFilters,
   type ItemFilters,
 } from "@/components/school_user/itemFilters";
-import { EMPTY_ITEMS } from "@/data/mockItems";
 import { useAuth } from "@/context/useAuth";
 import { useItemDetail } from "@/hooks/useItems";
 import { toClientItem } from "@/lib/itemAdapter";
@@ -41,7 +39,6 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
   const { data: serverItem, isLoading: isItemLoading } = useItemDetail(
     id ?? "",
   );
-  const items = EMPTY_ITEMS;
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -105,7 +102,6 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onClearFilters={() => onFiltersChange(defaultFilters)}
-            filterResultCount={applyAdvancedFilters(items, filters).length}
           />
         </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, Package } from "lucide-react";
 import { ITEM_CATEGORIES } from "@/data/itemCategories";
@@ -26,9 +26,28 @@ export const ItemCard: React.FC<ItemCardProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [flagDialogOpen, setFlagDialogOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const deleteMutation = useDeleteItem();
   const isOwnPost = Boolean(item.reporterId && item.reporterId === user?.id);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
 
   const handleOpenFlagDialog = () => {
     setMenuOpen(false);
@@ -182,7 +201,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
       </div>
 
       {/* More Menu — top right of the media */}
-      <div className="absolute top-3 right-3 z-10">
+      <div ref={menuRef} className="absolute top-3 right-3 z-10">
         <button
           onClick={(e) => {
             e.stopPropagation();

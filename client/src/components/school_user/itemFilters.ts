@@ -33,7 +33,9 @@ export function applyAdvancedFilters(
 ): Item[] {
   const color = filters.color.trim().toLowerCase();
   const dateTimeFrom = filters.dateTimeFrom
-    ? new Date(filters.dateTimeFrom).getTime()
+    ? /^\d{4}-\d{2}-\d{2}$/.test(filters.dateTimeFrom)
+      ? new Date(`${filters.dateTimeFrom}T00:00:00`).getTime()
+      : new Date(filters.dateTimeFrom).getTime()
     : undefined;
   return items.filter((item) => {
     if (filters.types.length > 0 && !filters.types.includes(item.type)) {

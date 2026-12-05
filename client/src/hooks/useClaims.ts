@@ -20,6 +20,7 @@ import {
   createClaim,
   createWalkInClaim,
   deleteClaim,
+  getAdminClaimById,
   listAllClaims,
   listAllClaimsPage,
   listMyClaims,
@@ -36,6 +37,7 @@ export const claimKeys = {
   all: ["claims"] as const,
   admin: () => [...claimKeys.all, "admin"] as const,
   adminInfinite: () => [...claimKeys.all, "admin-infinite"] as const,
+  adminDetail: (id: string) => [...claimKeys.all, "admin-detail", id] as const,
   mineAll: () => [...claimKeys.all, "mine"] as const,
   mine: (userId?: string) =>
     [...claimKeys.mineAll(), userId ?? "anonymous"] as const,
@@ -105,6 +107,10 @@ function updateClaimAcrossCaches(
         claim.id === id ? updater(claim) : claim,
       ),
   );
+  queryClient.setQueriesData<ServerClaim>(
+    { queryKey: claimKeys.adminDetail(id) },
+    (current) => (current ? updater(current) : current),
+  );
 }
 
 function removeClaimAcrossCaches(queryClient: QueryClient, id: string) {
@@ -129,18 +135,27 @@ function removeClaimAcrossCaches(queryClient: QueryClient, id: string) {
 
 /** The signed-in user's saved claim requests. */
 export function useMyClaims(
-  options?: Omit<
-    UseQueryOptions<ServerClaim[], Error>,
-    "queryKey" | "queryFn" | "enabled"
-  >,
+  options?: Omit<UseQueryOptions<ServerClaim[], Error>, "queryKey" | "queryFn">,
 ) {
   const { user } = useAuth();
+  const { enabled = true, ...restOptions } = options ?? {};
   return useQuery<ServerClaim[], Error>({
     queryKey: claimKeys.mine(user?.id),
     queryFn: listMyClaims,
-    enabled: Boolean(user),
+    enabled: Boolean(user) && enabled,
     staleTime: 30_000,
-    ...options,
+    ...restOptions,
+  });
+}
+
+/** Single claim detail for admin/staff fallback when outside the paginated list. */
+export function useAdminClaimById(id: string, enabled = true) {
+  return useQuery<ServerClaim, Error>({
+    queryKey: claimKeys.adminDetail(id),
+    queryFn: () => getAdminClaimById(id),
+    enabled: Boolean(id && enabled),
+    staleTime: 15_000,
+    retry: false,
   });
 }
 

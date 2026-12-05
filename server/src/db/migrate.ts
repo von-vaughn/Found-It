@@ -339,30 +339,46 @@ export async function migrate(): Promise<void> {
     DECLARE
       c RECORD;
     BEGIN
-      FOR c IN
-        SELECT conname
-        FROM pg_constraint
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
         WHERE conrelid = 'notification'::regclass
-          AND contype = 'c'
-      LOOP
-        EXECUTE format('ALTER TABLE notification DROP CONSTRAINT IF EXISTS %I', c.conname);
-      END LOOP;
+          AND conname = 'notification_kind_check'
+          AND pg_get_constraintdef(oid) LIKE '%flag%'
+      ) OR NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'notification'::regclass
+          AND conname = 'notification_event_check'
+          AND pg_get_constraintdef(oid) LIKE '%flagged%'
+      ) THEN
+        FOR c IN
+          SELECT conname
+          FROM pg_constraint
+          WHERE conrelid = 'notification'::regclass
+            AND contype = 'c'
+        LOOP
+          EXECUTE format('ALTER TABLE notification DROP CONSTRAINT IF EXISTS %I', c.conname);
+        END LOOP;
+        ALTER TABLE notification
+          ADD CONSTRAINT notification_kind_check CHECK (kind IN ('claim', 'return', 'item', 'flag')),
+          ADD CONSTRAINT notification_event_check CHECK (event IN ('submitted', 'approved', 'rejected', 'returned', 'deleted', 'flagged'));
+      END IF;
     END $$;
-    ALTER TABLE notification
-      ADD CONSTRAINT notification_kind_check CHECK (kind IN ('claim', 'return', 'item', 'flag')),
-      ADD CONSTRAINT notification_event_check CHECK (event IN ('submitted', 'approved', 'rejected', 'returned', 'deleted', 'flagged'));
   `);
 
   await pool.query(`
-    DROP INDEX IF EXISTS idx_request_return_unique;
-    CREATE UNIQUE INDEX idx_request_return_unique
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_request_return_unique
       ON request(item_id, user_id)
       WHERE kind = 'return' AND status <> 'rejected';
 
-    DROP INDEX IF EXISTS idx_request_claim_unique;
-    CREATE UNIQUE INDEX idx_request_claim_unique
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_request_claim_unique
       ON request(item_id, user_id)
       WHERE kind = 'claim' AND status <> 'rejected';
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_building_name_lower
+      ON building (LOWER(name));
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_category_name_lower
+      ON category (LOWER(name));
   `);
 
   await pool.query(`
@@ -437,7 +453,20 @@ export async function migrate(): Promise<void> {
     ALTER TABLE request ADD COLUMN IF NOT EXISTS recorded_by UUID REFERENCES "user"(id) ON DELETE SET NULL;
   `);
 
-  // Backfill blurred_image_url for found items that don't have one yet
+  } finally {
+    await lockClient
+      .query('SELECT pg_advisory_unlock($1)', [MIGRATE_LOCK_KEY])
+      .catch(() => {});
+    lockClient.release();
+  }
+}
+
+/**
+ * Non-blocking background backfill for legacy found item images missing a blurred variant.
+ * Runs asynchronously after server listen so slow remote URLs cannot hang startup.
+ */
+export async function backfillLegacyBlurredImages(): Promise<void> {
+  if (!isDriveConfigured()) return;
   try {
     const { rows: unblurredFoundImages } = await pool.query<{
       id: string;
@@ -450,32 +479,24 @@ export async function migrate(): Promise<void> {
       WHERE r.report_type = 'found' AND img.blurred_image_url IS NULL
     `);
 
-    if (unblurredFoundImages.length > 0 && isDriveConfigured()) {
-      for (const row of unblurredFoundImages) {
-        try {
-          const remoteBuffer = await fetchRemoteImageBuffer(row.image_url);
-          const blurredBuffer = await generateBlurredImage(remoteBuffer);
-          const uploaded = await uploadFileToDrive({
-            name: `blurred-${Date.now()}-migrated.jpg`,
-            mimeType: 'image/jpeg',
-            content: blurredBuffer,
-          });
-          await pool.query(
-            `UPDATE image SET blurred_image_url = $1 WHERE id = $2`,
-            [uploaded.directUrl, row.id],
-          );
-        } catch (err) {
-          console.warn(`[Migration] Could not backfill blurred image for image ${row.id}:`, err);
-        }
+    for (const row of unblurredFoundImages) {
+      try {
+        const remoteBuffer = await fetchRemoteImageBuffer(row.image_url);
+        const blurredBuffer = await generateBlurredImage(remoteBuffer);
+        const uploaded = await uploadFileToDrive({
+          name: `blurred-${Date.now()}-migrated.jpg`,
+          mimeType: 'image/jpeg',
+          content: blurredBuffer,
+        });
+        await pool.query(
+          `UPDATE image SET blurred_image_url = $1 WHERE id = $2`,
+          [uploaded.directUrl, row.id],
+        );
+      } catch (err) {
+        console.warn(`[Migration] Could not backfill blurred image for image ${row.id}:`, err);
       }
     }
-    } catch (err) {
-      console.warn('[Migration] Error during blurred image backfill:', err);
-    }
-  } finally {
-    await lockClient
-      .query('SELECT pg_advisory_unlock($1)', [MIGRATE_LOCK_KEY])
-      .catch(() => {});
-    lockClient.release();
+  } catch (err) {
+    console.warn('[Migration] Error during blurred image backfill:', err);
   }
 }

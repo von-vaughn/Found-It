@@ -235,3 +235,13 @@ export async function checkOtp(
     return { ok: true, otpId: row.id };
   });
 }
+
+/** Removes expired or consumed OTP rows older than 1 day. */
+export async function purgeExpiredEmailOtps(): Promise<number> {
+  const { rowCount } = await pool.query(
+    `DELETE FROM email_otp
+     WHERE expires_at < NOW() - INTERVAL '1 day'
+        OR (consumed = TRUE AND created_at < NOW() - INTERVAL '1 day')`,
+  );
+  return rowCount ?? 0;
+}

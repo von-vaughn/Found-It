@@ -4,6 +4,20 @@ import { OsaReceiptStatus } from "./OsaReceiptStatus";
 import { NoItemImage } from "@/components/NoItemImage";
 import type { AdminReport } from "./types";
 
+function formatTableDate(value: string): string {
+  if (!value) return "—";
+  const trimmed = value.trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T12:00:00`)
+    : new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return trimmed || "—";
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(parsed);
+}
+
 export function ItemTable({
   rows,
   onViewDetails,
@@ -178,11 +192,7 @@ export function ItemTable({
               </td>
               <td className="px-4 py-3.5">{row.color || "—"}</td>
               <td className="whitespace-nowrap px-4 py-3.5">
-                {new Intl.DateTimeFormat("en", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                }).format(new Date(`${row.date}T12:00:00`))}
+                {formatTableDate(row.date)}
               </td>
               <td className="px-4 py-3.5">
                 <StatusBadge status={row.status} />

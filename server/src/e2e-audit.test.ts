@@ -1036,29 +1036,17 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
     assert.equal(returned.status, 200);
     assert.equal(returned.data.returnRequest.status, 'returned');
 
-    // Competing pending return must be auto-rejected and auto-published as a public found item
+    // Competing unsurrendered pending return must be auto-rejected WITHOUT auto-publishing
     const competingRow = await pool.query<{
       status: string;
       published_item_id: string | null;
     }>('SELECT status, published_item_id FROM request WHERE id = $1', [competingReturnId]);
     assert.equal(competingRow.rows[0]?.status, 'rejected');
-    const autoPublishedId = competingRow.rows[0]?.published_item_id;
-    assert.ok(autoPublishedId, 'Expected competing pending return to be auto-published');
-    createdItemIds.push(autoPublishedId);
-
-    const autoPublishedDetail = await api<{
-      item: {
-        reportType: string;
-        name: string;
-        receivedByOsa?: boolean;
-        user: { id: string };
-      };
-    }>('GET', `/api/items/${autoPublishedId}`, { token: adminAuth.token });
-    assert.equal(autoPublishedDetail.status, 200);
-    assert.equal(autoPublishedDetail.data.item.reportType, 'found');
-    assert.equal(autoPublishedDetail.data.item.name, 'Another Red Umbrella');
-    assert.equal(autoPublishedDetail.data.item.receivedByOsa, false);
-    assert.equal(autoPublishedDetail.data.item.user.id, competingFinderAuth.user.id);
+    assert.equal(
+      competingRow.rows[0]?.published_item_id,
+      null,
+      'Unsurrendered competing pending return must not be auto-published',
+    );
 
     const lostRes = await api<{ item: { isReturned: boolean; resolvedBy?: unknown } }>(
       'GET',

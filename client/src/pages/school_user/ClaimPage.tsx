@@ -9,12 +9,10 @@ import {
   simplifyClaimStatus,
 } from "@/components/school_user/claimStatus";
 import {
-  applyAdvancedFilters,
   countActiveFilters,
   defaultFilters,
   type ItemFilters,
 } from "@/components/school_user/itemFilters";
-import { EMPTY_ITEMS } from "@/data/mockItems";
 import { useAuth } from "@/context/useAuth";
 import { useItemDetail } from "@/hooks/useItems";
 import { toClientItem } from "@/lib/itemAdapter";
@@ -36,7 +34,6 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const items = EMPTY_ITEMS;
   const [searchQuery, setSearchQuery] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -94,7 +91,6 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onClearFilters={() => onFiltersChange(defaultFilters)}
-            filterResultCount={applyAdvancedFilters(items, filters).length}
           />
         </div>
 

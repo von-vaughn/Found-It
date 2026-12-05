@@ -159,6 +159,8 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
     }
     if (!dateLost) {
       nextErrors["claim-date-lost"] = "Choose the date you lost it.";
+    } else if (dateLost > localDate()) {
+      nextErrors["claim-date-lost"] = "Date lost cannot be in the future.";
     }
     if (!timeLost) {
       nextErrors["claim-time-lost"] = "Choose the approximate time.";
@@ -204,9 +206,17 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
       toast.success("Claim request submitted for OSA staff review.");
       onSubmitted();
     } catch (error) {
-      const message = (
-        error as { response?: { data?: { message?: string } } }
-      )?.response?.data?.message;
+      const data = (
+        error as {
+          response?: {
+            data?: {
+              message?: string;
+              errors?: Array<{ message?: string }>;
+            };
+          };
+        }
+      )?.response?.data;
+      const message = data?.errors?.[0]?.message ?? data?.message;
       console.error("Failed to submit claim request.", error);
       setFormError(
         message ?? "We couldn't submit your claim. Please try again.",

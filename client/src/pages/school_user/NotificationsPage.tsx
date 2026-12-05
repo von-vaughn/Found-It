@@ -16,9 +16,7 @@ import {
   formatNotificationTime,
   notificationStatusLabel,
 } from "@/services/notificationService";
-import { EMPTY_ITEMS } from "@/data/mockItems";
 import {
-  applyAdvancedFilters,
   countActiveFilters,
   defaultFilters,
   type ItemFilters,
@@ -34,7 +32,6 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
   onFiltersChange,
 }) => {
   const navigate = useNavigate();
-  const items = EMPTY_ITEMS;
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const {
@@ -101,7 +98,6 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onClearFilters={() => onFiltersChange(defaultFilters)}
-            filterResultCount={applyAdvancedFilters(items, filters).length}
           />
         </div>
 

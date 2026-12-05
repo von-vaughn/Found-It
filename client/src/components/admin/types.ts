@@ -34,6 +34,7 @@ export interface AdminReport {
   lastFinderReminderAt?: string | null;
   image: string;
   category: string;
+  categorySlug: string;
   description: string;
   building: string;
   buildingName?: string;
@@ -53,6 +54,7 @@ export interface AdminReport {
   releasedAt?: string | null;
   status: RecordStatus;
   date: string;
+  reportedAt: string;
   eventDateTime?: string;
   confidentialInfo?: string;
   flagCount?: number;

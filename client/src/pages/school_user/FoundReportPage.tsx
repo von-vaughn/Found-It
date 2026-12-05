@@ -1,16 +1,15 @@
 import React, { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { FoundReportFlow, type FoundFlowStep } from "@/components/school_user/FoundReportFlow";
 import { Header } from "@/components/school_user/Header";
 import { Sidebar } from "@/components/school_user/Sidebar";
 import {
-  applyAdvancedFilters,
   countActiveFilters,
   defaultFilters,
   type ItemFilters,
 } from "@/components/school_user/itemFilters";
-import { EMPTY_ITEMS } from "@/data/mockItems";
+import { useAuth } from "@/context/useAuth";
 import { useItemDetail } from "@/hooks/useItems";
 
 interface FoundReportPageProps {
@@ -23,8 +22,8 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
   onFiltersChange,
 }) => {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const items = EMPTY_ITEMS;
   const { data: serverItem, isLoading: isItemLoading } = useItemDetail(
     id ?? "",
   );
@@ -70,7 +69,6 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onClearFilters={() => onFiltersChange(defaultFilters)}
-            filterResultCount={applyAdvancedFilters(items, filters).length}
           />
         </div>
 
@@ -90,10 +88,50 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
             )}
 
             <div className="mt-3 pb-8">
-              {isItemLoading && !lostItemTitle ? (
-                <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                  Loading item…
-                </p>
+              {isItemLoading && !serverItem ? (
+                <div className="flex justify-center py-16">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 border-t-[#E5192D]" />
+                </div>
+              ) : !serverItem ? (
+                <div className="py-16 text-center">
+                  <h1 className="text-lg font-extrabold text-neutral-900 dark:text-neutral-100">
+                    Item not found
+                  </h1>
+                  <p className="mx-auto mt-2 max-w-sm text-sm text-neutral-500 dark:text-neutral-400">
+                    This item may have been removed.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/dashboard")}
+                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-neutral-900 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-neutral-700"
+                  >
+                    Back to dashboard
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : serverItem.isReturned ||
+                serverItem.reportType !== "lost" ||
+                (user?.id && serverItem.reporterId === user.id) ? (
+                <div className="py-10 text-center">
+                  <h1 className="text-xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
+                    {serverItem.isReturned
+                      ? "Item already returned"
+                      : "Found report unavailable"}
+                  </h1>
+                  <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+                    {serverItem.isReturned
+                      ? "This lost item has already been returned to its owner."
+                      : "Found reports can only be submitted on another user's lost item report."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/dashboard")}
+                    className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-5 text-xs font-bold text-white transition-colors hover:bg-neutral-700"
+                  >
+                    Back to dashboard
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
               ) : (
                 <FoundReportFlow
                   key={id}

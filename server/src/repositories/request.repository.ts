@@ -466,8 +466,11 @@ export async function listReturnsByItem(
   return rows.map((row) => {
     const claim = toClaim(row, isAdmin);
     if (isAdmin) return claim;
+    const { schoolId: _redactedSchoolId, ...rest } = claim;
+    void _redactedSchoolId;
     return {
-      ...claim,
+      ...rest,
+      email: "",
       importantDetails: null,
       receivedByOsa: row.received_by_osa,
       evidence: claim.evidence.map(
@@ -475,6 +478,20 @@ export async function listReturnsByItem(
       ),
     };
   });
+}
+
+/** Fetches a single claim or return request by ID for admin/staff detail views. */
+export async function findAdminRequestById(
+  id: string,
+  kind: "claim" | "return",
+): Promise<Claim | null> {
+  const { rows } = await pool.query<ClaimRow>(
+    `SELECT ${CLAIM_COLUMNS} ${CLAIM_JOIN}
+     WHERE rq.id = $1 AND rq.kind = $2
+     LIMIT 1`,
+    [id, kind],
+  );
+  return rows[0] ? toClaim(rows[0], true, true) : null;
 }
 
 /**
@@ -709,43 +726,65 @@ export async function updateReturnOsaReceipt(
   receivedByOsa: boolean,
   actorUserId?: string,
 ): Promise<Claim | null> {
-  const { rows: existing } = await pool.query<{
-    status: ClaimStatus;
-    item_owner_id: string;
-    posted_as_staff: boolean;
-  }>(
-    `SELECT rq.status, r.user_id AS item_owner_id, r.posted_as_staff
-     FROM request rq
-     JOIN item i ON i.id = rq.item_id
-     JOIN report r ON r.id = i.report_id
-     WHERE rq.id = $1 AND rq.kind = 'return'
-     LIMIT 1`,
-    [requestId],
-  );
-  if (!existing[0]) return null;
-  if (
-    actorUserId &&
-    !existing[0].posted_as_staff &&
-    existing[0].item_owner_id === actorUserId
-  ) {
-    throw new CannotReviewOwnPostError(
-      "return",
-      "You cannot update OSA receipt status on your own personal post. Another staff member or admin must verify it.",
+  const client = await pool.connect();
+  let updatedId: string | null = null;
+  try {
+    await client.query("BEGIN");
+    const { rows: existing } = await client.query<{
+      status: ClaimStatus;
+      requester_id: string | null;
+      item_owner_id: string;
+      posted_as_staff: boolean;
+      published_item_id: string | null;
+    }>(
+      `SELECT rq.status, rq.user_id AS requester_id, r.user_id AS item_owner_id,
+              r.posted_as_staff, rq.published_item_id
+       FROM request rq
+       JOIN item i ON i.id = rq.item_id
+       JOIN report r ON r.id = i.report_id
+       WHERE rq.id = $1 AND rq.kind = 'return'
+       FOR UPDATE OF rq, i`,
+      [requestId],
     );
-  }
-  if (!receivedByOsa) {
-    if (existing[0].status === "approved" || existing[0].status === "returned") {
-      throw new CannotRevokeOsaReceiptError();
+    if (!existing[0]) {
+      await client.query("ROLLBACK");
+      return null;
     }
+    if (
+      actorUserId &&
+      ((!existing[0].posted_as_staff && existing[0].item_owner_id === actorUserId) ||
+        existing[0].requester_id === actorUserId)
+    ) {
+      throw new CannotReviewOwnPostError(
+        "return",
+        "You cannot update OSA receipt status on your own post or request. Another staff member or admin must verify it.",
+      );
+    }
+    if (!receivedByOsa) {
+      if (
+        existing[0].status === "approved" ||
+        existing[0].status === "returned" ||
+        existing[0].published_item_id !== null
+      ) {
+        throw new CannotRevokeOsaReceiptError();
+      }
+    }
+    const { rows } = await client.query<{ id: string }>(
+      `UPDATE request
+       SET received_by_osa = $2
+       WHERE id = $1 AND kind = 'return'
+       RETURNING id`,
+      [requestId, receivedByOsa],
+    );
+    updatedId = rows[0]?.id ?? null;
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
   }
-  const { rows } = await pool.query<{ id: string }>(
-    `UPDATE request
-     SET received_by_osa = $2
-     WHERE id = $1 AND kind = 'return'
-     RETURNING id`,
-    [requestId, receivedByOsa],
-  );
-  return rows[0] ? findClaimById(rows[0].id, true) : null;
+  return updatedId ? findClaimById(updatedId, true) : null;
 }
 
 export function allowedStatusPredecessors(
@@ -859,11 +898,14 @@ async function updateRequestStatusById(
     }
     if (
       releasedByUserId &&
-      !current.posted_as_staff &&
-      current.item_owner_id === releasedByUserId
+      ((!current.posted_as_staff && current.item_owner_id === releasedByUserId) ||
+        current.user_id === releasedByUserId)
     ) {
       await client.query("ROLLBACK");
-      throw new CannotReviewOwnPostError(kind);
+      throw new CannotReviewOwnPostError(
+        kind,
+        `You cannot review or update a ${kind} request on your own post or submission. Another staff member or admin must review it.`,
+      );
     }
     if (
       status === "approved" &&
@@ -1051,7 +1093,7 @@ async function updateRequestStatusById(
         [current.item_id, kind, id, autoRejectReason],
       );
       for (const rejected of rejectedRequests) {
-        if (kind === "return" && !rejected.published_item_id) {
+        if (kind === "return" && rejected.received_by_osa && !rejected.published_item_id) {
           const publishedName =
             rejected.claimant_title?.trim() || current.item_name;
           const publishedDescription =
@@ -1181,6 +1223,25 @@ async function createRequest(
   let requestId: string;
   try {
     await client.query("BEGIN");
+    // Lock parent item to prevent concurrent submission racing with item completion/deletion.
+    const { rows: lockedItem } = await client.query<{ id: string }>(
+      `SELECT id FROM item WHERE id = $1 FOR UPDATE`,
+      [input.itemId],
+    );
+    if (!lockedItem[0]) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    const { rows: completed } = await client.query<{ id: string }>(
+      `SELECT id FROM request
+       WHERE item_id = $1 AND kind = $2 AND status IN ('claimed', 'returned')
+       LIMIT 1`,
+      [input.itemId, kind],
+    );
+    if (completed[0]) {
+      await client.query("ROLLBACK");
+      return null;
+    }
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO request (
          item_id, user_id, kind, status, evidence, claimant_title,
@@ -1419,11 +1480,12 @@ export async function createWalkInClaim(
       posted_as_staff: boolean;
       reporter_id: string;
       reporter_school_id: string | null;
+      walkin_owner_school_id: string | null;
       reporter_email: string | null;
     }>(
       `SELECT i.id, i.name, r.report_type, i.received_by_osa, r.posted_as_staff,
               r.user_id AS reporter_id,
-              ru.school_id AS reporter_school_id, ru.email AS reporter_email
+              ru.school_id AS reporter_school_id, r.walkin_owner_school_id, ru.email AS reporter_email
        FROM item i
        JOIN report r ON r.id = i.report_id
        LEFT JOIN "user" ru ON ru.id = r.user_id
@@ -1513,10 +1575,12 @@ export async function createWalkInClaim(
       }
       linkedUserId = userRows[0].id;
     } else {
-      const reporterSchoolId = resolveReporterNormalizedSchoolId(
-        item.reporter_school_id,
-        item.reporter_email,
-      );
+      const reporterSchoolId =
+        normalizeSchoolId(item.walkin_owner_school_id) ??
+        resolveReporterNormalizedSchoolId(
+          item.reporter_school_id,
+          item.reporter_email,
+        );
       const guestSchoolId = normalizeSchoolId(input.schoolId);
       if (reporterSchoolId && guestSchoolId && reporterSchoolId === guestSchoolId) {
         throw new WalkInClaimError(
@@ -1625,12 +1689,13 @@ export async function createWalkInReturn(
       posted_as_staff: boolean;
       reporter_id: string;
       reporter_school_id: string | null;
+      walkin_owner_school_id: string | null;
       reporter_email: string | null;
       reporter_active: boolean | null;
       reporter_suspended_until: Date | string | null;
     }>(
       `SELECT i.id, i.name, r.report_type, r.posted_as_staff, r.user_id AS reporter_id,
-              ru.school_id AS reporter_school_id, ru.email AS reporter_email,
+              ru.school_id AS reporter_school_id, r.walkin_owner_school_id, ru.email AS reporter_email,
               ru.is_active AS reporter_active, ru.suspended_until AS reporter_suspended_until
        FROM item i
        JOIN report r ON r.id = i.report_id
@@ -1729,10 +1794,12 @@ export async function createWalkInReturn(
         [input.itemId, linkedUserId],
       );
     } else {
-      const reporterSchoolId = resolveReporterNormalizedSchoolId(
-        item.reporter_school_id,
-        item.reporter_email,
-      );
+      const reporterSchoolId =
+        normalizeSchoolId(item.walkin_owner_school_id) ??
+        resolveReporterNormalizedSchoolId(
+          item.reporter_school_id,
+          item.reporter_email,
+        );
       const guestSchoolId = normalizeSchoolId(input.schoolId);
       if (reporterSchoolId && guestSchoolId && reporterSchoolId === guestSchoolId) {
         throw new WalkInReturnError(

@@ -1,6 +1,8 @@
 import { ArrowLeft } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ReturnDetailPanel } from "@/components/admin/ReturnsView";
+import { useAdminReturnById } from "@/hooks/useReturns";
+import { toFoundReportClaim } from "@/lib/claimAdapter";
 import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
 import { useAdminReturnsWorkflow } from "./useAdminReturnsWorkflow";
@@ -28,18 +30,41 @@ export function ReturnItemDetailPage() {
     remindingReturnId,
   } = useAdminReturnsWorkflow();
 
-  const selectedRequest =
+  const listRequest =
     visibleRequests.find((request) => request.id === returnId) ??
     requests.find((request) => request.id === returnId) ??
     null;
 
+  const singleReturnQuery = useAdminReturnById(
+    returnId,
+    !isLoading && !listRequest,
+  );
+
+  const selectedRequest =
+    listRequest ??
+    (singleReturnQuery.data
+      ? toFoundReportClaim(singleReturnQuery.data)
+      : null);
+
+  const effectiveAllRequests =
+    selectedRequest &&
+    !requests.some((request) => request.id === selectedRequest.id)
+      ? [selectedRequest, ...requests]
+      : requests;
+
   const siblingRequests = selectedRequest
-    ? requests.filter(
+    ? effectiveAllRequests.filter(
         (request) =>
           request.itemId === selectedRequest.itemId &&
           request.id !== selectedRequest.id,
       )
     : [];
+
+  const singleErrorStatus = (
+    singleReturnQuery.error as { response?: { status?: number } } | null
+  )?.response?.status;
+  const isSingleNotFound =
+    singleErrorStatus === 404 || singleErrorStatus === 400;
 
   const backButton = (
     <button
@@ -52,7 +77,7 @@ export function ReturnItemDetailPage() {
     </button>
   );
 
-  if (isLoading) {
+  if (isLoading || (!listRequest && singleReturnQuery.isLoading)) {
     return (
       <AdminLayout activeSection="claims">
         {backButton}
@@ -63,7 +88,7 @@ export function ReturnItemDetailPage() {
     );
   }
 
-  if (isError) {
+  if (isError || (!listRequest && singleReturnQuery.isError && !isSingleNotFound)) {
     return (
       <AdminLayout activeSection="claims">
         {backButton}
@@ -73,7 +98,10 @@ export function ReturnItemDetailPage() {
           </p>
           <button
             type="button"
-            onClick={refetch}
+            onClick={() => {
+              refetch();
+              if (!listRequest) void singleReturnQuery.refetch();
+            }}
             className="inline-flex h-9 items-center rounded-lg border border-neutral-200 dark:border-neutral-700 px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
           >
             Retry
@@ -102,7 +130,7 @@ export function ReturnItemDetailPage() {
       <ReturnDetailPanel
         request={selectedRequest}
         siblingRequests={siblingRequests}
-        allRequests={requests}
+        allRequests={effectiveAllRequests}
         reports={reports}
         physicalItemReceived={physicalItemReceived}
         onUpdateStatus={async (id, status, instructions) => {

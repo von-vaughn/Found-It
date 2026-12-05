@@ -6,7 +6,7 @@ import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env';
 import { checkDbConnection, pool } from './config/db';
-import { migrate } from './db/migrate';
+import { backfillLegacyBlurredImages, migrate } from './db/migrate';
 import { seed } from './db/seed';
 import authRoutes from './routes/auth.routes';
 import usersRoutes from './routes/users.routes';
@@ -26,9 +26,12 @@ import {
   deleteExpiredUnsurrenderedFoundItems,
   FOUND_ITEM_SURRENDER_EXPIRY_DAYS,
   FOUND_ITEM_SURRENDER_WARNING_DAYS,
+  purgeOrphanedLocations,
   warnExpiringUnsurrenderedFoundItems,
 } from './repositories/item.repository';
 import { purgeExpiredPendingRegistrations } from './repositories/pending-registration.repository';
+import { purgeExpiredRefreshTokens } from './repositories/refresh-token.repository';
+import { purgeExpiredEmailOtps } from './repositories/email-otp.repository';
 
 const app = express();
 
@@ -153,6 +156,10 @@ async function boot(): Promise<void> {
           `[Expiry Cleanup] Purged ${purgedPendingCount} expired pending registration(s).`,
         );
       }
+
+      await purgeExpiredRefreshTokens();
+      await purgeExpiredEmailOtps();
+      await purgeOrphanedLocations();
     } catch (err) {
       console.error('[Expiry Cleanup] Failed to clean up expired found items:', err);
     }
@@ -166,6 +173,7 @@ async function boot(): Promise<void> {
 
   const server = app.listen(env.PORT, () => {
     console.log(`Server running on http://localhost:${env.PORT}`);
+    void backfillLegacyBlurredImages();
   });
 
   const shutdown = (signal: string): void => {

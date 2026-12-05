@@ -25,8 +25,12 @@ function formatFlagTimestamp(iso: string): string {
 }
 
 function formatDateReported(dateValue: string): string {
-  const parsed = new Date(`${dateValue}T12:00:00`);
-  if (Number.isNaN(parsed.getTime())) return dateValue || "Not provided";
+  if (!dateValue) return "Not provided";
+  const trimmed = dateValue.trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T12:00:00`)
+    : new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return trimmed || "Not provided";
   return new Intl.DateTimeFormat("en-PH", {
     month: "long",
     day: "numeric",
@@ -140,7 +144,7 @@ function buildCanonicalFacts(report: AdminReport): ReviewFactRow[] {
     {
       id: "event-date",
       label: isLost ? "Date lost" : "Date found",
-      value: formatAdminEventDate(report.eventDateTime),
+      value: formatAdminEventDate(report.eventDateTime ?? report.date),
     },
     {
       id: "event-time",
@@ -155,7 +159,7 @@ function buildCanonicalFacts(report: AdminReport): ReviewFactRow[] {
     {
       id: "date-reported",
       label: "Date reported",
-      value: formatDateReported(report.date),
+      value: formatDateReported(report.reportedAt || report.date),
     },
   ];
   if (report.type === "Found") {
@@ -290,7 +294,7 @@ function ReportedItemDossier({
                     activeReport.reporterEmail,
                   ) || "N/A"}
                 </span>{" "}
-                · {activeReport.date}
+                · {formatDateReported(activeReport.reportedAt || activeReport.date)}
               </p>
 
               <div className="mt-4">
@@ -619,7 +623,8 @@ export function ReportedItemsView({
                           </span>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                          {report.type} · {report.reportedBy} · {report.date}
+                          {report.type} · {report.reportedBy} ·{" "}
+                          {formatDateReported(report.reportedAt || report.date)}
                         </p>
                         {latestFlag?.reason && (
                           <p className="mt-1 line-clamp-1 text-xs text-neutral-600 dark:text-neutral-300">

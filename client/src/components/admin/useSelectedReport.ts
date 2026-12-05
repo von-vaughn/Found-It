@@ -7,16 +7,18 @@ export function useSelectedReport() {
   );
   const dialogRef = useRef<HTMLDialogElement>(null);
 
+  const selectedId = selectedReport?.id ?? null;
+
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (selectedReport && dialog && !dialog.open) {
+    if (selectedId && dialog && !dialog.open) {
       dialog.showModal();
     }
 
     return () => {
       if (dialog?.open) dialog.close();
     };
-  }, [selectedReport]);
+  }, [selectedId]);
 
   return { selectedReport, setSelectedReport, dialogRef };
 }

@@ -22,6 +22,7 @@ export const serverItemToAdminReport = (item: ServerItem): AdminReport => ({
   lastFinderReminderAt: item.lastFinderReminderAt ?? null,
   image: item.image || item.images?.[0] || "",
   category: formatCategoryLabel(item.category, item.customCategory),
+  categorySlug: item.category,
   description: item.description,
   building: item.building || item.location || "",
   buildingName: item.building ?? undefined,
@@ -47,6 +48,7 @@ export const serverItemToAdminReport = (item: ServerItem): AdminReport => ({
       ? "Lost"
       : "Found",
   date: item.itemDate,
+  reportedAt: item.createdAt,
   eventDateTime: item.itemTime
     ? `${item.itemDate}T${item.itemTime}`
     : undefined,

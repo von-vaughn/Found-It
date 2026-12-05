@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   deleteMyClaim,
+  getAdminClaimById,
   getAllClaims,
   getMyClaims,
   searchClaimantSchoolUsers,
@@ -19,6 +20,7 @@ router.use(authenticate);
 // Admin/Staff claim workspace
 router.get("/admin", requireStaff, getAllClaims);
 router.get("/admin/school-users", requireStaff, searchClaimantSchoolUsers);
+router.get("/admin/:id", requireStaff, getAdminClaimById);
 router.post("/admin/walk-in", requireStaff, submitWalkInClaim);
 router.patch("/admin/:id/status", requireStaff, updateAdminClaimStatus);
 

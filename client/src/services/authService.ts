@@ -3,6 +3,7 @@ import {
   rawAxios,
   setAccessToken,
   setInMemoryUser,
+  setSessionHint,
   broadcastAuthEvent,
   type SafeAuthUser,
 } from "@/lib/api";
@@ -21,6 +22,7 @@ export const authService = {
     const { data } = await api.post<AuthResponse>("/auth/login", credentials);
     setAccessToken(data.accessToken);
     setInMemoryUser(data.user);
+    setSessionHint(true);
     broadcastAuthEvent({ type: "REFRESHED" });
     return data;
   },
@@ -78,6 +80,7 @@ export const authService = {
     );
     setAccessToken(data.accessToken);
     setInMemoryUser(data.user);
+    setSessionHint(true);
     broadcastAuthEvent({ type: "REFRESHED" });
     return data;
   },
@@ -127,6 +130,7 @@ export const authService = {
     } finally {
       setAccessToken(null);
       setInMemoryUser(null);
+      setSessionHint(false);
       broadcastAuthEvent({ type: "LOGOUT" });
     }
   },

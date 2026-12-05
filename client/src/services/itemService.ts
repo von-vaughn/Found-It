@@ -99,6 +99,7 @@ export interface ListItemsParams {
   categoryId?: string;
   search?: string;
   mine?: boolean;
+  flagged?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -123,6 +124,7 @@ export async function listItemsPage(params?: ListItemsParams): Promise<ListItems
   if (params?.categoryId) query.categoryId = params.categoryId;
   if (params?.search) query.search = params.search;
   if (params?.mine) query.mine = "true";
+  if (params?.flagged) query.flagged = "true";
   if (params?.limit !== undefined) query.limit = String(params.limit);
   if (params?.offset !== undefined) query.offset = String(params.offset);
   const { data } = await api.get<ListItemsResponse & { hasMore?: boolean }>("/items", {
@@ -160,8 +162,8 @@ export interface UpdateItemPayload {
   itemTime?: string;
   categoryId?: string;
   customCategory?: string | null;
-  color?: string;
-  building?: string;
+  color?: string | null;
+  building?: string | null;
   location?: string;
   importantDetails?: string;
   image?: string;

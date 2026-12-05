@@ -5,7 +5,13 @@ import { AuthContext, type Role } from "@/context/auth-context";
 import { authService } from "@/services/authService";
 import {
   authChannel,
+  getAccessToken,
   getInMemoryUser,
+  hasSessionHint,
+  refreshAccessToken,
+  setAccessToken,
+  setInMemoryUser,
+  setSessionHint,
   type AuthSyncEvent,
   type SafeAuthUser,
 } from "@/lib/api";
@@ -37,12 +43,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [queryClient],
   );
 
-  // Access token lives in memory only, so on a fresh page load this request
-  // 401s once and the axios interceptor silently refreshes via the httpOnly
-  // cookie (serialized across tabs with Web Locks).
+  // Access token lives in memory only. On cold boot, skip network calls for
+  // fresh guests (no session hint) and refresh directly when a session hint
+  // is present so authenticated reloads avoid a wasted 401 on /auth/me.
   const userQuery = useQuery({
     queryKey: AUTH_USER_QUERY_KEY,
-    queryFn: async () => (await authService.getMe()).user,
+    queryFn: async () => {
+      if (!getAccessToken()) {
+        if (!hasSessionHint()) {
+          return null;
+        }
+        try {
+          await refreshAccessToken();
+          const refreshedUser = getInMemoryUser();
+          if (refreshedUser) return refreshedUser;
+        } catch (err) {
+          const status = (err as { response?: { status?: number } })?.response
+            ?.status;
+          if (status === 401 || status === 403) {
+            setAccessToken(null);
+            setInMemoryUser(null);
+            setSessionHint(false);
+          }
+          return null;
+        }
+      }
+      return (await authService.getMe()).user;
+    },
     retry: false,
     staleTime: Infinity,
     // The auth events below are the only triggers that refetch the session.
@@ -53,19 +80,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     // Multi-tab synchronization
     const handleBroadcast = (event: MessageEvent<AuthSyncEvent>) => {
       if (event.data?.type === "LOGOUT") {
+        setAccessToken(null);
+        setInMemoryUser(null);
+        setSessionHint(false);
         setAuthUser(null);
         queryClient.removeQueries({
           predicate: (q) => q.queryKey[0] !== "auth",
         });
       } else if (event.data?.type === "REFRESHED") {
-        const cached = getInMemoryUser();
-        if (cached) {
-          setAuthUser(cached);
-        } else {
-          void queryClient.invalidateQueries({
-            queryKey: AUTH_USER_QUERY_KEY,
-          });
-        }
+        setAccessToken(null);
+        setInMemoryUser(null);
+        setSessionHint(true);
+        void queryClient.invalidateQueries({
+          queryKey: AUTH_USER_QUERY_KEY,
+        });
       }
     };
 
@@ -272,6 +300,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setWasExplicitLogout(true);
     try {
       await logoutMutation.mutateAsync();
+    } catch {
+      // Proceed with local sign-out even if the server request fails.
     } finally {
       setAuthUser(null);
       queryClient.removeQueries({

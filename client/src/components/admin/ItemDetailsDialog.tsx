@@ -38,6 +38,35 @@ function formatEventTime(report: AdminReport): string {
   }).format(eventDate);
 }
 
+function formatDateReported(value: string | undefined): string {
+  if (!value) return "Not provided";
+  const trimmed = value.trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T12:00:00`)
+    : new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return "Not provided";
+
+  return new Intl.DateTimeFormat("en", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(parsed);
+}
+
+function formatReleasedAt(value: string | null | undefined): string {
+  if (!value) return "";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "";
+
+  return ` · ${new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(parsed)}`;
+}
+
 const DELETE_REASON_MAX_LENGTH = 500;
 
 export function ItemDetailsDialog({
@@ -227,11 +256,7 @@ export function ItemDetailsDialog({
               Date reported
             </dt>
             <dd className="mt-1 font-semibold text-neutral-800 dark:text-neutral-200">
-              {new Intl.DateTimeFormat("en", {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              }).format(new Date(`${report.date}T12:00:00`))}
+              {formatDateReported(report.reportedAt || report.date)}
             </dd>
           </div>
           {report.type === "Found" && (
@@ -303,15 +328,7 @@ export function ItemDetailsDialog({
                   <span>{report.releasedBy}</span>
                   <span className="block text-[11px] font-normal text-neutral-500 dark:text-neutral-400">
                     {report.releasedByRole === "admin" ? "Admin" : "Staff"}
-                    {report.releasedAt
-                      ? ` · ${new Intl.DateTimeFormat("en", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        }).format(new Date(report.releasedAt))}`
-                      : ""}
+                    {formatReleasedAt(report.releasedAt)}
                   </span>
                 </dd>
               </div>

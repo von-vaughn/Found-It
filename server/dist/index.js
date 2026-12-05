@@ -30,6 +30,8 @@ const mailer_1 = require("./utils/mailer");
 const google_drive_1 = require("./utils/google-drive");
 const item_repository_1 = require("./repositories/item.repository");
 const pending_registration_repository_1 = require("./repositories/pending-registration.repository");
+const refresh_token_repository_1 = require("./repositories/refresh-token.repository");
+const email_otp_repository_1 = require("./repositories/email-otp.repository");
 const app = (0, express_1.default)();
 exports.app = app;
 // Trust first proxy hop (correct client IP for rate-limiting behind docker/nginx proxy)
@@ -45,8 +47,17 @@ app.use((0, cors_1.default)({
                 return callback(null, true);
             return callback(null, false);
         }
-        const isDevLocalhost = env_1.env.NODE_ENV !== 'production' &&
-            (origin.includes('localhost') || origin.includes('127.0.0.1'));
+        let isDevLocalhost = false;
+        if (env_1.env.NODE_ENV !== 'production') {
+            try {
+                const parsedOrigin = new URL(origin);
+                isDevLocalhost =
+                    parsedOrigin.hostname === 'localhost' || parsedOrigin.hostname === '127.0.0.1';
+            }
+            catch {
+                isDevLocalhost = false;
+            }
+        }
         if (isDevLocalhost || env_1.env.ALLOWED_ORIGINS.includes(origin)) {
             return callback(null, true);
         }
@@ -122,6 +133,9 @@ async function boot() {
             if (purgedPendingCount > 0) {
                 console.log(`[Expiry Cleanup] Purged ${purgedPendingCount} expired pending registration(s).`);
             }
+            await (0, refresh_token_repository_1.purgeExpiredRefreshTokens)();
+            await (0, email_otp_repository_1.purgeExpiredEmailOtps)();
+            await (0, item_repository_1.purgeOrphanedLocations)();
         }
         catch (err) {
             console.error('[Expiry Cleanup] Failed to clean up expired found items:', err);
@@ -134,6 +148,7 @@ async function boot() {
     expiryCleanupTimer.unref();
     const server = app.listen(env_1.env.PORT, () => {
         console.log(`Server running on http://localhost:${env_1.env.PORT}`);
+        void (0, migrate_1.backfillLegacyBlurredImages)();
     });
     const shutdown = (signal) => {
         console.log(`Received ${signal}, shutting down gracefully...`);

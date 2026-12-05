@@ -7,6 +7,7 @@ import {
   createClaim,
   createWalkInClaim,
   deleteClaim,
+  findAdminRequestById,
   findClaimForUserById,
   findClaimableItem,
   findClaimForUserAndItem,
@@ -173,6 +174,21 @@ export async function getAllClaims(req: Request, res: Response): Promise<void> {
   const pagination = parsePagination(req.query, { limit: 500, maxLimit: 500 });
   const { items: claims, hasMore } = await listAllClaimsPage(pagination);
   res.json({ claims, count: claims.length, hasMore });
+}
+
+/** GET /api/claims/admin/:id — single ownership claim detail (staff+). */
+export async function getAdminClaimById(req: Request, res: Response): Promise<void> {
+  const claimId = requestIdParam(req);
+  if (!claimId) {
+    res.status(400).json({ message: "Invalid claim ID." });
+    return;
+  }
+  const claim = await findAdminRequestById(claimId, "claim");
+  if (!claim) {
+    res.status(404).json({ message: "Claim not found." });
+    return;
+  }
+  res.json({ claim });
 }
 
 /** GET /api/claims/admin/school-users — check exact schoolId or search active school users (staff+). */

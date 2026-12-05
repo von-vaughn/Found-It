@@ -37,8 +37,12 @@ function toIsoDate(value: string | undefined): string | null {
 
 export function formatAdminEventDate(value: string | undefined): string {
   if (!value) return "None";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value.trim() || "None";
+  const trimmed = value.trim();
+  if (!trimmed) return "None";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T12:00:00`)
+    : new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return trimmed;
   return new Intl.DateTimeFormat("en-PH", { dateStyle: "medium" }).format(date);
 }
 
@@ -138,7 +142,7 @@ export function compareRequestWithPost(
   }
 
   const color = compareTextAttribute(request.color, post.color, "color");
-  const date = compareDate(request.dateLost, post.eventDateTime);
+  const date = compareDate(request.dateLost, post.eventDateTime ?? post.date);
   const time = compareTime(request.timeLost, post.eventDateTime);
   const location = compareLocation(request.location, post.specificLocation);
   const building = compareTextAttribute(

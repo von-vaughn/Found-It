@@ -118,6 +118,14 @@ export async function listAllReturns(): Promise<ServerClaim[]> {
   return returns;
 }
 
+/** GET /api/returns/admin/:id — single return request detail (staff+). */
+export async function getAdminReturnById(id: string): Promise<ServerClaim> {
+  const { data } = await api.get<{ returnRequest: ServerClaim }>(
+    `/returns/admin/${id}`,
+  );
+  return data.returnRequest;
+}
+
 /** POST /api/returns/admin/:id/publish — publish rejected found evidence. */
 export async function publishRejectedReturn(
   id: string,

@@ -35,6 +35,7 @@ export function toClaimRequest(claim: ServerClaim): ClaimRequest {
   return {
     id: claim.id,
     itemId: claim.itemId,
+    itemReportType: claim.itemReportType,
     item: claim.item,
     claimant: claim.claimant,
     email: claim.email,

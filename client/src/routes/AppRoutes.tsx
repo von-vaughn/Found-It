@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Navigate, useRoutes } from "react-router-dom";
+import { Navigate, useLocation, useRoutes } from "react-router-dom";
 import type { NewClaimRequest } from "@/types/claim";
 import { paths } from "./paths";
 import { getPublicRoutes } from "./publicRoutes";
@@ -24,8 +24,10 @@ export function AppRoutes({
   filters,
   onFiltersChange,
 }: AppRoutesProps) {
-  const { data: serverClaims = [] } = useMyClaims();
-  const { data: serverReturns = [] } = useMyReturns();
+  const { pathname } = useLocation();
+  const isAdminPath = pathname.startsWith("/admin");
+  const { data: serverClaims = [] } = useMyClaims({ enabled: !isAdminPath });
+  const { data: serverReturns = [] } = useMyReturns({ enabled: !isAdminPath });
   const createClaimMutation = useCreateClaim();
   const submittedClaims = useMemo(
     () => toClaimRequests(serverClaims),

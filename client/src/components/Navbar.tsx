@@ -32,13 +32,25 @@ export const Navbar: React.FC = () => {
   );
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const autoOpenedRedirectRef = useRef<string | null>(null);
 
   const openAuthModal = (mode: "signin" | "signup") => {
     setMobileMenuOpen(false);
     setAuthModalMode(mode);
   };
+
+  useEffect(() => {
+    if (isLoading || isAuthenticated) return;
+    if (location.pathname !== "/") return;
+    const redirectParam = new URLSearchParams(location.search).get("redirect");
+    if (!redirectParam) return;
+    const key = `${location.pathname}${location.search}`;
+    if (autoOpenedRedirectRef.current === key) return;
+    autoOpenedRedirectRef.current = key;
+    openAuthModal("signin");
+  }, [isLoading, isAuthenticated, location.pathname, location.search]);
 
   useEffect(() => {
     const handleOpenAuth = (event: Event) => {

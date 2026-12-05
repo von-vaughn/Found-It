@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   deleteMyReturn,
+  getAdminReturnById,
   getAllReturns,
   getBlurredReturnEvidenceImage,
   getItemReturns,
@@ -25,6 +26,7 @@ router.use(authenticate);
 
 // Admin returns workspace
 router.get("/admin", requireStaff, getAllReturns);
+router.get("/admin/:id", requireStaff, getAdminReturnById);
 router.post("/admin/walk-in", requireStaff, submitWalkInReturn);
 router.post("/admin/:id/publish", requireStaff, publishRejectedReturnItem);
 router.post("/admin/:id/remind-finder", requireStaff, remindReturnFinder);

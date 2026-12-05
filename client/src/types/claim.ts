@@ -5,6 +5,7 @@ export interface ClaimRequest {
   kind?: "claim" | "return";
   item: string;
   itemId: string;
+  itemReportType?: "lost" | "found";
   claimant: string;
   email?: string;
   schoolId?: string;

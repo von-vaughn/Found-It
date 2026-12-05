@@ -69,7 +69,7 @@ function buildPostFacts(
     {
       id: "event-date",
       label: isFound ? "Date found" : "Date lost",
-      value: formatAdminEventDate(post.eventDateTime),
+      value: formatAdminEventDate(post.eventDateTime ?? post.date),
     },
     {
       id: "event-time",
@@ -624,15 +624,18 @@ export function ClaimDetailPanel({
                 {requestItem.releasedBy.name}
                 <span className="ml-1.5 text-xs font-normal text-neutral-500 dark:text-neutral-400">
                   ({requestItem.releasedBy.role === "admin" ? "Admin" : "Staff"}
-                  {requestItem.releasedAt
-                    ? ` · ${new Intl.DateTimeFormat("en", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      }).format(new Date(requestItem.releasedAt))}`
-                    : ""}
+                  {(() => {
+                    if (!requestItem.releasedAt) return "";
+                    const d = new Date(requestItem.releasedAt);
+                    if (Number.isNaN(d.getTime())) return "";
+                    return ` · ${new Intl.DateTimeFormat("en", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    }).format(d)}`;
+                  })()}
                   )
                 </span>
               </span>
@@ -791,8 +794,8 @@ export function ClaimDetailPanel({
           isLostItem ? "Lost item report" : "Found item report"
         }
         postedDateLabel={
-          selectedItemPost?.date
-            ? `Posted ${selectedItemPost.date}`
+          selectedItemPost?.reportedAt || selectedItemPost?.date
+            ? `Posted ${formatAdminEventDate(selectedItemPost.reportedAt || selectedItemPost.date)}`
             : "Original post"
         }
         image={selectedItemPost?.image}

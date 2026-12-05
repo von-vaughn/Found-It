@@ -13,7 +13,6 @@ import { StaggerGrid, StaggerItem } from "@/components/StaggerGridItem";
 import { useAuth } from "@/context/useAuth";
 import { EMPTY_ITEMS } from "@/data/mockItems";
 import {
-  applyAdvancedFilters,
   countActiveFilters,
   defaultFilters,
   type ItemFilters,
@@ -25,8 +24,8 @@ interface ProfilePageProps {
 }
 
 const DEFAULT_PROFILE = {
-  name: "Vaughn Evangelista",
-  email: "ve202100318@wmsu.edu.ph",
+  name: "Campus User",
+  email: "No email available",
 };
 
 function getInitials(name: string): string {
@@ -98,7 +97,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const items = EMPTY_ITEMS;
   const [searchQuery, setSearchQuery] = useState("");
   const [reportFilter, setReportFilter] = useState<"all" | "lost" | "found">(
     () => {
@@ -149,7 +147,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const customAvatar = !avatarFailed ? user?.avatar : undefined;
 
   // Fetch the current user's own reports from the API.
-  const { data: serverMyItems } = useMyItems({
+  const { data: serverMyItems, isLoading: isMyItemsLoading } = useMyItems({
     staleTime: 30_000,
     retry: 1,
   });
@@ -195,7 +193,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onClearFilters={() => onFiltersChange(defaultFilters)}
-            filterResultCount={applyAdvancedFilters(items, filters).length}
           />
         </div>
 
@@ -266,7 +263,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
                     {profileMenuOpen && (
                       <div className="absolute right-0 top-full z-30 mt-2 w-48 rounded-2xl border border-neutral-100 bg-white p-2 shadow-xl md:hidden dark:border-neutral-800 dark:bg-neutral-900">
-                        {user?.role === "staff" && (
+                        {(user?.role === "staff" || user?.role === "admin") && (
                           <button
                             type="button"
                             onClick={() => {
@@ -276,7 +273,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-300 dark:hover:bg-neutral-800"
                           >
                             <ArrowLeftRight className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
-                            Switch to Staff
+                            {user.role === "admin" ? "Switch to Admin" : "Switch to Staff"}
                           </button>
                         )}
                         <button
@@ -419,7 +416,27 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </nav>
                 </FadeIn>
 
-                {userItems.length === 0 ? (
+                {isMyItemsLoading && !serverMyItems ? (
+                  <div
+                    role="status"
+                    aria-label="Loading your reports"
+                    className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
+                  >
+                    {Array.from({ length: 3 }, (_, index) => (
+                      <div
+                        key={index}
+                        aria-hidden="true"
+                        className="overflow-hidden rounded-lg bg-white dark:bg-neutral-900"
+                      >
+                        <div className="aspect-[4/3] animate-pulse bg-neutral-100 dark:bg-neutral-800" />
+                        <div className="space-y-2 p-4">
+                          <div className="h-4 w-3/4 animate-pulse rounded bg-neutral-200 dark:bg-neutral-800" />
+                          <div className="h-3 w-1/2 animate-pulse rounded bg-neutral-100 dark:bg-neutral-800" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : userItems.length === 0 ? (
                   <FadeIn delay={0.08}>
                   <div className="mt-7 flex flex-col-reverse gap-8 pt-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="max-w-md">

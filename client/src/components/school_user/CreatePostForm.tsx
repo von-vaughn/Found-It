@@ -786,25 +786,24 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
         if (type === "found") {
           const uploadedUrls: string[] = [];
           const uploadedBlurred: string[] = [];
-          let allHaveBlurred = true;
           for (const imgUrl of foundImages) {
             const fileForUrl = foundFileMap[imgUrl];
             if (fileForUrl) {
               const uploadRes = await uploadFoundImage(fileForUrl);
               uploadedUrls.push(uploadRes.url);
-              if (uploadRes.blurredUrl) {
-                uploadedBlurred.push(uploadRes.blurredUrl);
-              } else {
-                allHaveBlurred = false;
-              }
+              uploadedBlurred.push(uploadRes.blurredUrl ?? "");
             } else if (!imgUrl.startsWith("blob:")) {
               uploadedUrls.push(imgUrl);
-              allHaveBlurred = false;
+              // Empty string signals the server to preserve the existing blurred_image_url for this image.
+              uploadedBlurred.push("");
             }
           }
           finalImageUrls = uploadedUrls;
           finalImageUrl = uploadedUrls[0] ?? "";
-          if (allHaveBlurred && uploadedBlurred.length === uploadedUrls.length) {
+          if (
+            uploadedUrls.length > 0 &&
+            (isEditing || uploadedBlurred.some(Boolean))
+          ) {
             finalBlurredUrls = uploadedBlurred;
           }
         } else {
@@ -847,15 +846,16 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               customCategory: isOtherCategory(category)
                 ? customCategory.trim()
                 : null,
-              color: color.trim() || undefined,
-              building: building.trim() || undefined,
+              color: color.trim() || (null as unknown as string),
+              building: building.trim() || (null as unknown as string),
               location: location.trim(),
               importantDetails: importantDetails.trim(),
               ...(shouldSendImages
                 ? {
                     images: finalImageUrls.length > 0 ? finalImageUrls : [],
-                    blurredImages:
-                      finalBlurredUrls.length > 0 ? finalBlurredUrls : undefined,
+                    ...(type === "found"
+                      ? { blurredImages: finalBlurredUrls }
+                      : {}),
                   }
                 : {}),
             },

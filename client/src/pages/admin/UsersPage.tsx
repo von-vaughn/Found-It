@@ -388,6 +388,7 @@ export function UsersPage() {
   const confirmStatusChange = async () => {
     if (!pendingUser) return;
     if (
+      !usersQuery.hasNextPage &&
       pendingUser.role === "admin" &&
       pendingUser.isActive &&
       allUsers.filter((u) => u.role === "admin" && u.isActive).length <= 1
@@ -416,6 +417,7 @@ export function UsersPage() {
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     if (
+      !usersQuery.hasNextPage &&
       deleteTarget.role === "admin" &&
       allUsers.filter((u) => u.role === "admin").length <= 1
     ) {
@@ -437,6 +439,7 @@ export function UsersPage() {
     nextRole: AdminUserRole,
   ) => {
     if (
+      !usersQuery.hasNextPage &&
       target.role === "admin" &&
       nextRole !== "admin" &&
       allUsers.filter((u) => u.role === "admin").length <= 1
@@ -696,6 +699,7 @@ export function UsersPage() {
                           {user.reportCount}
                         </td>
                         <td className="px-5 py-3.5">
+                          {user.id !== currentUser?.id && (
                           <div
                             className="relative flex justify-end"
                             ref={menuOpen ? openMenuRef : undefined}
@@ -848,6 +852,7 @@ export function UsersPage() {
                               </div>
                             )}
                           </div>
+                          )}
                         </td>
                       </tr>
                       );

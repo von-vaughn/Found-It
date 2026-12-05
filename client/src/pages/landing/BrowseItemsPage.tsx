@@ -280,7 +280,7 @@ export const BrowseItemsPage: React.FC = () => {
                   key={cat.id}
                   onClick={() => {
                     if (cat.id === "all") {
-                      handleSearchQueryChange("");
+                      updateParams({ type: "all", q: "" });
                       setSelectedCategory("all");
                       setFilters(defaultFilters);
                       return;
@@ -394,7 +394,7 @@ export const BrowseItemsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  handleSearchQueryChange("");
+                  updateParams({ type: "all", q: "" });
                   setSelectedCategory("all");
                   setFilters(defaultFilters);
                 }}
@@ -432,7 +432,10 @@ export const BrowseItemsPage: React.FC = () => {
           }
           setFilters(nextFilters);
         }}
-        onClearFilters={() => setFilters(defaultFilters)}
+        onClearFilters={() => {
+          updateParams({ type: "all" });
+          setFilters(defaultFilters);
+        }}
         filterResultCount={filteredItems.length}
       />
     </div>

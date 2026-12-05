@@ -31,6 +31,32 @@ export const setInMemoryUser = (user: SafeAuthUser | null) => {
 
 export const getInMemoryUser = (): SafeAuthUser | null => inMemoryUser;
 
+const SESSION_HINT_KEY = "foundit_has_session";
+
+export function hasSessionHint(): boolean {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      window.localStorage.getItem(SESSION_HINT_KEY) === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function setSessionHint(active: boolean): void {
+  try {
+    if (typeof window === "undefined") return;
+    if (active) {
+      window.localStorage.setItem(SESSION_HINT_KEY, "1");
+    } else {
+      window.localStorage.removeItem(SESSION_HINT_KEY);
+    }
+  } catch {
+    // Storage may be unavailable in restricted contexts.
+  }
+}
+
 // Multi-tab synchronization channel (sends events only, never tokens or user data)
 export type AuthSyncEvent = { type: "REFRESHED" } | { type: "LOGOUT" };
 
@@ -71,6 +97,7 @@ export function refreshAccessToken(): Promise<string> {
 
     setAccessToken(data.accessToken);
     setInMemoryUser(data.user);
+    setSessionHint(true);
     broadcastAuthEvent({ type: "REFRESHED" });
     return data.accessToken;
   };
@@ -172,6 +199,7 @@ api.interceptors.response.use(
         if (status === 401 || status === 403) {
           setAccessToken(null);
           setInMemoryUser(null);
+          setSessionHint(false);
           broadcastAuthEvent({ type: "LOGOUT" });
           if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("foundit:auth-unauthorized"));

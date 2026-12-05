@@ -43,7 +43,6 @@ import {
   submissionStatusLabel,
 } from "@/components/school_user/claimStatus";
 import {
-  applyAdvancedFilters,
   countActiveFilters,
   defaultFilters,
   type ItemFilters,
@@ -226,11 +225,17 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
 
   const existingFoundReport = useMemo(() => {
     if (!item) return null;
-    return (
-      foundReports.find(
-        (report) => report.kind === "return" && report.itemId === item.id,
-      ) ?? null
+    const itemReturns = foundReports.filter(
+      (report) => report.kind === "return" && report.itemId === item.id,
     );
+    const activeReport = itemReturns.find(
+      (report) => report.status !== "Rejected",
+    );
+    if (activeReport) return activeReport;
+    const rejectedReports = itemReturns.filter(
+      (report) => report.status === "Rejected",
+    );
+    return rejectedReports.length >= 2 ? rejectedReports[0] : null;
   }, [item, foundReports]);
 
   const foundReportStatus = existingFoundReport
@@ -261,7 +266,6 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onClearFilters={() => onFiltersChange(defaultFilters)}
-            filterResultCount={applyAdvancedFilters(items, filters).length}
           />
           <div className="flex-1 flex items-center justify-center p-8">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 border-t-[#E5192D]" />
@@ -291,7 +295,6 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onClearFilters={() => onFiltersChange(defaultFilters)}
-            filterResultCount={applyAdvancedFilters(items, filters).length}
           />
           <div
             className="notifications-shift min-w-0 w-full flex-1 transition-[margin,width] duration-300 ease-in-out"
@@ -372,7 +375,6 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
           filters={filters}
           onFiltersChange={onFiltersChange}
           onClearFilters={() => onFiltersChange(defaultFilters)}
-          filterResultCount={applyAdvancedFilters(items, filters).length}
         />
 
         <div className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 sm:px-8 lg:px-12">
