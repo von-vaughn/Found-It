@@ -5,6 +5,7 @@ import { Bell, Check, ChevronRight, X } from "lucide-react";
 import { ColorValue } from "@/components/ColorPickerField";
 import { FadeIn } from "@/components/FadeIn";
 import { NoItemImage } from "@/components/NoItemImage";
+import { formatTime12Hour } from "@/lib/date";
 import { resolveIdNumber } from "@/lib/idNumber";
 import { getClaimantEmail, type ClaimRequest } from "@/types/claim";
 import { OsaReceiptConfirmModal } from "./OsaReceiptConfirmModal";
@@ -592,7 +593,7 @@ export function ClaimDetailPanel({
     {
       id: "time",
       label: isLostItem ? "Time found" : "Time lost",
-      value: requestItem.timeLost || "None",
+      value: formatTime12Hour(requestItem.timeLost) || "None",
     },
     {
       id: "important-details",

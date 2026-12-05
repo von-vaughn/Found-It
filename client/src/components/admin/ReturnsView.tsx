@@ -4,6 +4,7 @@ import { Bell, Check, ChevronRight, Loader2, Send, X } from "lucide-react";
 import { ColorValue } from "@/components/ColorPickerField";
 import { FadeIn } from "@/components/FadeIn";
 import { NoItemImage } from "@/components/NoItemImage";
+import { formatTime12Hour } from "@/lib/date";
 import { resolveIdNumber } from "@/lib/idNumber";
 import type { ServerClaimStatus } from "@/services/claimService";
 import type { ClaimRequest } from "@/types/claim";
@@ -625,7 +626,7 @@ export function ReturnDetailPanel({
       {
         id: "time-found",
         label: "Time found",
-        value: entry.timeLost || "None",
+        value: formatTime12Hour(entry.timeLost) || "None",
       },
       {
         id: "physical-item",

@@ -49,6 +49,8 @@ export interface ServerItem {
   hasReported?: boolean;
   returnResponseCount?: number;
   hasApprovedReturn?: boolean;
+  hasPendingRequest?: boolean;
+  hasApprovedRequest?: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -11,6 +11,9 @@ import {
 } from "@/components/school_user/itemFilters";
 import { useAuth } from "@/context/useAuth";
 import { useItemDetail } from "@/hooks/useItems";
+import { useMyReturns } from "@/hooks/useReturns";
+
+const MAX_REJECTED_RETURN_ATTEMPTS = 2;
 
 interface FoundReportPageProps {
   filters: ItemFilters;
@@ -27,6 +30,19 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
   const { data: serverItem, isLoading: isItemLoading } = useItemDetail(
     id ?? "",
   );
+  const { data: myReturns = [], isLoading: isReturnsLoading } = useMyReturns();
+  const activeReturn = id
+    ? myReturns.find(
+        (entry) => entry.itemId === id && entry.status !== "rejected",
+      )
+    : undefined;
+  const rejectedReturnCount = id
+    ? myReturns.filter(
+        (entry) => entry.itemId === id && entry.status === "rejected",
+      ).length
+    : 0;
+  const maxAttemptsReached =
+    !activeReturn && rejectedReturnCount >= MAX_REJECTED_RETURN_ATTEMPTS;
   const lostItemTitle = serverItem?.name ?? "";
   const [searchQuery, setSearchQuery] = useState("");
   const [flowStep, setFlowStep] = useState<FoundFlowStep>("camera");
@@ -84,7 +100,7 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
             )}
 
             <div className="mt-3 pb-8">
-              {isItemLoading && !serverItem ? (
+              {(isItemLoading && !serverItem) || isReturnsLoading ? (
                 <div className="flex justify-center py-16">
                   <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 border-t-[#E5192D]" />
                 </div>
@@ -102,6 +118,27 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
                     className="mt-6 inline-flex items-center gap-2 rounded-xl bg-neutral-900 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-neutral-700"
                   >
                     Back to dashboard
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : activeReturn || maxAttemptsReached ? (
+                <div className="py-10 text-center">
+                  <h1 className="text-xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
+                    {activeReturn
+                      ? "Found report already submitted"
+                      : "Maximum attempts reached"}
+                  </h1>
+                  <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+                    {activeReturn
+                      ? "You already have an active found report for this item. Track its status in Claims & Returned."
+                      : "You have reached the maximum number of found report attempts for this item."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/dashboard/claims")}
+                    className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-5 text-xs font-bold text-white transition-colors hover:bg-neutral-700"
+                  >
+                    View Claims & Returned
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>

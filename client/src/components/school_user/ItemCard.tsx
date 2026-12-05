@@ -14,6 +14,7 @@ interface ItemCardProps {
   item: Item;
   onItemClick?: (item: Item) => void;
   showActionLabel?: boolean;
+  actionLabelOverride?: string;
   showResponseIndicator?: boolean;
 }
 
@@ -21,6 +22,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
   item,
   onItemClick,
   showActionLabel = true,
+  actionLabelOverride,
   showResponseIndicator = false,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,7 +116,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
       {responseBadge ??
         (!isOwnPost && showActionLabel && (
           <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-            {isLost ? "I Found This" : "This Is Mine"}
+            {actionLabelOverride ?? (isLost ? "I Found This" : "This Is Mine")}
           </span>
         ))}
     </div>

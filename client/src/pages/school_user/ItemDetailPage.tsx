@@ -729,16 +729,34 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
                   key={`related-grid-${item.id}`}
                   className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
                 >
-                  {relatedItems.map((related) => (
-                    <StaggerItem key={related.id}>
-                      <ItemCard
-                        item={related}
-                        onItemClick={(selected) =>
-                          navigate(`/dashboard/items/${selected.id}`)
-                        }
-                      />
-                    </StaggerItem>
-                  ))}
+                  {relatedItems.map((related) => {
+                    const relatedClaim = submittedClaims.find(
+                      (c) => c.itemId === related.id && c.status !== "Rejected",
+                    );
+                    const relatedReturn = foundReports.find(
+                      (r) => r.itemId === related.id && r.status !== "Rejected",
+                    );
+                    const relatedActionLabel = relatedClaim
+                      ? relatedClaim.status === "Approved"
+                        ? "Approved claim"
+                        : "Pending claim"
+                      : relatedReturn
+                        ? relatedReturn.status === "Approved"
+                          ? "Approved found report"
+                          : "Pending found report"
+                        : undefined;
+                    return (
+                      <StaggerItem key={related.id}>
+                        <ItemCard
+                          item={related}
+                          actionLabelOverride={relatedActionLabel}
+                          onItemClick={(selected) =>
+                            navigate(`/dashboard/items/${selected.id}`)
+                          }
+                        />
+                      </StaggerItem>
+                    );
+                  })}
                 </StaggerGrid>
               </section>
             </FadeIn>

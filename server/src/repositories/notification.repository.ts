@@ -332,11 +332,11 @@ export async function createClaimedNotifications(
   }
 
   const claimantTitle =
-    input.status === "returned" ? "Item returned" : "Claim approved";
+    input.status === "returned" ? "Item returned" : "Item claimed";
   const claimantMessage =
     input.status === "returned"
       ? `${input.itemName} has been returned to you.`
-      : "You have successfully claimed this item.";
+      : `You have successfully claimed "${input.itemName}".`;
 
   await client.query(
     `INSERT INTO notification (

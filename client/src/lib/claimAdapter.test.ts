@@ -4,6 +4,7 @@ import {
   toClaimRequest,
   toFoundReportClaim,
   toReturnedFoundReportClaim,
+  toReturnedLostReportClaim,
 } from "./claimAdapter.ts";
 import type { ServerClaim } from "@/services/claimService";
 import type { ServerItem } from "@/services/itemService";
@@ -130,6 +131,45 @@ test("does not add an unclaimed or lost post to returned history", () => {
     }),
     null,
   );
+});
+
+test("maps a returned lost post to the owner's returned history with lost_post sourceKind", () => {
+  const lostItem: ServerItem = {
+    id: "lost-item-id",
+    reporterId: "owner-id",
+    reportType: "lost",
+    isClaimed: false,
+    isReturned: true,
+    name: "Prescription Glasses",
+    description: "Gold metal-frame glasses in gray case.",
+    itemDate: "2026-10-10",
+    itemTime: "10:00",
+    categoryId: "eyewear",
+    category: "Eyewear",
+    color: "Gold",
+    building: "COE",
+    location: "Room 304",
+    user: { id: "owner-id", name: "School User 1" },
+    createdAt: "2026-10-12T13:12:00",
+    updatedAt: "2026-10-12T13:12:00",
+  };
+
+  const mapped = toReturnedLostReportClaim(lostItem);
+  assert.ok(mapped);
+  assert.equal(mapped.id, "returned-lost-lost-item-id");
+  assert.equal(mapped.status, "Returned");
+  assert.equal(mapped.sourceKind, "lost_post");
+
+  assert.equal(toReturnedLostReportClaim({ ...lostItem, isReturned: false }), null);
+  assert.equal(toReturnedLostReportClaim({ ...lostItem, reportType: "found" }), null);
+
+  const foundMapped = toReturnedFoundReportClaim({
+    ...lostItem,
+    reportType: "found",
+    isClaimed: true,
+    isReturned: true,
+  });
+  assert.equal(foundMapped?.sourceKind, "found_post");
 });
 
 test("maps every server status to its school-user badge", () => {

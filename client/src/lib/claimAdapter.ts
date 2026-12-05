@@ -101,6 +101,34 @@ export function toReturnedFoundReportClaim(
     building: item.building ?? undefined,
     status: "Returned",
     kind: "return",
+    sourceKind: "found_post",
+    submitted: formatSubmitted(item.createdAt),
+  };
+}
+
+/**
+ * Projects a user's own lost-item post that has been returned back to them
+ * into their Claims & Returned history so resolved lost posts do not vanish.
+ */
+export function toReturnedLostReportClaim(item: ServerItem): ClaimRequest | null {
+  if (item.reportType !== "lost" || !item.isReturned) return null;
+
+  return {
+    id: `returned-lost-${item.id}`,
+    itemId: item.id,
+    item: item.name,
+    claimant: item.user.name,
+    dateLost: formatDateOnly(item.itemDate),
+    timeLost: item.itemTime ?? "",
+    location: item.location ?? "",
+    details: item.description,
+    evidence: item.images ?? (item.image ? [item.image] : []),
+    claimantTitle: item.name,
+    color: item.color ?? undefined,
+    building: item.building ?? undefined,
+    status: "Returned",
+    kind: "claim",
+    sourceKind: "lost_post",
     submitted: formatSubmitted(item.createdAt),
   };
 }

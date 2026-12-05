@@ -12,6 +12,8 @@ interface ItemRow {
   is_returned: boolean;
   return_response_count: number;
   has_approved_return: boolean;
+  has_pending_request: boolean;
+  has_approved_request: boolean;
   received_by_osa: boolean;
   last_finder_reminder_at: Date | string | null;
   name: string;
@@ -96,7 +98,7 @@ const ITEM_COLUMNS = `
     SELECT COUNT(*)::int FROM request rr
     WHERE rr.item_id = i.id
       AND rr.kind = 'return'
-      AND rr.status IN ('pending', 'approved', 'returned')
+      AND rr.status IN ('approved', 'returned')
   ) AS return_response_count,
   EXISTS (
     SELECT 1 FROM request rr
@@ -104,6 +106,16 @@ const ITEM_COLUMNS = `
       AND rr.kind = 'return'
       AND rr.status = 'approved'
   ) AS has_approved_return,
+  EXISTS (
+    SELECT 1 FROM request pr
+    WHERE pr.item_id = i.id
+      AND pr.status = 'pending'
+  ) AS has_pending_request,
+  EXISTS (
+    SELECT 1 FROM request ar
+    WHERE ar.item_id = i.id
+      AND ar.status = 'approved'
+  ) AS has_approved_request,
   i.name, i.description, r.date AS item_date,
   r.time AS item_time, i.primary_color AS color,
   r.important_details,
@@ -255,6 +267,12 @@ function toItem(row: ItemRow, isAdmin: boolean, viewerId: string): Item {
     images: imageList,
     ...(canSeeMarker && row.important_details
       ? { importantDetails: row.important_details }
+      : {}),
+    ...(canSeeMarker
+      ? {
+          hasPendingRequest: Boolean(row.has_pending_request),
+          hasApprovedRequest: Boolean(row.has_approved_request),
+        }
       : {}),
     ...(canSeeMarker && row.report_type === 'lost'
       ? {

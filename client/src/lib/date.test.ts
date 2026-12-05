@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { localTodayDate, parseItemEventDate } from "./date.ts";
+import { formatTime12Hour, localTodayDate, parseItemEventDate } from "./date.ts";
 
 describe("localTodayDate", () => {
   it("formats local calendar date without shifting early-morning UTC+8 hours to previous day", () => {
@@ -33,5 +33,21 @@ describe("parseItemEventDate", () => {
     const { eventDate, hasTime } = parseItemEventDate("invalid", "");
     assert.equal(eventDate, null);
     assert.equal(hasTime, false);
+  });
+});
+
+describe("formatTime12Hour", () => {
+  it("converts 24-hour HH:MM strings into 12-hour AM/PM labels", () => {
+    assert.equal(formatTime12Hour("00:05"), "12:05 AM");
+    assert.equal(formatTime12Hour("09:30"), "9:30 AM");
+    assert.equal(formatTime12Hour("12:00"), "12:00 PM");
+    assert.equal(formatTime12Hour("16:30"), "4:30 PM");
+    assert.equal(formatTime12Hour("21:15:00"), "9:15 PM");
+  });
+
+  it("handles empty or already-formatted strings gracefully", () => {
+    assert.equal(formatTime12Hour(""), "");
+    assert.equal(formatTime12Hour(null), "");
+    assert.equal(formatTime12Hour("4:10 PM"), "4:10 PM");
   });
 });

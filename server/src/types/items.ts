@@ -68,6 +68,10 @@ export interface Item {
   returnResponseCount?: number;
   /** Whether a lost item currently has an approved return ready for pickup (owner and staff/admin only). */
   hasApprovedReturn?: boolean;
+  /** Whether the item currently has a pending claim/return request (owner and staff/admin only). */
+  hasPendingRequest?: boolean;
+  /** Whether the item currently has an approved claim/return request (owner and staff/admin only). */
+  hasApprovedRequest?: boolean;
   createdAt: string;
   updatedAt: string;
 }

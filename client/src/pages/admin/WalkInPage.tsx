@@ -16,6 +16,7 @@ import { serverItemToAdminReport } from "@/components/admin/adminData";
 import { useSelectedReport } from "@/components/admin/useSelectedReport";
 import type { AdminReport } from "@/components/admin/types";
 import { useAdminClaims } from "@/hooks/useClaims";
+import { useAdminReturns } from "@/hooks/useReturns";
 import { useInfiniteItems, useUpdateOsaReceipt } from "@/hooks/useItems";
 import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
@@ -67,6 +68,7 @@ export function WalkInPage() {
 
   const updateOsaReceipt = useUpdateOsaReceipt();
   const { data: adminClaims = [] } = useAdminClaims();
+  const { data: adminReturns = [] } = useAdminReturns();
 
   const activeClaimsByItemId = useMemo(() => {
     const map = new Map<
@@ -100,6 +102,39 @@ export function WalkInPage() {
     }
     return map;
   }, [adminClaims]);
+
+  const activeReturnsByItemId = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        pendingCount: number;
+        firstPendingId: string | null;
+        approvedCount: number;
+        firstApprovedId: string | null;
+      }
+    >();
+    for (const entry of adminReturns) {
+      if (entry.status !== "pending" && entry.status !== "approved") continue;
+      let existing = map.get(entry.itemId);
+      if (!existing) {
+        existing = {
+          pendingCount: 0,
+          firstPendingId: null,
+          approvedCount: 0,
+          firstApprovedId: null,
+        };
+        map.set(entry.itemId, existing);
+      }
+      if (entry.status === "pending") {
+        existing.pendingCount += 1;
+        if (!existing.firstPendingId) existing.firstPendingId = entry.id;
+      } else if (entry.status === "approved") {
+        existing.approvedCount += 1;
+        if (!existing.firstApprovedId) existing.firstApprovedId = entry.id;
+      }
+    }
+    return map;
+  }, [adminReturns]);
 
   const reports = useMemo(() => items.map(serverItemToAdminReport), [items]);
 
@@ -370,9 +405,15 @@ export function WalkInPage() {
                     activeTab === "claims"
                       ? activeClaimsByItemId.get(report.id)
                       : undefined;
+                  const returnInfo =
+                    activeTab === "returns"
+                      ? activeReturnsByItemId.get(report.id)
+                      : undefined;
                   const hasPendingClaims = Boolean(claimInfo?.pendingCount);
                   const hasApprovedClaims = Boolean(claimInfo?.approvedCount);
                   const hasBlockingClaims = hasPendingClaims || hasApprovedClaims;
+                  const hasPendingReturns = Boolean(returnInfo?.pendingCount);
+                  const hasApprovedReturns = Boolean(returnInfo?.approvedCount);
 
                   return (
                     <div
@@ -439,6 +480,41 @@ export function WalkInPage() {
                                   : "requests"}{" "}
                                 — review and reject before recording a walk-in
                                 claim
+                              </span>
+                            </p>
+                          )}
+
+                          {hasApprovedReturns && returnInfo && (
+                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                              <AlertTriangle
+                                className="h-3.5 w-3.5 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {returnInfo.approvedCount} approved return{" "}
+                                {returnInfo.approvedCount === 1
+                                  ? "request"
+                                  : "requests"}{" "}
+                                awaiting handover — review before recording a
+                                walk-in return
+                              </span>
+                            </p>
+                          )}
+
+                          {hasPendingReturns && returnInfo && (
+                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                              <AlertTriangle
+                                className="h-3.5 w-3.5 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {returnInfo.pendingCount} pending online return{" "}
+                                {returnInfo.pendingCount === 1
+                                  ? "request"
+                                  : "requests"}{" "}
+                                — review if this matches an existing submission
                               </span>
                             </p>
                           )}
@@ -513,13 +589,47 @@ export function WalkInPage() {
                             </button>
                           </>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => setReturnTarget(report)}
-                            className="inline-flex h-9 items-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#c81526] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
-                          >
-                            Walk-in return
-                          </button>
+                          <>
+                            {returnInfo?.firstApprovedId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(
+                                    `${paths.adminReturns}/${encodeURIComponent(returnInfo.firstApprovedId!)}`,
+                                  )
+                                }
+                                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                              >
+                                Review approved
+                              </button>
+                            )}
+                            {returnInfo?.firstPendingId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(
+                                    `${paths.adminReturns}/${encodeURIComponent(returnInfo.firstPendingId!)}`,
+                                  )
+                                }
+                                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                              >
+                                Review pending
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={hasApprovedReturns}
+                              title={
+                                hasApprovedReturns
+                                  ? "This lost item already has an approved return awaiting handover"
+                                  : "Record a walk-in return at the OSA desk"
+                              }
+                              onClick={() => setReturnTarget(report)}
+                              className="inline-flex h-9 items-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#c81526] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 dark:focus-visible:ring-offset-neutral-900"
+                            >
+                              Walk-in return
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>

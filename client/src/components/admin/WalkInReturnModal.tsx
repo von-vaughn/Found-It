@@ -526,6 +526,15 @@ export function WalkInReturnModal({
             </>
           ) : (
             <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleNativeFileChange}
+                className="sr-only"
+                aria-label="Upload a photo of the found item"
+                tabIndex={-1}
+              />
               <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-neutral-950">
                 {capturedPhoto ? (
                   <img
@@ -598,15 +607,24 @@ export function WalkInReturnModal({
                     </button>
                   </>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={handleCapture}
-                    disabled={cameraState !== "ready"}
-                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#E5192D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300"
-                  >
-                    <Camera className="h-4 w-4" aria-hidden="true" />
-                    Capture photo
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 dark:border-neutral-800 px-4 text-sm font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      Upload photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCapture}
+                      disabled={cameraState !== "ready"}
+                      className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#E5192D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300"
+                    >
+                      <Camera className="h-4 w-4" aria-hidden="true" />
+                      Capture photo
+                    </button>
+                  </>
                 )}
               </div>
             </>

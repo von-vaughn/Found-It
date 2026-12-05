@@ -35,8 +35,11 @@ import {
   useUpdateReturnRequest,
 } from "@/hooks/useReturns";
 import { toClientItems } from "@/lib/itemAdapter";
-import { toReturnedFoundReportClaim } from "@/lib/claimAdapter";
-import { localTodayDate } from "@/lib/date";
+import {
+  toReturnedFoundReportClaim,
+  toReturnedLostReportClaim,
+} from "@/lib/claimAdapter";
+import { formatTime12Hour, localTodayDate } from "@/lib/date";
 import type { CreatePostDraft } from "@/components/school_user/CreatePostForm";
 import {
   applyAdvancedFilters,
@@ -126,6 +129,9 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
       ...foundReports,
       ...serverMyItems
         .map(toReturnedFoundReportClaim)
+        .filter((claim): claim is ClaimRequest => claim !== null),
+      ...serverMyItems
+        .map(toReturnedLostReportClaim)
         .filter((claim): claim is ClaimRequest => claim !== null),
     ],
     [submittedClaims, foundReports, serverMyItems],
@@ -376,9 +382,13 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
                                       </h2>
                                       <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-neutral-400 dark:text-neutral-500">
                                         <span className="font-semibold uppercase tracking-wider">
-                                          {isFoundReport
-                                            ? "Return Request"
-                                            : "Claim Request"}
+                                          {claim.sourceKind === "found_post"
+                                            ? "Found Item Returned"
+                                            : claim.sourceKind === "lost_post"
+                                              ? "Lost Item Returned"
+                                              : isFoundReport
+                                                ? "Return Request"
+                                                : "Claim Request"}
                                         </span>
                                         <span aria-hidden="true">·</span>
                                         <span className="font-medium text-neutral-500 dark:text-neutral-400">
@@ -445,7 +455,7 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
                                         Time {isFoundReport ? "found" : "lost"}
                                       </dt>
                                       <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
-                                        {claim.timeLost}
+                                        {formatTime12Hour(claim.timeLost)}
                                       </dd>
                                     </div>
                                     <div

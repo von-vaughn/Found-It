@@ -3,6 +3,8 @@ export interface ClaimRequest {
   status: "Pending" | "Approved" | "Claimed" | "Returned" | "Rejected";
   /** Distinguishes an ownership claim from a found report on a lost item. */
   kind?: "claim" | "return";
+  /** Identifies whether this entry originated from a claim, a return request, or the user's own resolved post. */
+  sourceKind?: "claim" | "return" | "found_post" | "lost_post";
   item: string;
   itemId: string;
   itemReportType?: "lost" | "found";

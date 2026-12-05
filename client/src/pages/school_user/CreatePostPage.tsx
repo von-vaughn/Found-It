@@ -49,6 +49,23 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
   const isOwnReport = Boolean(
     serverItem && user?.id && serverItem.reporterId === user.id,
   );
+  const isStaffOrAdmin = user?.role === "staff" || user?.role === "admin";
+  const editLockReason = (() => {
+    if (!isEditingRoute || !serverItem) return null;
+    if (!isOwnReport && !isStaffOrAdmin) {
+      return "Only the author can edit this report.";
+    }
+    if (serverItem.isClaimed || serverItem.isReturned) {
+      return "This item has already been resolved and can no longer be edited.";
+    }
+    if (serverItem.hasApprovedRequest) {
+      return "Cannot edit a report with an approved request.";
+    }
+    if (!isStaffOrAdmin && serverItem.hasPendingRequest) {
+      return "Cannot edit a report while there are pending requests on it.";
+    }
+    return null;
+  })();
 
   const handleAddItem = () => {
     navigate("/dashboard");
@@ -76,7 +93,7 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
               <p className="mt-8 text-sm text-neutral-500 dark:text-neutral-400">
                 Loading report…
               </p>
-            ) : isEditingRoute && (!initialItem || !isOwnReport) ? (
+            ) : isEditingRoute && (!initialItem || editLockReason) ? (
               <FadeIn>
                 <div className="mt-8 space-y-2">
                   <h1 className="text-xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
@@ -84,7 +101,7 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
                   </h1>
                   <p className="text-sm text-neutral-600 dark:text-neutral-400">
                     {initialItem
-                      ? "Only the author can edit this report."
+                      ? editLockReason
                       : "This report may have been removed."}
                   </p>
                 </div>

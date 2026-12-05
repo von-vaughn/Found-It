@@ -70,8 +70,29 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           toast.error("Could not update this notification. Please try again."),
       });
     }
+    const isClaimOrReturnOutcome =
+      (notification.kind === "claim" || notification.kind === "return") &&
+      notification.event !== "submitted";
+    if (isClaimOrReturnOutcome) {
+      const statusTab =
+        notification.title === "Item claimed"
+          ? "Claimed"
+          : notification.event === "approved"
+            ? "Approved"
+            : notification.event === "rejected"
+              ? "Rejected"
+              : notification.event === "returned"
+                ? "Returned"
+                : "Pending";
+      navigate(`/dashboard/claims?status=${encodeURIComponent(statusTab)}`);
+      return;
+    }
     if (notification.itemId) {
       navigate(`/dashboard/items/${notification.itemId}`);
+      return;
+    }
+    if (notification.kind === "claim" || notification.kind === "return") {
+      navigate("/dashboard/claims");
     }
   };
 
