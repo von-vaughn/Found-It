@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { Panel } from "@/components/admin/Panel";
 import {
@@ -17,6 +17,8 @@ import {
 
 type OptionKind = "category" | "building";
 
+const OPTIONS_PAGE_SIZE = 6;
+
 function OptionList({
   values,
   itemLabel,
@@ -28,15 +30,27 @@ function OptionList({
   onRemove?: (value: string) => void;
   isRemoving?: boolean;
 }) {
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(values.length / OPTIONS_PAGE_SIZE),
+  );
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * OPTIONS_PAGE_SIZE;
+  const pageValues = values.slice(pageStart, pageStart + OPTIONS_PAGE_SIZE);
+  const rangeStart = values.length === 0 ? 0 : pageStart + 1;
+  const rangeEnd = Math.min(pageStart + OPTIONS_PAGE_SIZE, values.length);
+
   return (
-    <div className="h-64 overflow-y-auto sm:h-72">
+    <div>
+      <div className="h-64 overflow-y-auto">
       {values.length === 0 ? (
         <p className="flex h-full items-center justify-center px-4 text-center text-xs text-neutral-500 dark:text-neutral-400">
           No options available.
         </p>
       ) : (
         <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-          {values.map((value) => (
+          {pageValues.map((value) => (
             <li
               key={value}
               className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5"
@@ -61,6 +75,42 @@ function OptionList({
             </li>
           ))}
         </ul>
+      )}
+      </div>
+      {values.length > 0 && (
+        <div className="flex items-center justify-between gap-2 border-t border-neutral-100 px-4 py-2.5 dark:border-neutral-800 sm:px-5">
+          <p
+            className="text-[11px] text-neutral-500 tabular-nums dark:text-neutral-400"
+            aria-live="polite"
+          >
+            Showing {rangeStart}–{rangeEnd} of {values.length}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={`Previous ${itemLabel} page`}
+              disabled={safePage <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <span className="min-w-16 text-center text-[11px] font-semibold text-neutral-600 tabular-nums dark:text-neutral-300">
+              Page {safePage} of {totalPages}
+            </span>
+            <button
+              type="button"
+              aria-label={`Next ${itemLabel} page`}
+              disabled={safePage >= totalPages}
+              onClick={() =>
+                setPage((current) => Math.min(totalPages, current + 1))
+              }
+              className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -169,6 +219,7 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
     id: string;
     label: string;
   } | null>(null);
+  const [activeKind, setActiveKind] = useState<OptionKind>("category");
   const [prevOpen, setPrevOpen] = useState(open);
   if (prevOpen !== open) {
     setPrevOpen(open);
@@ -291,7 +342,7 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
         onClick={onClose}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
       />
-      <div className="relative flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-[#f7f7f8] shadow-2xl dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-[#f7f7f8] shadow-2xl dark:border-neutral-800 dark:bg-neutral-950">
         <div className="flex items-start justify-between gap-4 border-b border-neutral-200 bg-white px-5 py-4 dark:border-neutral-800 dark:bg-neutral-900">
           <div className="min-w-0">
             <h2
@@ -315,8 +366,69 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
         </div>
 
         <div className="overflow-y-auto p-4 sm:p-5">
-          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-            <div className="min-w-0">
+          <div
+            role="tablist"
+            aria-label="Filter option type"
+            className="mb-4 flex w-full items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-800 dark:bg-neutral-900"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="filter-options-category-tab"
+              aria-selected={activeKind === "category"}
+              aria-controls="filter-options-category-panel"
+              onClick={() => setActiveKind("category")}
+              className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
+                activeKind === "category"
+                  ? "bg-[#E5192D] text-white"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              }`}
+            >
+              <span>Categories</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
+                  activeKind === "category"
+                    ? "bg-white/20 text-white"
+                    : "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
+                }`}
+              >
+                {categoryNames.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="filter-options-building-tab"
+              aria-selected={activeKind === "building"}
+              aria-controls="filter-options-building-panel"
+              onClick={() => setActiveKind("building")}
+              className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
+                activeKind === "building"
+                  ? "bg-[#E5192D] text-white"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              }`}
+            >
+              <span>Buildings</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
+                  activeKind === "building"
+                    ? "bg-white/20 text-white"
+                    : "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
+                }`}
+              >
+                {buildingNames.length}
+              </span>
+            </button>
+          </div>
+
+          <div className="min-w-0">
+            {activeKind === "category" ? (
+            <div
+              role="tabpanel"
+              id="filter-options-category-panel"
+              aria-labelledby="filter-options-category-tab"
+              className="min-w-0"
+            >
               <Panel
                 title="Categories"
                 action={
@@ -364,8 +476,13 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
                 )}
               </Panel>
             </div>
-
-            <div className="min-w-0">
+            ) : (
+            <div
+              role="tabpanel"
+              id="filter-options-building-panel"
+              aria-labelledby="filter-options-building-tab"
+              className="min-w-0"
+            >
               <Panel
                 title="Buildings"
                 action={
@@ -413,6 +530,7 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
                 )}
               </Panel>
             </div>
+            )}
           </div>
         </div>
       </div>

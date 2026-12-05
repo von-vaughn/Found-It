@@ -571,7 +571,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[60] flex items-stretch justify-center overflow-y-auto overscroll-contain bg-white dark:bg-neutral-950 sm:items-center sm:bg-neutral-950/45 sm:dark:bg-black/65 sm:px-4 sm:py-6 sm:backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-neutral-950/50 backdrop-blur-[2px] sm:items-center sm:bg-neutral-950/45 sm:px-4 sm:py-6 sm:dark:bg-black/65"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -586,10 +586,10 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
         aria-modal="true"
         aria-labelledby="auth-modal-title"
         layout={!isSwitchingAuthMode && !skipScreenAnimation}
-        className="relative my-auto flex min-h-[100dvh] w-full flex-col overflow-y-auto overscroll-contain bg-white dark:bg-neutral-900 sm:my-auto sm:block sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:max-w-md sm:min-h-0 sm:overflow-y-auto sm:rounded-3xl sm:border sm:border-neutral-200 sm:dark:border-neutral-800 sm:p-8 sm:shadow-2xl"
-        initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={reduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.99 }}
+        className="relative flex max-h-[92dvh] w-full flex-col overflow-y-auto overscroll-contain rounded-t-3xl border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl dark:border-neutral-800 dark:bg-neutral-900 sm:my-auto sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:max-w-md sm:rounded-3xl sm:border sm:p-8 sm:pb-8"
+        initial={reduceMotion ? false : { opacity: 0, y: 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={reduceMotion ? undefined : { opacity: 0, y: 40 }}
         transition={{
           duration: reduceMotion ? 0 : 0.22,
           ease: "easeOut",
@@ -600,7 +600,11 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
         }}
         onKeyDown={handleDialogKeyDown}
       >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-100 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-5 pb-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:block sm:border-0 sm:bg-transparent sm:dark:bg-transparent sm:p-0 sm:pr-10">
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-3 h-1.5 w-11 shrink-0 rounded-full bg-neutral-300 dark:bg-neutral-700 sm:hidden"
+        />
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-100 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-5 pb-4 pt-3 sm:block sm:border-0 sm:bg-transparent sm:dark:bg-transparent sm:p-0 sm:pr-10">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <img
