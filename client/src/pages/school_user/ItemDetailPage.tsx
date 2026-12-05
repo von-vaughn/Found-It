@@ -297,7 +297,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
             onClearFilters={() => onFiltersChange(defaultFilters)}
           />
           <div
-            className="notifications-shift min-w-0 w-full flex-1 transition-[margin,width] duration-300 ease-in-out"
+            className="min-w-0 w-full flex-1"
           >
             <div className="flex h-full items-center justify-center px-8 py-16">
               <FadeIn>
@@ -378,7 +378,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
         />
 
         <div className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 sm:px-8 lg:px-12">
-          <div className="notifications-shift min-w-0 w-full transition-[margin,width] duration-300 ease-in-out">
+          <div className="min-w-0 w-full">
         {/* Detail actions row */}
         <FadeIn key={`actions-${item.id}`}>
         <div className="pt-4 flex items-center justify-between w-full">

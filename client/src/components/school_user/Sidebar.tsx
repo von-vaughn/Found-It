@@ -315,32 +315,31 @@ export const Sidebar: FC<SidebarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-neutral-200/80 bg-[#f7f7f8]/95 backdrop-blur-xl dark:border-neutral-800 dark:bg-neutral-950/95">
-        <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center gap-2 px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 w-full border-b border-white/50 bg-[#f7f7f8]/80 shadow-sm backdrop-blur-xl dark:border-neutral-800/80 dark:bg-neutral-950/75">
+        <div className="relative mx-auto flex h-20 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => navigate("/dashboard")}
             aria-label="FoundIt dashboard"
-            className="flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+            className="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
           >
             <img
               src="/logo.jpeg"
               alt=""
               width={36}
               height={36}
-              className="h-9 w-9 rounded-xl object-contain"
+              className="h-9 w-9 object-cover"
             />
-            <span className="text-xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
+            <span className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
               Found<span className="text-[#E5192D]">It</span>
             </span>
           </button>
 
           <nav
             aria-label="School workspace"
-            className="ml-3 hidden min-w-0 items-center gap-0.5 md:flex"
+            className="hidden min-w-0 items-center gap-8 md:flex lg:absolute lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2"
           >
             {navItems.map((item) => {
-              const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
                 <button
@@ -349,18 +348,19 @@ export const Sidebar: FC<SidebarProps> = ({
                   data-tour={`nav-${item.id}`}
                   onClick={() => handleNav(item.onClick)}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
+                  className={`relative cursor-pointer rounded-sm py-2 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
                     isActive
-                      ? "bg-red-50 text-[#E5192D] dark:bg-red-500/10 dark:text-red-400"
-                      : "text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                      ? "font-bold text-neutral-900 dark:text-white"
+                      : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
                   }`}
                 >
-                  <Icon
-                    className="h-4 w-4"
-                    strokeWidth={isActive ? 2.2 : 1.8}
-                    aria-hidden="true"
-                  />
                   <span className="whitespace-nowrap">{item.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-full rounded-full bg-[#E5192D]"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -379,7 +379,7 @@ export const Sidebar: FC<SidebarProps> = ({
                 setMenuOpen(false);
                 setNotificationsOpen((current) => !current);
               }}
-              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
+              className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
                 notificationsOpen || activeTab === "notifications"
                   ? "bg-red-50 text-[#E5192D] dark:bg-red-500/10 dark:text-red-400"
                   : "text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
@@ -416,7 +416,7 @@ export const Sidebar: FC<SidebarProps> = ({
                 }
                 aria-expanded={menuOpen}
                 aria-controls="school-mobile-menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 md:hidden"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 md:hidden"
               >
                 {menuOpen ? (
                   <X className="h-5 w-5" aria-hidden="true" />
@@ -433,7 +433,7 @@ export const Sidebar: FC<SidebarProps> = ({
             <div
               aria-hidden="true"
               onClick={() => setMenuOpen(false)}
-              className="fixed inset-0 top-16 z-30 bg-neutral-950/40 animate-in fade-in duration-150 md:hidden"
+              className="fixed inset-0 top-20 z-30 bg-neutral-950/40 animate-in fade-in duration-150 md:hidden"
             />
             <nav
               id="school-mobile-menu"
@@ -533,7 +533,7 @@ export const Sidebar: FC<SidebarProps> = ({
             ref={notificationsPanelRef}
             id="school-notification-panel"
             aria-label="Notifications"
-            className="fixed left-2 right-2 top-[4.5rem] z-50 flex max-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl animate-in fade-in slide-in-from-top-2 duration-200 dark:border-neutral-800 dark:bg-neutral-900 md:left-auto md:right-4 md:top-16 md:mt-2 md:w-80"
+            className="fixed left-2 right-2 top-[5.5rem] z-50 flex max-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl animate-in fade-in slide-in-from-top-2 duration-200 dark:border-neutral-800 dark:bg-neutral-900 md:left-auto md:right-4 md:top-20 md:mt-2 md:w-80"
           >
               <div className="flex shrink-0 items-center justify-between px-5 py-4">
                 <h2 className="text-base font-bold text-neutral-900 dark:text-neutral-100">

@@ -13,9 +13,6 @@ import React, {
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { Driver } from "driver.js";
 import { Sidebar } from "@/components/school_user/Sidebar";
-import {
-  discardSchoolSidebarExpanded,
-} from "@/components/school_user/sidebarExpandedState";
 import { Header } from "@/components/school_user/Header";
 import { startSchoolUserTour } from "@/components/school_user/schoolUserTour";
 import { ItemCard } from "@/components/school_user/ItemCard";
@@ -280,10 +277,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             navigate("/dashboard/claims");
             return;
           }
-          // No route change happens here, so discard the hover flag the
-          // sidebar just set — otherwise it would leak into a later
-          // unrelated navigation (e.g. Dashboard -> Profile via header).
-          discardSchoolSidebarExpanded();
           setActiveNavTab(tab);
         }}
         onOpenCreateModal={() => navigate("/dashboard/create")}
@@ -312,7 +305,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         {/* Dashboard Main Container */}
         <main className="flex-1 flex flex-col min-w-0 w-full max-w-[1440px] mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 sm:px-8 lg:px-12 pt-2 pb-5 space-y-5">
-          <div className="@container notifications-shift flex-1 flex flex-col min-w-0 w-full space-y-5 transition-[margin,width] duration-300 ease-in-out">
+          <div className="@container flex-1 flex flex-col min-w-0 w-full space-y-5">
            {/* Filter Pills and Tabs Bar */}
 
           <FadeIn delay={0.05} className="w-full min-w-0">

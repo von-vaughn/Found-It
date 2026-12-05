@@ -10,7 +10,6 @@ interface HeaderProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
-  notificationPanelOpen?: boolean;
   activeFilterCount?: number;
   filters?: ItemFilters;
   onFiltersChange?: (filters: ItemFilters) => void;
@@ -24,7 +23,6 @@ export const Header: React.FC<HeaderProps> = ({
   searchQuery,
   onSearchChange,
   searchInputRef,
-  notificationPanelOpen = false,
   activeFilterCount = 0,
   filters,
   onFiltersChange,
@@ -44,9 +42,9 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-    <header className="h-20 bg-[#f7f7f8] dark:bg-neutral-950 sticky top-16 z-30">
+    <header className="h-20 bg-[#f7f7f8] dark:bg-neutral-950 sticky top-20 z-30">
       <div className="h-full w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12">
-      <div className="notifications-shift h-full flex items-center justify-between w-full transition-[margin,width] duration-300 ease-in-out">
+      <div className="h-full flex items-center justify-between w-full">
       {/* Search Input Bar */}
         <div className="flex-1">
           <FadeIn
@@ -58,9 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <div
               data-tour="school-search"
-              className={`relative flex items-center gap-2 transition-[margin] duration-200 ease-out ${
-                notificationPanelOpen ? "md:ml-80" : ""
-              }`}
+              className="relative flex items-center gap-2"
             >
               <div className="relative flex-1 min-w-0 flex items-center">
               <Search

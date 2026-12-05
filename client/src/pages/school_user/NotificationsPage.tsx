@@ -102,7 +102,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         </div>
 
         <div
-          className="notifications-shift min-w-0 w-full flex-1 transition-[margin,width] duration-300 ease-in-out"
+          className="min-w-0 w-full flex-1"
         >
           <main className="mx-auto w-full max-w-[720px] bg-[#f7f7f8] px-4 py-6 sm:px-6 lg:px-8 dark:bg-neutral-950">
             <header className="mt-2 mb-4">

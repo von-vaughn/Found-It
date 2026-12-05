@@ -106,7 +106,7 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = ({
         </div>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 bg-[#f7f7f8] px-4 py-6 sm:px-8 sm:py-8 lg:px-12 dark:bg-neutral-950">
-          <div className="notifications-shift min-w-0 w-full transition-[margin,width] duration-300 ease-in-out">
+          <div className="min-w-0 w-full">
             {isEditingRoute && isItemLoading && !initialItem ? (
               <p className="mt-8 text-sm text-neutral-500 dark:text-neutral-400">
                 Loading report…
