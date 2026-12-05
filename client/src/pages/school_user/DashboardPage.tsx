@@ -271,8 +271,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const activeFilterCount = countActiveFilters(filters);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex selection:bg-[#E5192D] selection:text-white font-open-sans text-neutral-900 dark:text-neutral-100">
-      {/* Left Sidebar */}
+    <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex flex-col selection:bg-[#E5192D] selection:text-white font-open-sans text-neutral-900 dark:text-neutral-100">
+      {/* Top navigation */}
       <Sidebar
         activeTab={activeNavTab}
         onTabChange={(tab) => {
@@ -290,7 +290,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       />
 
       {/* Main Content Area */}
-      <div className="sidebar-shift flex-1 min-w-0 ml-0 md:ml-20 flex flex-col min-h-screen pb-20 md:pb-0 transition-[margin] duration-300">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         {/* Top Header */}
         <Header
           searchQuery={searchQuery}

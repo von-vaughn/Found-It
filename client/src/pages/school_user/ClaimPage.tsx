@@ -68,7 +68,7 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
+    <div className="flex min-h-screen flex-col bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
       <Sidebar
         activeTab="home"
         hideMobileNav
@@ -80,7 +80,7 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
       />
 
       <div
-        className="sidebar-shift ml-0 flex min-h-screen min-w-0 flex-1 flex-col md:ml-20 transition-[margin] duration-300"
+        className="flex min-h-screen min-w-0 flex-1 flex-col"
       >
         <div className="hidden md:block">
           <Header

@@ -248,7 +248,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
 
   if (isItemLoading && !item) {
     return (
-      <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex font-open-sans text-neutral-900 dark:text-neutral-100">
+      <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex flex-col font-open-sans text-neutral-900 dark:text-neutral-100">
         <Sidebar
           activeTab={sidebarActiveTab}
           onTabChange={(tab) => {
@@ -257,7 +257,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
           }}
           onOpenCreateModal={() => navigate("/dashboard/create")}
         />
-        <div className="sidebar-shift flex-1 min-w-0 ml-0 md:ml-20 flex flex-col min-h-screen pb-20 md:pb-0 transition-[margin] duration-300">
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col">
           <Header
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
@@ -277,7 +277,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
 
   if (!item) {
     return (
-      <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex font-open-sans text-neutral-900 dark:text-neutral-100">
+      <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex flex-col font-open-sans text-neutral-900 dark:text-neutral-100">
         <Sidebar
           activeTab={sidebarActiveTab}
           onTabChange={(tab) => {
@@ -286,7 +286,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
           }}
           onOpenCreateModal={() => navigate("/dashboard/create")}
         />
-        <div className="sidebar-shift flex-1 min-w-0 ml-0 md:ml-20 flex flex-col min-h-screen pb-20 md:pb-0 transition-[margin] duration-300">
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col">
           <Header
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
@@ -349,7 +349,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
     galleryImages[selectedImageIndex] ?? galleryImages[0] ?? "";
 
   return (
-    <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex font-open-sans text-neutral-900 dark:text-neutral-100 selection:bg-[#E5192D] selection:text-white">
+    <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex flex-col font-open-sans text-neutral-900 dark:text-neutral-100 selection:bg-[#E5192D] selection:text-white">
       <a
         href="#item-detail-main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-20 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-neutral-900 focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-white"
@@ -365,7 +365,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div className="sidebar-shift flex-1 min-w-0 ml-0 md:ml-20 flex flex-col min-h-screen pb-20 md:pb-0 transition-[margin] duration-300">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         {/* Same search header as the dashboard */}
         <Header
           searchQuery={searchQuery}

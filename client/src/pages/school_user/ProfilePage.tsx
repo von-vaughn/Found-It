@@ -173,7 +173,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
+    <div className="flex min-h-screen flex-col bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
       <Sidebar
         activeTab="profile"
         onTabChange={(tab) => {
@@ -183,7 +183,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div className="sidebar-shift ml-0 flex min-h-screen min-w-0 flex-1 flex-col pb-20 transition-[margin] duration-300 md:ml-20 md:pb-0">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <div className="hidden md:block">
           <Header
             searchQuery={searchQuery}

@@ -237,7 +237,7 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 font-open-sans text-neutral-900 dark:text-neutral-100 selection:bg-[#E5192D] selection:text-white">
+    <div className="flex min-h-screen flex-col bg-[#f7f7f8] dark:bg-neutral-950 font-open-sans text-neutral-900 dark:text-neutral-100 selection:bg-[#E5192D] selection:text-white">
       <Sidebar
         activeTab="claims"
         onTabChange={(tab) => {
@@ -248,7 +248,7 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
       />
 
       <div
-        className="sidebar-shift ml-0 flex min-h-screen min-w-0 flex-1 flex-col pb-20 md:pb-0 md:ml-20 transition-[margin] duration-300"
+        className="flex min-h-screen min-w-0 flex-1 flex-col"
       >
         <Header
           searchQuery={searchQuery}
