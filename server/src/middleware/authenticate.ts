@@ -17,30 +17,33 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     return;
   }
   const token = header.slice(7);
+  let payload: ReturnType<typeof verifyAccessToken>;
   try {
-    const payload = verifyAccessToken(token);
-    const user = await findUserById(payload.sub);
-    if (!user) {
-      res.status(401).json({ message: 'User no longer exists.' });
-      return;
-    }
-    if (!user.isActive) {
-      res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
-      return;
-    }
-    if (isUserSuspended(user)) {
-      res.status(403).json({ message: formatSuspensionMessage(user) });
-      return;
-    }
-    if (!user.isVerified) {
-      res.status(403).json({ message: 'Email not verified. Enter the 6-digit code sent to your inbox.' });
-      return;
-    }
-    req.user = { ...payload, role: user.role }; // always use fresh role from DB
-    next();
+    payload = verifyAccessToken(token);
   } catch {
     res.status(401).json({ message: 'Invalid or expired access token.' });
+    return;
   }
+
+  const user = await findUserById(payload.sub);
+  if (!user) {
+    res.status(401).json({ message: 'User no longer exists.' });
+    return;
+  }
+  if (!user.isActive) {
+    res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
+    return;
+  }
+  if (isUserSuspended(user)) {
+    res.status(403).json({ message: formatSuspensionMessage(user) });
+    return;
+  }
+  if (!user.isVerified) {
+    res.status(403).json({ message: 'Email not verified. Enter the 6-digit code sent to your inbox.' });
+    return;
+  }
+  req.user = { ...payload, role: user.role }; // always use fresh role from DB
+  next();
 }
 
 /**

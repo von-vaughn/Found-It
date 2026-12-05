@@ -157,15 +157,15 @@ export async function getAllUsers(req: Request, res: Response): Promise<void> {
 export async function getUserById(req: Request, res: Response): Promise<void> {
   const id = getId(req);
   if (invalidId(res, id)) return;
-  const target = await findUserById(id);
-  if (!target) {
-    res.status(404).json({ message: 'User not found.' });
-    return;
-  }
-  const isSelf = req.user!.sub === target.id;
+  const isSelf = req.user!.sub === id;
   const isAdmin = req.user!.role === 'admin';
   if (!isSelf && !isAdmin) {
     res.status(403).json({ message: 'Forbidden.' });
+    return;
+  }
+  const target = await findUserById(id);
+  if (!target) {
+    res.status(404).json({ message: 'User not found.' });
     return;
   }
   res.json({ user: target });
@@ -193,9 +193,9 @@ export async function changeUserRole(req: Request, res: Response): Promise<void>
     return;
   }
   if (target.role === 'admin' && parsed.data.role !== 'admin') {
-    const updated = await runWithActiveAdminGuard(async (count) => {
+    const updated = await runWithActiveAdminGuard(async (count, client) => {
       if (target.isActive && count <= 1) return null;
-      return updateUserRole(target.id, parsed.data.role);
+      return updateUserRole(target.id, parsed.data.role, client);
     });
     if (!updated) {
       res.status(400).json({ message: 'Cannot demote the last active admin.' });
@@ -252,9 +252,9 @@ export async function changeUserStatus(req: Request, res: Response): Promise<voi
     return;
   }
   const updated = !parsed.data.isActive && target.role === 'admin'
-    ? await runWithActiveAdminGuard(async (count) => {
+    ? await runWithActiveAdminGuard(async (count, client) => {
         if (target.isActive && count <= 1) return null;
-        return setUserActive(target.id, false);
+        return setUserActive(target.id, false, client);
       })
     : await setUserActive(target.id, parsed.data.isActive);
   if (!updated && !parsed.data.isActive && target.role === 'admin') {
@@ -299,11 +299,6 @@ export async function changeUserSuspension(req: Request, res: Response): Promise
     res.status(403).json({ message: 'You cannot suspend your own account.' });
     return;
   }
-  if (target.role === 'admin') {
-    res.status(403).json({ message: 'Admin accounts cannot be suspended.' });
-    return;
-  }
-
   if (!parsed.data.suspended) {
     const updated = await setUserSuspension(target.id, null, null);
     await recordAuditLog({
@@ -316,6 +311,11 @@ export async function changeUserSuspension(req: Request, res: Response): Promise
       summary: `Lifted suspension for ${roleDisplay(target.role).toLowerCase()} ${target.email}`,
     });
     res.json({ message: 'Suspension lifted.', user: updated });
+    return;
+  }
+
+  if (target.role === 'admin') {
+    res.status(403).json({ message: 'Admin accounts cannot be suspended.' });
     return;
   }
 
@@ -369,9 +369,9 @@ export async function removeUser(req: Request, res: Response): Promise<void> {
     return;
   }
   if (target.role === 'admin') {
-    const deleted = await runWithActiveAdminGuard(async (count) => {
+    const deleted = await runWithActiveAdminGuard(async (count, client) => {
       if (target.isActive && count <= 1) return false;
-      return deleteUser(target.id);
+      return deleteUser(target.id, client);
     });
     if (!deleted) {
       res.status(400).json({ message: 'Cannot delete the last active admin.' });
@@ -458,9 +458,11 @@ function parseSchoolIdsFromCsv(csvText: string): Set<string> {
   }
 
   const ids = new Set<string>();
+  const validSchoolIdPattern = /^[A-Za-z0-9-]+$/;
   for (let i = startRow; i < lines.length; i += 1) {
     const cells = parseCsvRow(lines[i]);
-    const raw = cells[columnIndex] ?? '';
+    const raw = (cells[columnIndex] ?? '').trim();
+    if (!validSchoolIdPattern.test(raw)) continue;
     const normalized = normalizeSchoolId(raw);
     if (normalized) {
       ids.add(normalized);
@@ -479,6 +481,11 @@ export async function syncSchoolIdsCsv(req: Request, res: Response): Promise<voi
   const file = req.file;
   if (!file || !file.buffer) {
     res.status(400).json({ message: 'Please upload a CSV file containing School IDs.' });
+    return;
+  }
+
+  if (file.buffer.includes(0)) {
+    res.status(400).json({ message: 'The uploaded file appears to be binary, not a valid CSV.' });
     return;
   }
 

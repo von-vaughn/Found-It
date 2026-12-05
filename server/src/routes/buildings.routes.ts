@@ -29,25 +29,37 @@ router.post('/', authenticate, requireStaff, async (req, res) => {
   }
 
   const name = parsed.data.name;
-  const { rows: existing } = await pool.query<{ building_id: string; name: string; is_active: boolean }>(
-    `SELECT building_id, name, is_active FROM building WHERE LOWER(name) = LOWER($1) LIMIT 1`,
-    [name],
-  );
+  let rows: Array<{ building_id: string; name: string }>;
+  let reactivated = false;
+  try {
+    const { rows: existing } = await pool.query<{ building_id: string; name: string; is_active: boolean }>(
+      `SELECT building_id, name, is_active FROM building WHERE LOWER(name) = LOWER($1) LIMIT 1`,
+      [name],
+    );
 
-  if (existing[0]?.is_active) {
-    res.status(409).json({ message: 'That building already exists.' });
-    return;
+    if (existing[0]?.is_active) {
+      res.status(409).json({ message: 'That building already exists.' });
+      return;
+    }
+
+    reactivated = Boolean(existing[0]);
+    const result = existing[0]
+      ? await pool.query<{ building_id: string; name: string }>(
+          `UPDATE building SET is_active = TRUE, name = $2 WHERE building_id = $1 RETURNING building_id, name`,
+          [existing[0].building_id, name],
+        )
+      : await pool.query<{ building_id: string; name: string }>(
+          `INSERT INTO building (name, is_active) VALUES ($1, TRUE) RETURNING building_id, name`,
+          [name],
+        );
+    rows = result.rows;
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') {
+      res.status(409).json({ message: 'That building already exists.' });
+      return;
+    }
+    throw err;
   }
-
-  const { rows } = existing[0]
-    ? await pool.query<{ building_id: string; name: string }>(
-        `UPDATE building SET is_active = TRUE, name = $2 WHERE building_id = $1 RETURNING building_id, name`,
-        [existing[0].building_id, name],
-      )
-    : await pool.query<{ building_id: string; name: string }>(
-        `INSERT INTO building (name, is_active) VALUES ($1, TRUE) RETURNING building_id, name`,
-        [name],
-      );
 
   const building = { id: rows[0].building_id, name: rows[0].name };
   await recordAuditLog({
@@ -60,7 +72,7 @@ router.post('/', authenticate, requireStaff, async (req, res) => {
     summary: `Added building "${building.name}"`,
   });
 
-  res.status(existing[0] ? 200 : 201).json({ message: 'Building added.', building });
+  res.status(reactivated ? 200 : 201).json({ message: 'Building added.', building });
 });
 
 /** DELETE /api/buildings/:id — staff + admin; archived to preserve report history. */

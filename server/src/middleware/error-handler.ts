@@ -31,6 +31,17 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     return;
   }
 
+  // Handle Express body-parser syntax and payload-size errors cleanly instead of 500
+  const bodyParserType = (err as { type?: unknown }).type;
+  if (bodyParserType === 'entity.parse.failed') {
+    res.status(400).json({ message: 'Malformed JSON request body.' });
+    return;
+  }
+  if (bodyParserType === 'entity.too.large') {
+    res.status(413).json({ message: 'Request payload is too large.' });
+    return;
+  }
+
   console.error({
     error: err.message,
     stack: err.stack,

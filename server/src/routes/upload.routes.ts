@@ -1,12 +1,13 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import multer from 'multer';
 import { authenticate } from '../middleware/authenticate';
+import { uploadLimiter } from '../middleware/rate-limit';
 import {
   isDriveConfigured,
   uploadFileToDrive,
   type DriveUploadedFile,
 } from '../utils/google-drive';
-import { generateBlurredImage } from '../utils/image-blur';
+import { generateBlurredImage, sanitizeUploadedImage } from '../utils/image-blur';
 
 const router = Router();
 
@@ -36,8 +37,8 @@ const upload = multer({
   },
 });
 
-// All upload routes require authentication
-router.use(authenticate);
+// All upload routes require authentication and upload rate limiting
+router.use(authenticate, uploadLimiter);
 
 /**
  * POST /api/upload
@@ -82,20 +83,31 @@ router.post(
       const uploadedResults: DriveUploadedFile[] = [];
       const blurredResults: (DriveUploadedFile | null)[] = [];
 
-      // 1. Process files from multipart/form-data
+      // 1. Validate, sanitize (strip EXIF), and upload files from multipart/form-data
       const rawFiles = req.files as Express.Multer.File[] | undefined;
       if (rawFiles && rawFiles.length > 0) {
         for (const file of rawFiles) {
+          let sanitized: { buffer: Buffer; mimeType: string; extension: string };
+          try {
+            sanitized = await sanitizeUploadedImage(file.buffer);
+          } catch {
+            res.status(400).json({
+              message: 'Uploaded file is not a valid image or exceeds allowed pixel dimensions.',
+            });
+            return;
+          }
+
+          const baseName = `${Date.now()}-${(file.originalname || 'image').replace(/[^a-zA-Z0-9._-]/g, '_')}`;
           if (shouldBlur) {
-            const blurredBuffer = await generateBlurredImage(file.buffer);
+            const blurredBuffer = await generateBlurredImage(sanitized.buffer);
             const [originalUploaded, blurredUploaded] = await Promise.all([
               uploadFileToDrive({
-                name: `${Date.now()}-${file.originalname || 'image.jpg'}`,
-                mimeType: file.mimetype,
-                content: file.buffer,
+                name: `${baseName}.${sanitized.extension}`,
+                mimeType: sanitized.mimeType,
+                content: sanitized.buffer,
               }),
               uploadFileToDrive({
-                name: `blurred-${Date.now()}-${file.originalname || 'image.jpg'}`,
+                name: `blurred-${baseName}.jpg`,
                 mimeType: 'image/jpeg',
                 content: blurredBuffer,
               }),
@@ -104,9 +116,9 @@ router.post(
             blurredResults.push(blurredUploaded);
           } else {
             const uploaded = await uploadFileToDrive({
-              name: `${Date.now()}-${file.originalname || 'image.jpg'}`,
-              mimeType: file.mimetype,
-              content: file.buffer,
+              name: `${baseName}.${sanitized.extension}`,
+              mimeType: sanitized.mimeType,
+              content: sanitized.buffer,
             });
             uploadedResults.push(uploaded);
             blurredResults.push(null);

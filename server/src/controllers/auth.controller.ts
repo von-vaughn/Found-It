@@ -311,9 +311,9 @@ export async function verifyEmail(req: Request, res: Response): Promise<void> {
 
   // Legacy path for unverified accounts created before staged sign-ups.
   const user = await findUserByEmail(parsed.data.email);
-  // Unknown, already-verified, and bad-code cases are indistinguishable on purpose:
+  // Unknown, already-verified, inactive/suspended, and bad-code cases are indistinguishable on purpose:
   // this endpoint is public, so any status difference enumerates the account list.
-  if (!user || user.isVerified) {
+  if (!user || user.isVerified || !user.isActive || isUserSuspended(user)) {
     res.status(400).json({ message: GENERIC_OTP_ERROR });
     return;
   }
@@ -367,7 +367,7 @@ export async function resendOtp(req: Request, res: Response): Promise<void> {
   }
 
   const user = await findUserByEmail(parsed.data.email);
-  if (user && !user.isVerified) {
+  if (user && !user.isVerified && user.isActive && !isUserSuspended(user)) {
     const eligibility = await checkResendEligibility(user.id);
     if (eligibility.allowed) {
       const otp = generateOtp();
@@ -501,93 +501,111 @@ export async function refresh(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  let payload: ReturnType<typeof verifyRefreshToken>;
   try {
-    const payload = verifyRefreshToken(token);
-    const record = await findRefreshTokenRecord(token);
-
-    if (!record) {
-      clearRefreshTokenCookie(res);
-      res.status(401).json({ message: 'Invalid refresh token.' });
-      return;
-    }
-
-    if (record.expiresAt.getTime() <= Date.now()) {
-      clearRefreshTokenCookie(res);
-      res.status(401).json({ message: 'Invalid or expired refresh token.' });
-      return;
-    }
-
-    if (record.revoked) {
-      // Grace window check: if rotated within 25 seconds, allow concurrent tab without penalizing
-      if (
-        record.revokedReason === 'rotated' &&
-        record.revokedAt &&
-        Date.now() - record.revokedAt.getTime() < 25000
-      ) {
-        const user = await findUserById(record.userId);
-        if (!user || !user.isVerified) {
-          clearRefreshTokenCookie(res);
-          res.status(401).json({ message: 'User session is not valid.' });
-          return;
-        }
-        if (!user.isActive) {
-          clearRefreshTokenCookie(res);
-          res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
-          return;
-        }
-        if (isUserSuspended(user)) {
-          clearRefreshTokenCookie(res);
-          res.status(403).json({ message: formatSuspensionMessage(user) });
-          return;
-        }
-        const accessToken = signAccessToken(user);
-        res.json({ user, accessToken });
-        return;
-      }
-
-      // Replay outside grace window triggers token theft revocation
-      if (record.revokedReason === 'rotated') {
-        await revokeAllUserTokens(record.userId);
-        clearRefreshTokenCookie(res);
-        res.status(401).json({ message: 'Session invalidated due to concurrent reuse. Please sign in again.' });
-        return;
-      }
-
-      // Single device logout
-      clearRefreshTokenCookie(res);
-      res.status(401).json({ message: 'Session logged out.' });
-      return;
-    }
-
-    const user = await findUserById(payload.sub);
-    if (!user || !user.isVerified) {
-      clearRefreshTokenCookie(res);
-      res.status(401).json({ message: 'User session is not valid.' });
-      return;
-    }
-    if (!user.isActive) {
-      clearRefreshTokenCookie(res);
-      res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
-      return;
-    }
-    if (isUserSuspended(user)) {
-      clearRefreshTokenCookie(res);
-      res.status(403).json({ message: formatSuspensionMessage(user) });
-      return;
-    }
-
-    // Normal rotation
-    const newRefreshToken = signRefreshToken(user);
-    await rotateRefreshToken(token, newRefreshToken, user.id, refreshExpiryDate());
-    setRefreshTokenCookie(res, newRefreshToken);
-
-    const accessToken = signAccessToken(user);
-    res.json({ user, accessToken });
-  } catch (err) {
-    console.error('Refresh failed:', err);
+    payload = verifyRefreshToken(token);
+  } catch {
     clearRefreshTokenCookie(res);
     res.status(401).json({ message: 'Invalid or expired refresh token.' });
+    return;
   }
+
+  const record = await findRefreshTokenRecord(token);
+
+  if (!record) {
+    clearRefreshTokenCookie(res);
+    res.status(401).json({ message: 'Invalid refresh token.' });
+    return;
+  }
+
+  if (record.expiresAt.getTime() <= Date.now()) {
+    clearRefreshTokenCookie(res);
+    res.status(401).json({ message: 'Invalid or expired refresh token.' });
+    return;
+  }
+
+  if (record.revoked) {
+    // Grace window check: if rotated within 25 seconds, allow concurrent tab without penalizing
+    if (
+      record.revokedReason === 'rotated' &&
+      record.revokedAt &&
+      Date.now() - record.revokedAt.getTime() < 25000
+    ) {
+      const user = await findUserById(record.userId);
+      if (!user || !user.isVerified) {
+        clearRefreshTokenCookie(res);
+        res.status(401).json({ message: 'User session is not valid.' });
+        return;
+      }
+      if (!user.isActive) {
+        clearRefreshTokenCookie(res);
+        res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
+        return;
+      }
+      if (isUserSuspended(user)) {
+        clearRefreshTokenCookie(res);
+        res.status(403).json({ message: formatSuspensionMessage(user) });
+        return;
+      }
+      const accessToken = signAccessToken(user);
+      res.json({ user, accessToken });
+      return;
+    }
+
+    // Replay outside grace window triggers token theft revocation
+    if (record.revokedReason === 'rotated') {
+      await revokeAllUserTokens(record.userId);
+      clearRefreshTokenCookie(res);
+      res.status(401).json({ message: 'Session invalidated due to concurrent reuse. Please sign in again.' });
+      return;
+    }
+
+    // Single device logout
+    clearRefreshTokenCookie(res);
+    res.status(401).json({ message: 'Session logged out.' });
+    return;
+  }
+
+  const user = await findUserById(payload.sub);
+  if (!user || !user.isVerified) {
+    clearRefreshTokenCookie(res);
+    res.status(401).json({ message: 'User session is not valid.' });
+    return;
+  }
+  if (!user.isActive) {
+    clearRefreshTokenCookie(res);
+    res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
+    return;
+  }
+  if (isUserSuspended(user)) {
+    clearRefreshTokenCookie(res);
+    res.status(403).json({ message: formatSuspensionMessage(user) });
+    return;
+  }
+
+  // Atomic rotation: if a concurrent request already rotated/revoked this token, re-evaluate
+  const newRefreshToken = signRefreshToken(user);
+  const rotated = await rotateRefreshToken(token, newRefreshToken, user.id, refreshExpiryDate());
+  if (!rotated) {
+    const latest = await findRefreshTokenRecord(token);
+    if (
+      latest?.revoked &&
+      latest.revokedReason === 'rotated' &&
+      latest.revokedAt &&
+      Date.now() - latest.revokedAt.getTime() < 25000
+    ) {
+      const accessToken = signAccessToken(user);
+      res.json({ user, accessToken });
+      return;
+    }
+    clearRefreshTokenCookie(res);
+    res.status(401).json({ message: 'Session logged out.' });
+    return;
+  }
+
+  setRefreshTokenCookie(res, newRefreshToken);
+  const accessToken = signAccessToken(user);
+  res.json({ user, accessToken });
 }
 
 /** POST /api/auth/logout — Cookie-only */

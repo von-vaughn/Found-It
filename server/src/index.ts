@@ -49,9 +49,16 @@ app.use(
         if (env.NODE_ENV !== 'production') return callback(null, true);
         return callback(null, false);
       }
-      const isDevLocalhost =
-        env.NODE_ENV !== 'production' &&
-        (origin.includes('localhost') || origin.includes('127.0.0.1'));
+      let isDevLocalhost = false;
+      if (env.NODE_ENV !== 'production') {
+        try {
+          const parsedOrigin = new URL(origin);
+          isDevLocalhost =
+            parsedOrigin.hostname === 'localhost' || parsedOrigin.hostname === '127.0.0.1';
+        } catch {
+          isDevLocalhost = false;
+        }
+      }
       if (isDevLocalhost || env.ALLOWED_ORIGINS.includes(origin)) {
         return callback(null, true);
       }

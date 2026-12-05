@@ -18,6 +18,7 @@ export interface ClaimReleasedBy {
 export interface Claim {
   id: string;
   itemId: string;
+  itemReportType?: "lost" | "found";
   item: string;
   claimant: string;
   email: string;

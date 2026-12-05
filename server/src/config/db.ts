@@ -6,6 +6,8 @@ export const pool = new Pool({
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
+  statement_timeout: 15000,
+  query_timeout: 20000,
 });
 
 pool.on('error', (err) => {

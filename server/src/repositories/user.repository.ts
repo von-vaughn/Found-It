@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { pool } from '../config/db';
 import type { Role, SafeUser } from '../types/roles';
 
@@ -154,8 +155,11 @@ export async function listUsersPage(
     conditions.push(`role = $${params.length}`);
   }
   if (filter?.search) {
-    params.push(`%${filter.search.toLowerCase()}%`);
-    conditions.push(`(LOWER(first_name || ' ' || last_name) LIKE $${params.length} OR LOWER(email) LIKE $${params.length})`);
+    const escapedSearch = filter.search.toLowerCase().replace(/[\\%_]/g, '\\$&');
+    params.push(`%${escapedSearch}%`);
+    conditions.push(
+      `(LOWER(first_name || ' ' || last_name) LIKE $${params.length} ESCAPE '\\' OR LOWER(email) LIKE $${params.length} ESCAPE '\\')`,
+    );
   }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   params.push(pagination.limit + 1);
@@ -186,12 +190,18 @@ export async function listUsers(
   return users;
 }
 
-export async function updateUserRole(id: string, role: Role): Promise<SafeUser | null> {
-  const { rows } = await pool.query<SafeUserRow>(
+export async function updateUserRole(
+  id: string,
+  role: Role,
+  client?: PoolClient,
+): Promise<SafeUser | null> {
+  const runner = client ?? pool;
+  const clearSuspension = role === 'admin' ? ', suspended_until = NULL, suspension_reason = NULL' : '';
+  const { rows } = await runner.query<SafeUserRow>(
     `UPDATE "user"
      SET role = $2,
          is_student = $3,
-         is_admin = $4,
+         is_admin = $4${clearSuspension},
          updated_at = NOW()
      WHERE id = $1
      RETURNING ${SAFE_USER_COLUMNS}`,
@@ -200,8 +210,13 @@ export async function updateUserRole(id: string, role: Role): Promise<SafeUser |
   return rows[0] ? toSafeUser(rows[0]) : null;
 }
 
-export async function setUserActive(id: string, isActive: boolean): Promise<SafeUser | null> {
-  const { rows } = await pool.query<SafeUserRow>(
+export async function setUserActive(
+  id: string,
+  isActive: boolean,
+  client?: PoolClient,
+): Promise<SafeUser | null> {
+  const runner = client ?? pool;
+  const { rows } = await runner.query<SafeUserRow>(
     `UPDATE "user" SET is_active = $2, updated_at = NOW() WHERE id = $1 RETURNING ${SAFE_USER_COLUMNS}`,
     [id, isActive],
   );
@@ -254,8 +269,9 @@ export async function markUserTutorialSeen(id: string): Promise<void> {
   );
 }
 
-export async function deleteUser(id: string): Promise<boolean> {
-  const { rowCount } = await pool.query(`DELETE FROM "user" WHERE id = $1`, [id]);
+export async function deleteUser(id: string, client?: PoolClient): Promise<boolean> {
+  const runner = client ?? pool;
+  const { rowCount } = await runner.query(`DELETE FROM "user" WHERE id = $1`, [id]);
   return (rowCount ?? 0) > 0;
 }
 
@@ -264,7 +280,7 @@ export async function deleteUser(id: string): Promise<boolean> {
  * concurrent requests can never leave the system with zero active admins.
  */
 export async function runWithActiveAdminGuard<T>(
-  fn: (activeAdminCount: number) => Promise<T>,
+  fn: (activeAdminCount: number, client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
   try {
@@ -272,7 +288,7 @@ export async function runWithActiveAdminGuard<T>(
     const { rows } = await client.query<{ id: string }>(
       `SELECT id FROM "user" WHERE role = 'admin' AND is_active = TRUE FOR UPDATE`,
     );
-    const result = await fn(rows.length);
+    const result = await fn(rows.length, client);
     await client.query('COMMIT');
     return result;
   } catch (err) {

@@ -341,20 +341,24 @@ export async function categoryExists(id: string): Promise<boolean> {
   return (await findActiveCategoryById(id)) !== null;
 }
 
-/** Find-or-create a building by name (case-insensitive). */
-async function upsertBuilding(client: PoolClient, name: string): Promise<string> {
+/** Fetches the active building metadata by name (case-insensitive) for validation. */
+export async function findActiveBuildingByName(
+  name: string,
+): Promise<{ id: string; name: string } | null> {
+  const { rows } = await pool.query<{ building_id: string; name: string }>(
+    `SELECT building_id, name FROM building WHERE LOWER(name) = LOWER($1) AND is_active = TRUE LIMIT 1`,
+    [name.trim()],
+  );
+  return rows[0] ? { id: rows[0].building_id, name: rows[0].name } : null;
+}
+
+/** Resolves an active building by name (case-insensitive) without allowing arbitrary inserts. */
+async function upsertBuilding(client: PoolClient, name: string): Promise<string | null> {
   const { rows } = await client.query<{ building_id: string }>(
-    `SELECT building_id FROM building WHERE LOWER(name) = LOWER($1) LIMIT 1`,
-    [name],
+    `SELECT building_id FROM building WHERE LOWER(name) = LOWER($1) AND is_active = TRUE LIMIT 1`,
+    [name.trim()],
   );
-  if (rows[0]) return rows[0].building_id;
-  const { rows: inserted } = await client.query<{ building_id: string }>(
-    `INSERT INTO building (name) VALUES ($1)
-     ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
-     RETURNING building_id`,
-    [name],
-  );
-  return inserted[0].building_id;
+  return rows[0]?.building_id ?? null;
 }
 
 /** Find-or-create a location description, optionally within a building. */
@@ -494,6 +498,7 @@ export async function listItemsPage(
     search?: string;
     reporterId?: string;
     excludeStaffPosts?: boolean;
+    flaggedOnly?: boolean;
   },
   isAdmin: boolean,
   viewerId: string,
@@ -503,6 +508,11 @@ export async function listItemsPage(
   const params: unknown[] = [];
   if (!isAdmin) {
     conditions.push(ACCOUNT_VISIBLE_ITEM_CONDITION);
+  }
+  if (isAdmin && filter?.flaggedOnly) {
+    conditions.push(
+      `EXISTS (SELECT 1 FROM item_flag f WHERE f.item_id = i.id AND f.dismissed_at IS NULL)`,
+    );
   }
   if (filter?.reportType) {
     params.push(filter.reportType);
@@ -836,14 +846,29 @@ export async function updateItem(
       );
     }
     if (updates.images !== undefined) {
+      const { rows: existingImages } = await client.query<{
+        image_url: string;
+        blurred_image_url: string | null;
+      }>(`SELECT image_url, blurred_image_url FROM image WHERE item_id = $1`, [id]);
+      const existingBlurByUrl = new Map(
+        existingImages
+          .filter((img) => Boolean(img.blurred_image_url))
+          .map((img) => [img.image_url, img.blurred_image_url]),
+      );
+
       await client.query(`DELETE FROM image WHERE item_id = $1`, [id]);
       for (let i = 0; i < updates.images.length; i++) {
         const imgUrl = updates.images[i];
-        const blurredUrl = updates.blurredImages?.[i] || null;
         if (imgUrl && typeof imgUrl === 'string' && imgUrl.trim()) {
+          const trimmedUrl = imgUrl.trim();
+          const suppliedBlur = updates.blurredImages?.[i]?.trim() || null;
+          const blurredUrl =
+            suppliedBlur && suppliedBlur !== trimmedUrl
+              ? suppliedBlur
+              : existingBlurByUrl.get(trimmedUrl) ?? null;
           await client.query(
             `INSERT INTO image (item_id, image_url, blurred_image_url) VALUES ($1, $2, $3)`,
-            [id, imgUrl.trim(), blurredUrl ? blurredUrl.trim() : null],
+            [id, trimmedUrl, blurredUrl],
           );
         }
       }
@@ -863,30 +888,50 @@ export async function updateOsaReceipt(
   receivedByOsa: boolean,
   viewerId: string,
 ): Promise<Item | null> {
-  if (!receivedByOsa) {
-    const { rows: resolved } = await pool.query<{ id: string }>(
-      `SELECT rq.id
-       FROM request rq
-       WHERE rq.item_id = $1
-         AND rq.status IN ('approved', 'claimed', 'returned')
-       LIMIT 1`,
+  const client = await pool.connect();
+  let updatedCount = 0;
+  try {
+    await client.query('BEGIN');
+    const { rows: locked } = await client.query<{ id: string }>(
+      `SELECT i.id
+       FROM item i
+       JOIN report r ON r.id = i.report_id
+       WHERE i.id = $1 AND r.report_type = 'found'
+       FOR UPDATE OF i`,
       [id],
     );
-    if (resolved[0]) {
-      throw new CannotRevokeOsaReceiptError();
+    if (!locked[0]) {
+      await client.query('ROLLBACK');
+      return null;
     }
+
+    if (!receivedByOsa) {
+      const { rows: resolved } = await client.query<{ id: string }>(
+        `SELECT rq.id
+         FROM request rq
+         WHERE rq.item_id = $1
+           AND rq.status IN ('approved', 'claimed', 'returned')
+         LIMIT 1`,
+        [id],
+      );
+      if (resolved[0]) {
+        throw new CannotRevokeOsaReceiptError();
+      }
+    }
+
+    const { rowCount } = await client.query(
+      `UPDATE item SET received_by_osa = $2, updated_at = NOW() WHERE id = $1`,
+      [id, receivedByOsa],
+    );
+    updatedCount = rowCount ?? 0;
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
   }
-  const { rowCount } = await pool.query(
-    `UPDATE item AS i
-     SET received_by_osa = $2, updated_at = NOW()
-     WHERE i.id = $1
-       AND EXISTS (
-         SELECT 1 FROM report r
-         WHERE r.id = i.report_id AND r.report_type = 'found'
-       )`,
-    [id, receivedByOsa],
-  );
-  return (rowCount ?? 0) > 0 ? findItemById(id, true, viewerId) : null;
+  return updatedCount > 0 ? findItemById(id, true, viewerId) : null;
 }
 
 /** Deletes the parent report; the item row cascades. */
@@ -898,6 +943,15 @@ export async function deleteItem(id: string): Promise<boolean> {
   return (rowCount ?? 0) > 0;
 }
 
+/** Removes unreferenced location rows left behind by edited or deleted reports. */
+export async function purgeOrphanedLocations(): Promise<number> {
+  const { rowCount } = await pool.query(
+    `DELETE FROM location l
+     WHERE NOT EXISTS (SELECT 1 FROM report r WHERE r.location_id = l.id)`,
+  );
+  return rowCount ?? 0;
+}
+
 /**
  * Retrieves an image of an item by index (default 0) for the dynamic blur endpoint fallback.
  */
@@ -905,7 +959,8 @@ export async function findItemImageForBlur(
   itemId: string,
   imageIndex: number = 0,
 ): Promise<{ id: string; imageUrl: string; blurredImageUrl: string | null; reportType: ReportType } | null> {
-  const safeOffset = Number.isInteger(imageIndex) && imageIndex >= 0 ? imageIndex : 0;
+  const safeOffset =
+    Number.isInteger(imageIndex) && imageIndex >= 0 && imageIndex < 20 ? imageIndex : 0;
   const { rows } = await pool.query<{
     id: string;
     image_url: string;

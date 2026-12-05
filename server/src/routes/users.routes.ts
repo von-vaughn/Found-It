@@ -20,7 +20,6 @@ const ALLOWED_CSV_MIMES = new Set([
   'application/csv',
   'application/vnd.ms-excel',
   'text/plain',
-  'application/octet-stream',
 ]);
 
 const csvUpload = multer({
@@ -32,7 +31,7 @@ const csvUpload = multer({
   fileFilter: (_req, file, cb) => {
     const extOk = file.originalname.toLowerCase().endsWith('.csv');
     const mimeOk = ALLOWED_CSV_MIMES.has(file.mimetype.toLowerCase());
-    if (extOk || mimeOk) {
+    if (extOk && mimeOk) {
       cb(null, true);
     } else {
       cb(new Error('Only .csv files are allowed.'));

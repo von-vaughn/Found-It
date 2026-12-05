@@ -7,6 +7,7 @@ import {
   createItemFlag,
   deleteItem,
   dismissItemFlags,
+  findActiveBuildingByName,
   findActiveCategoryById,
   findItemById,
   findItemImageForBlur,
@@ -22,12 +23,18 @@ import {
   createItemDeletedNotification,
 } from '../repositories/notification.repository';
 import { recordAuditLog } from '../repositories/audit-log.repository';
-import { findUserById } from '../repositories/user.repository';
+import { findUserById, isUserSuspended } from '../repositories/user.repository';
 import { REPORT_TYPES, type ReportType } from '../types/items';
-import { fetchRemoteImageBuffer, generateBlurredImage } from '../utils/image-blur';
+import {
+  fetchRemoteImageBuffer,
+  generateBlurredImage,
+  isTrustedImageUrl,
+} from '../utils/image-blur';
 import { parsePagination } from '../validation/pagination';
 import { isDriveConfigured, uploadFileToDrive } from '../utils/google-drive';
 import { pastOrTodayDateSchema } from '../validation/dates';
+
+export { isTrustedImageUrl };
 
 const itemDateSchema = pastOrTodayDateSchema;
 
@@ -35,24 +42,6 @@ const itemTimeSchema = z
   .string()
   .trim()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM');
-
-const ALLOWED_IMAGE_HOSTS = new Set([
-  'lh3.googleusercontent.com',
-  'drive.google.com',
-  'drive.usercontent.google.com',
-]);
-
-export function isTrustedImageUrl(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith('/api/') && !trimmed.startsWith('//')) return true;
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === 'https:' && ALLOWED_IMAGE_HOSTS.has(url.hostname);
-  } catch {
-    return false;
-  }
-}
 
 const imageUrlSchema = z
   .string()
@@ -224,6 +213,13 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
     return;
   }
   const data = parsed.data;
+  if (data.building) {
+    const activeBuilding = await findActiveBuildingByName(data.building);
+    if (!activeBuilding) {
+      res.status(400).json({ message: 'Unknown or inactive building.' });
+      return;
+    }
+  }
   let images = data.images;
   if (!images && data.image) {
     images = [data.image];
@@ -231,6 +227,12 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
   let blurredImages = data.blurredImages;
   if (!blurredImages && data.blurredImage) {
     blurredImages = [data.blurredImage];
+  }
+  // Never accept an unblurred original URL disguised as a blurredImage for found items
+  if (images && blurredImages) {
+    blurredImages = blurredImages.map((blurred, idx) =>
+      blurred && images[idx] && blurred.trim() === images[idx].trim() ? '' : blurred,
+    );
   }
   const isStaffDeskPost = isAdminUser(req) && Boolean(data.postedAsStaff);
   let reporterId = req.user!.sub;
@@ -245,8 +247,14 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
         return;
       }
       const ownerUser = await findUserById(data.ownerUserId);
-      if (!ownerUser || !ownerUser.isActive || ownerUser.role !== 'school_user') {
-        res.status(400).json({ message: 'Selected owner must be an active School User account.' });
+      if (
+        !ownerUser ||
+        !ownerUser.isActive ||
+        !ownerUser.isVerified ||
+        isUserSuspended(ownerUser) ||
+        ownerUser.role !== 'school_user'
+      ) {
+        res.status(400).json({ message: 'Selected owner must be an active, verified School User account.' });
         return;
       }
       reporterId = ownerUser.id;
@@ -275,7 +283,7 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
     receivedByOsa: postedAsStaff && data.reportType === 'found',
   });
   const item = await findItemById(id, isAdminUser(req), req.user!.sub);
-  if (delegatedOwnerLabel && item) {
+  if (isStaffDeskPost && item) {
     await recordAuditLog({
       actorId: req.user!.sub,
       actorEmail: req.user!.email,
@@ -283,19 +291,22 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
       action: 'created',
       entityType: 'item',
       entityId: item.id,
-      summary: `Posted lost item "${item.name}" on behalf of ${delegatedOwnerLabel}`,
+      summary: delegatedOwnerLabel
+        ? `Posted lost item "${item.name}" on behalf of ${delegatedOwnerLabel}`
+        : `Posted ${item.reportType} item "${item.name}" at OSA desk`,
     });
   }
   res.status(201).json({ message: 'Item report submitted.', item });
 }
 
-/** GET /api/items — any user or guest (admins see reporter emails and unblurred found photos). Filters: reportType, categoryId, search, mine */
+/** GET /api/items — any user or guest (admins see reporter emails and unblurred found photos). Filters: reportType, categoryId, search, mine, flagged */
 export async function getAllItems(req: Request, res: Response): Promise<void> {
   const reportType =
     typeof req.query.reportType === 'string' ? (req.query.reportType as ReportType) : undefined;
   const categoryId = typeof req.query.categoryId === 'string' ? req.query.categoryId : undefined;
   const search = typeof req.query.search === 'string' ? req.query.search : undefined;
   const mine = req.query.mine === 'true' && req.user ? req.user.sub : undefined;
+  const flaggedOnly = req.query.flagged === 'true' && isAdminUser(req);
   if (reportType && !REPORT_TYPES.includes(reportType)) {
     res.status(400).json({ message: `Invalid reportType. Allowed: ${REPORT_TYPES.join(', ')}` });
     return;
@@ -313,6 +324,7 @@ export async function getAllItems(req: Request, res: Response): Promise<void> {
       search,
       reporterId: mine,
       excludeStaffPosts: Boolean(mine),
+      flaggedOnly,
     },
     isAdminUser(req),
     viewerId,
@@ -394,6 +406,13 @@ export async function updateItemReport(req: Request, res: Response): Promise<voi
     customCategoryUpdate = resolvedCustomCategory.value;
   }
   const data = parsed.data;
+  if (data.building) {
+    const activeBuilding = await findActiveBuildingByName(data.building);
+    if (!activeBuilding) {
+      res.status(400).json({ message: 'Unknown or inactive building.' });
+      return;
+    }
+  }
   let images = data.images;
   if (!images && data.image !== undefined) {
     images = data.image ? [data.image] : [];
@@ -401,6 +420,11 @@ export async function updateItemReport(req: Request, res: Response): Promise<voi
   let blurredImages = data.blurredImages;
   if (!blurredImages && data.blurredImage !== undefined) {
     blurredImages = data.blurredImage ? [data.blurredImage] : [];
+  }
+  if (images && blurredImages) {
+    blurredImages = blurredImages.map((blurred, idx) =>
+      blurred && images[idx] && blurred.trim() === images[idx].trim() ? '' : blurred,
+    );
   }
   const updated = await updateItem(
     id,
@@ -647,7 +671,11 @@ export async function getBlurredItemImage(req: Request, res: Response): Promise<
   if (invalidId(res, id)) return;
 
   const rawIndex = typeof req.query.index === 'string' ? Number.parseInt(req.query.index, 10) : 0;
-  const imageIndex = Number.isFinite(rawIndex) && rawIndex >= 0 ? rawIndex : 0;
+  if (!Number.isFinite(rawIndex) || rawIndex < 0 || rawIndex >= 20) {
+    res.status(400).json({ message: 'Invalid image index.' });
+    return;
+  }
+  const imageIndex = rawIndex;
 
   const imgData = await findItemImageForBlur(id, imageIndex);
   if (!imgData || !imgData.imageUrl || imgData.reportType !== 'found') {

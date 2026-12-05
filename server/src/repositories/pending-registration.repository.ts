@@ -172,23 +172,30 @@ export async function upsertPendingRegistration(input: {
     }
 
     const id = crypto.randomUUID();
-    await client.query(
-      `INSERT INTO pending_registration (
-         id, email, first_name, last_name, school_id, password_hash,
-         token_hash, otp_hash, otp_expires_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [
-        id,
-        email,
-        input.firstName,
-        input.lastName,
-        input.schoolId,
-        input.passwordHash,
-        tokenHash,
-        hashPendingOtp(id, input.otp),
-        input.otpExpiresAt,
-      ],
-    );
+    try {
+      await client.query(
+        `INSERT INTO pending_registration (
+           id, email, first_name, last_name, school_id, password_hash,
+           token_hash, otp_hash, otp_expires_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          id,
+          email,
+          input.firstName,
+          input.lastName,
+          input.schoolId,
+          input.passwordHash,
+          tokenHash,
+          hashPendingOtp(id, input.otp),
+          input.otpExpiresAt,
+        ],
+      );
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') {
+        return { ok: false, reason: 'cooldown' };
+      }
+      throw err;
+    }
     return { ok: true, registrationToken, pendingId: id };
   });
 }

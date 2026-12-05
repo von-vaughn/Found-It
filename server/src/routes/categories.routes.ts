@@ -27,25 +27,37 @@ router.post('/', authenticate, requireStaff, async (req, res) => {
   }
 
   const name = parsed.data.name;
-  const { rows: existing } = await pool.query<{ id: string; name: string; is_active: boolean }>(
-    `SELECT id, name, is_active FROM category WHERE LOWER(name) = LOWER($1) LIMIT 1`,
-    [name],
-  );
+  let rows: Array<{ id: string; name: string }>;
+  let reactivated = false;
+  try {
+    const { rows: existing } = await pool.query<{ id: string; name: string; is_active: boolean }>(
+      `SELECT id, name, is_active FROM category WHERE LOWER(name) = LOWER($1) LIMIT 1`,
+      [name],
+    );
 
-  if (existing[0]?.is_active) {
-    res.status(409).json({ message: 'That category already exists.' });
-    return;
+    if (existing[0]?.is_active) {
+      res.status(409).json({ message: 'That category already exists.' });
+      return;
+    }
+
+    reactivated = Boolean(existing[0]);
+    const result = existing[0]
+      ? await pool.query<{ id: string; name: string }>(
+          `UPDATE category SET is_active = TRUE, name = $2 WHERE id = $1 RETURNING id, name`,
+          [existing[0].id, name],
+        )
+      : await pool.query<{ id: string; name: string }>(
+          `INSERT INTO category (name, is_active) VALUES ($1, TRUE) RETURNING id, name`,
+          [name],
+        );
+    rows = result.rows;
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') {
+      res.status(409).json({ message: 'That category already exists.' });
+      return;
+    }
+    throw err;
   }
-
-  const { rows } = existing[0]
-    ? await pool.query<{ id: string; name: string }>(
-        `UPDATE category SET is_active = TRUE, name = $2 WHERE id = $1 RETURNING id, name`,
-        [existing[0].id, name],
-      )
-    : await pool.query<{ id: string; name: string }>(
-        `INSERT INTO category (name, is_active) VALUES ($1, TRUE) RETURNING id, name`,
-        [name],
-      );
 
   const category = rows[0];
   await recordAuditLog({
@@ -58,7 +70,7 @@ router.post('/', authenticate, requireStaff, async (req, res) => {
     summary: `Added category "${category.name}"`,
   });
 
-  res.status(existing[0] ? 200 : 201).json({ message: 'Category added.', category });
+  res.status(reactivated ? 200 : 201).json({ message: 'Category added.', category });
 });
 
 /** DELETE /api/categories/:id — staff + admin */

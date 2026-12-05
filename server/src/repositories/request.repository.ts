@@ -34,6 +34,7 @@ const RETURN_FINDER_REMINDER_COOLDOWN_MS = 3 * 60 * 60 * 1000;
 interface ClaimRow {
   id: string;
   item_id: string;
+  item_report_type: "lost" | "found";
   item_name: string;
   claimant: string;
   email: string;
@@ -63,7 +64,7 @@ interface ClaimRow {
 }
 
 const CLAIM_COLUMNS = `
-  rq.id, rq.item_id, i.name AS item_name,
+  rq.id, rq.item_id, rep.report_type AS item_report_type, i.name AS item_name,
   COALESCE(u.first_name || ' ' || u.last_name, rq.walkin_name, 'Walk-in claimant') AS claimant,
   COALESCE(u.email, rq.walkin_contact, '') AS email,
   COALESCE(u.school_id, rq.walkin_school_id) AS school_id,
@@ -82,6 +83,7 @@ const CLAIM_COLUMNS = `
 const CLAIM_JOIN = `
   FROM request rq
   JOIN item i ON i.id = rq.item_id
+  JOIN report rep ON rep.id = i.report_id
   LEFT JOIN "user" u ON u.id = rq.user_id
   LEFT JOIN "user" rb ON rb.id = rq.released_by
 `;
@@ -115,6 +117,7 @@ function toClaim(
   return {
     id: row.id,
     itemId: row.item_id,
+    itemReportType: row.item_report_type,
     item: row.item_name,
     claimant: row.claimant,
     email: row.email,

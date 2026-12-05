@@ -15,7 +15,7 @@ import {
 } from '../controllers/auth.controller';
 import { authenticate } from '../middleware/authenticate';
 import { requireStaff } from '../middleware/authorize';
-import { apiLimiter, authLimiter, resendOtpLimiter } from '../middleware/rate-limit';
+import { apiLimiter, authLimiter, registerLimiter, resendOtpLimiter } from '../middleware/rate-limit';
 import { csrfProtection } from '../middleware/csrf';
 
 const router = Router();
@@ -23,7 +23,7 @@ const router = Router();
 // Public (brute-force & CSRF protected)
 router.post('/check-email', apiLimiter, checkEmail);
 router.get('/check-email', apiLimiter, checkEmail);
-router.post('/register', authLimiter, register);
+router.post('/register', registerLimiter, authLimiter, register);
 router.post('/verify-email', authLimiter, verifyEmail);
 router.post('/resend-otp', authLimiter, resendOtpLimiter, resendOtp);
 router.post('/forgot-password', authLimiter, resendOtpLimiter, forgotPassword);
@@ -35,6 +35,6 @@ router.post('/logout', csrfProtection, logout);
 // Authenticated
 router.get('/me', authenticate, me);
 router.patch('/tutorial-seen', authenticate, markTutorialSeen);
-router.post('/verify-password', authenticate, requireStaff, verifyAdminPassword);
+router.post('/verify-password', authenticate, requireStaff, authLimiter, verifyAdminPassword);
 
 export default router;

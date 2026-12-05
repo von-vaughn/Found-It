@@ -76,6 +76,19 @@ async function getAccessToken(): Promise<string> {
   return data.access_token;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
 async function dispatchGmailMessage(input: {
   to: string;
   subject: string;
@@ -92,9 +105,9 @@ async function dispatchGmailMessage(input: {
 
   const boundary = `foundit-${Date.now()}`;
   const rfc822 = [
-    `From: ${env.MAIL_FROM}`,
-    `To: ${input.to}`,
-    `Subject: ${input.subject}`,
+    `From: ${sanitizeHeaderValue(env.MAIL_FROM)}`,
+    `To: ${sanitizeHeaderValue(input.to)}`,
+    `Subject: ${sanitizeHeaderValue(input.subject)}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
     '',
@@ -124,26 +137,28 @@ async function dispatchGmailMessage(input: {
 }
 
 export async function sendOtpEmail(to: string, otp: string, name: string): Promise<void> {
+  const safeHtmlName = escapeHtml(name);
   await dispatchGmailMessage({
     to,
     subject: 'Your FoundIt verification code',
     devLog: `[dev-mail] OTP for ${to}: ${otp} (expires in ${env.OTP_EXPIRES_MINUTES} min)`,
     text: `Hi ${name},\n\nYour FoundIt verification code is: ${otp}\n\nIt expires in ${env.OTP_EXPIRES_MINUTES} minutes. If you didn't request this, ignore this email.`,
     html:
-      `<p>Hi ${name},</p><p>Your FoundIt verification code is: ` +
+      `<p>Hi ${safeHtmlName},</p><p>Your FoundIt verification code is: ` +
       `<strong style="font-size:20px;letter-spacing:4px">${otp}</strong></p>` +
       `<p>It expires in ${env.OTP_EXPIRES_MINUTES} minutes. If you didn't request this, ignore this email.</p>`,
   });
 }
 
 export async function sendPasswordResetOtpEmail(to: string, otp: string, name: string): Promise<void> {
+  const safeHtmlName = escapeHtml(name);
   await dispatchGmailMessage({
     to,
     subject: 'Your FoundIt password reset code',
     devLog: `[dev-mail] Password reset OTP for ${to}: ${otp} (expires in ${env.OTP_EXPIRES_MINUTES} min)`,
     text: `Hi ${name},\n\nYour FoundIt password reset code is: ${otp}\n\nIt expires in ${env.OTP_EXPIRES_MINUTES} minutes. If you didn't request a password reset, you can safely ignore this email.`,
     html:
-      `<p>Hi ${name},</p><p>Your FoundIt password reset code is: ` +
+      `<p>Hi ${safeHtmlName},</p><p>Your FoundIt password reset code is: ` +
       `<strong style="font-size:20px;letter-spacing:4px">${otp}</strong></p>` +
       `<p>It expires in ${env.OTP_EXPIRES_MINUTES} minutes. If you didn't request a password reset, you can safely ignore this email.</p>`,
   });

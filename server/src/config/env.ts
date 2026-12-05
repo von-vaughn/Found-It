@@ -66,4 +66,10 @@ if (env.NODE_ENV === 'production') {
   if (Buffer.byteLength(env.OTP_SECRET) < 32) {
     throw new Error('OTP_SECRET must be at least 32 bytes.');
   }
+  if (!process.env.ADMIN_PASSWORD && !process.env.SUPER_ADMIN_PASSWORD) {
+    throw new Error('ADMIN_PASSWORD must be explicitly set in production.');
+  }
+  if (env.ADMIN_PASSWORD === 'Admin123!' || env.ADMIN_PASSWORD.length < 12) {
+    throw new Error('ADMIN_PASSWORD cannot use the default value and must be at least 12 characters in production.');
+  }
 }

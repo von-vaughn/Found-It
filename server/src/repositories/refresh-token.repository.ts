@@ -54,21 +54,26 @@ export async function rotateRefreshToken(
   newToken: string,
   userId: string,
   expiresAt: Date,
-): Promise<void> {
+): Promise<boolean> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query(
+    const { rowCount } = await client.query(
       `UPDATE refresh_token
        SET revoked = TRUE, revoked_at = NOW(), revoked_reason = 'rotated'
-       WHERE token_hash = $1`,
+       WHERE token_hash = $1 AND revoked = FALSE AND expires_at > NOW()`,
       [hashToken(oldToken)],
     );
+    if ((rowCount ?? 0) === 0) {
+      await client.query('ROLLBACK');
+      return false;
+    }
     await client.query(
       `INSERT INTO refresh_token (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
       [userId, hashToken(newToken), expiresAt],
     );
     await client.query('COMMIT');
+    return true;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -81,12 +86,26 @@ export async function revokeRefreshToken(
   refreshToken: string,
   reason: 'logout' | 'rotated' | 'theft' = 'logout',
 ): Promise<void> {
-  await pool.query(
+  const { rows } = await pool.query<{ user_id: string }>(
     `UPDATE refresh_token
      SET revoked = TRUE, revoked_at = NOW(), revoked_reason = $2
-     WHERE token_hash = $1`,
+     WHERE token_hash = $1
+     RETURNING user_id`,
     [hashToken(refreshToken), reason],
   );
+  // On logout, invalidate any recently-rotated predecessor tokens in the 25s grace window
+  // so replaying a pre-rotation token cannot mint a new access token post-logout.
+  if (reason === 'logout' && rows[0]?.user_id) {
+    await pool.query(
+      `UPDATE refresh_token
+       SET revoked_reason = 'logout'
+       WHERE user_id = $1
+         AND revoked = TRUE
+         AND revoked_reason = 'rotated'
+         AND revoked_at > NOW() - INTERVAL '1 minute'`,
+      [rows[0].user_id],
+    );
+  }
 }
 
 export async function revokeAllUserTokens(userId: string): Promise<void> {
@@ -96,4 +115,14 @@ export async function revokeAllUserTokens(userId: string): Promise<void> {
      WHERE user_id = $1`,
     [userId],
   );
+}
+
+/** Deletes expired or old revoked refresh tokens to prevent unbounded table growth. */
+export async function purgeExpiredRefreshTokens(): Promise<number> {
+  const { rowCount } = await pool.query(
+    `DELETE FROM refresh_token
+     WHERE expires_at < NOW() - INTERVAL '1 day'
+        OR (revoked = TRUE AND revoked_at < NOW() - INTERVAL '1 day')`,
+  );
+  return rowCount ?? 0;
 }
