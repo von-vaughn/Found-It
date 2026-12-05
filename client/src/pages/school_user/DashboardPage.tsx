@@ -283,7 +283,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       />
 
       {/* Main Content Area */}
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Header */}
         <Header
           searchQuery={searchQuery}
@@ -304,11 +304,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         />
 
         {/* Dashboard Main Container */}
-        <main className="flex-1 flex flex-col min-w-0 w-full max-w-7xl mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 sm:px-6 lg:px-8 pt-2 pb-5 space-y-5">
-          <div className="@container flex-1 flex flex-col min-w-0 w-full space-y-5">
+        <main className="flex-1 flex flex-col min-w-0 w-full max-w-7xl mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 pt-3 pb-10 sm:px-6 sm:pb-14 lg:px-8">
+          <div className="flex-1 flex flex-col min-w-0 w-full">
            {/* Filter Pills and Tabs Bar */}
 
-          <FadeIn delay={0.05} className="w-full min-w-0">
+          <FadeIn delay={0.05} className="mb-8 w-full min-w-0">
           <div
             ref={categoryRowRef}
             data-tour="school-categories"
@@ -337,7 +337,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   className={`grow shrink-0 basis-auto whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 ${
                     isActive
                       ? "bg-[#E5192D] text-white"
-                      : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                      : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                   }`}
                 >
                   {Icon ? <Icon className="w-3.5 h-3.5 shrink-0" /> : null}
@@ -360,7 +360,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 className={`ml-auto shrink-0 sticky right-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 inline-flex items-center gap-2 ${
                   activeCategoryId === "more"
                     ? "bg-[#E5192D] text-white"
-                    : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100"
+                    : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white"
                 }`}
               >
                 <span>More</span>
@@ -411,7 +411,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <>
             <StaggerGrid
               key={`${activeNavTab}-${selectedCategory}-${JSON.stringify(filters)}-${filteredItems.length}-${filteredItems[0]?.id ?? ""}`}
-              className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 @5xl:grid-cols-4 gap-6 pb-6"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
             >
               {filteredItems.map((item) => (
                 <StaggerItem
@@ -432,12 +432,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               isLoading={isFetchingNextPage}
               onLoadMore={() => void fetchNextPage()}
               label="Load more items"
-              className="pb-10"
+              className="mt-4"
             />
             </>
           ) : (
             <div className="flex-1 py-12 text-center flex flex-col items-center justify-center">
-              <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 dark:text-neutral-500 mb-4">
+              <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center text-neutral-400 mb-4">
                 <SearchX className="w-8 h-8 stroke-[1.5]" />
               </div>
               <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100 mb-1">
@@ -482,7 +482,7 @@ const DashboardGridSkeleton: React.FC = () => (
   <div
     role="status"
     aria-label="Loading items"
-    className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3 @5xl:grid-cols-4 gap-6 pb-12"
+    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
   >
     {Array.from({ length: 8 }, (_, index) => (
       <div

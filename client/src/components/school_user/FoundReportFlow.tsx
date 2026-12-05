@@ -23,6 +23,7 @@ interface FoundReportFlowProps {
   onStepChange: (step: FoundFlowStep) => void;
   lostItemId: string;
   lostItemTitle: string;
+  lostItemColor?: string;
 }
 
 type CameraState = "starting" | "ready" | "error";
@@ -73,6 +74,8 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
   step,
   onStepChange,
   lostItemId,
+  lostItemTitle,
+  lostItemColor,
 }) => {
   const isMobileView = useIsMobileView();
   const { data: buildings } = useBuildings();
@@ -87,8 +90,8 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [capturedFile, setCapturedFile] = useState<Blob | null>(null);
   const [captureError, setCaptureError] = useState<string | null>(null);
-  const [itemTitle, setItemTitle] = useState("");
-  const [color, setColor] = useState("");
+  const [itemTitle, setItemTitle] = useState(lostItemTitle ?? "");
+  const [color, setColor] = useState(lostItemColor ?? "");
   const [dateFound, setDateFound] = useState("");
   const [timeFound, setTimeFound] = useState("");
   const [description, setDescription] = useState("");

@@ -11,6 +11,7 @@ import type { NewClaimRequest } from "@/types/claim";
 interface OwnershipClaimFormProps {
   itemId: string;
   itemTitle: string;
+  itemColor?: string;
   claimant: string;
   onSubmitClaim: (claim: NewClaimRequest) => Promise<void> | void;
   onSubmitted: () => void;
@@ -34,6 +35,7 @@ const MAX_EVIDENCE_IMAGES = 4;
 export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
   itemId,
   itemTitle,
+  itemColor,
   claimant,
   onSubmitClaim,
   onSubmitted,
@@ -43,8 +45,8 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
   const buildingOptions = buildings?.map((entry) => entry.name) ?? ITEM_BUILDINGS;
   const [additionalInfo, setAdditionalInfo] = useState("");
   const [importantDetails, setImportantDetails] = useState("");
-  const [claimTitle, setClaimTitle] = useState("");
-  const [color, setColor] = useState("");
+  const [claimTitle, setClaimTitle] = useState(itemTitle ?? "");
+  const [color, setColor] = useState(itemColor ?? "");
   const [building, setBuilding] = useState("");
   const [dateLost, setDateLost] = useState("");
   const [timeLost, setTimeLost] = useState("");

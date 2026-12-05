@@ -577,6 +577,7 @@ export function WalkInPage() {
           open
           itemId={returnTarget.id}
           itemTitle={returnTarget.title}
+          itemColor={returnTarget.color}
           onClose={() => setReturnTarget(null)}
           onSuccess={() => setReturnTarget(null)}
         />

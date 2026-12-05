@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Sidebar } from "@/components/school_user/Sidebar";
-import { Header } from "@/components/school_user/Header";
 import { ItemCard } from "@/components/school_user/ItemCard";
 import { FadeIn } from "@/components/FadeIn";
 import { StaggerGrid, StaggerItem } from "@/components/StaggerGridItem";
@@ -43,8 +42,6 @@ import {
   submissionStatusLabel,
 } from "@/components/school_user/claimStatus";
 import {
-  countActiveFilters,
-  defaultFilters,
   type ItemFilters,
 } from "@/components/school_user/itemFilters";
 
@@ -60,8 +57,6 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
   submittedClaims = [],
   foundReports = [],
   onSubmitClaim,
-  filters,
-  onFiltersChange,
 }) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -101,26 +96,11 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
     return items.find((entry) => entry.id === id);
   }, [serverItem, items, id]);
 
-  const [searchQuery, setSearchQuery] = useState("");
   const [foundItemCameraOpen, setFoundItemCameraOpen] = useState(false);
   const [ownershipClaimOpen, setOwnershipClaimOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
-  // Global Ctrl+K / Cmd+K listener (same as dashboard)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
 
   // Opening another item from the related list swaps the route id without
   // remounting the page; bring the new item's details into view.
@@ -134,15 +114,6 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
     setSelectedImageIndex(0);
     setReportDialogOpen(false);
   }
-
-  const handleSearchChange = (query: string) => {
-    setSearchQuery(query);
-    // Searching from the detail page jumps back to the feed with the
-    // query applied, mirroring dashboard search behavior.
-    navigate(query.trim() ? `/dashboard?q=${encodeURIComponent(query.trim())}` : "/dashboard", {
-      replace: true,
-    });
-  };
 
   const handleDeleteClick = () => {
     setDeleteDialogOpen(true);
@@ -257,16 +228,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
           }}
           onOpenCreateModal={() => navigate("/dashboard/create")}
         />
-        <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-          <Header
-            searchQuery={searchQuery}
-            onSearchChange={handleSearchChange}
-            searchInputRef={searchInputRef}
-            activeFilterCount={countActiveFilters(filters)}
-            filters={filters}
-            onFiltersChange={onFiltersChange}
-            onClearFilters={() => onFiltersChange(defaultFilters)}
-          />
+        <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex-1 flex items-center justify-center p-8">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 border-t-[#E5192D]" />
           </div>
@@ -286,16 +248,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
           }}
           onOpenCreateModal={() => navigate("/dashboard/create")}
         />
-        <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-          <Header
-            searchQuery={searchQuery}
-            onSearchChange={handleSearchChange}
-            searchInputRef={searchInputRef}
-            activeFilterCount={countActiveFilters(filters)}
-            filters={filters}
-            onFiltersChange={onFiltersChange}
-            onClearFilters={() => onFiltersChange(defaultFilters)}
-          />
+        <div className="flex min-w-0 flex-1 flex-col">
           <div
             className="min-w-0 w-full flex-1"
           >
@@ -365,18 +318,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        {/* Same search header as the dashboard */}
-        <Header
-          searchQuery={searchQuery}
-          onSearchChange={handleSearchChange}
-          searchInputRef={searchInputRef}
-          activeFilterCount={countActiveFilters(filters)}
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-          onClearFilters={() => onFiltersChange(defaultFilters)}
-        />
-
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex-1 min-w-0 w-full max-w-7xl mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 sm:px-6 lg:px-8">
           <div className="min-w-0 w-full">
         {/* Detail actions row */}
@@ -811,6 +753,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
         <FoundItemCameraModal
           lostItemId={item.id}
           lostItemTitle={item.title}
+          lostItemColor={item.color}
           onClose={() => setFoundItemCameraOpen(false)}
         />
       )}
@@ -818,6 +761,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
         <OwnershipClaimModal
           itemId={item.id}
           itemTitle={item.title}
+          itemColor={item.color}
           claimant={user?.name ?? "Campus user"}
           onClose={() => setOwnershipClaimOpen(false)}
           onSubmitClaim={(claim) => onSubmitClaim?.(claim)}

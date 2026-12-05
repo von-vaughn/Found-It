@@ -60,7 +60,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <div className="relative flex-1 min-w-0 flex items-center">
               <Search
-                className="absolute left-3 h-4 w-4 text-neutral-400 dark:text-neutral-500 pointer-events-none"
+                className="pointer-events-none absolute left-3.5 h-4 w-4 text-neutral-400"
                 aria-hidden="true"
               />
               <input
@@ -71,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
                 placeholder="Search items by name…"
                 aria-label="Search items by name"
                 autoComplete="off"
-                className="h-10 w-full rounded-lg border border-neutral-200 bg-neutral-50 pl-9 pr-10 text-xs text-neutral-800 placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-100 dark:placeholder:text-neutral-400"
+                className="h-12 w-full rounded-xl bg-white pl-10 pr-12 text-sm text-neutral-800 placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder:text-neutral-400"
               />
               <button
                 type="button"
@@ -86,7 +86,7 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Filters"
                 aria-label="Open filters"
                 aria-expanded={isPaletteOpen}
-                className={`absolute right-1.5 h-7 w-7 shrink-0 flex items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
+                className={`absolute right-2 h-8 w-8 shrink-0 flex items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
                   isPaletteOpen || activeFilterCount > 0
                     ? "text-neutral-900 dark:text-neutral-100 hover:bg-neutral-200/70"
                     : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/70"

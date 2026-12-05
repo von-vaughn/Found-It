@@ -126,6 +126,7 @@
   }
   html {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    scrollbar-gutter: stable;
     @apply font-sans;
   }
 

@@ -86,9 +86,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div
-        className="flex min-h-screen min-w-0 flex-1 flex-col"
-      >
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="hidden md:block">
           <Header
             searchQuery={searchQuery}
@@ -101,10 +99,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           />
         </div>
 
-        <div
-          className="min-w-0 w-full flex-1"
-        >
-          <main className="mx-auto w-full max-w-[720px] bg-[#f7f7f8] px-4 py-6 sm:px-6 lg:px-8 dark:bg-neutral-950">
+        <div className="min-w-0 w-full flex-1">
+          <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 py-6 sm:px-6 lg:px-8 dark:bg-neutral-950">
             <header className="mt-2 mb-4">
               <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
                 Notifications

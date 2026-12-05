@@ -69,9 +69,7 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div
-        className="flex min-h-screen min-w-0 flex-1 flex-col"
-      >
+      <div className="flex min-w-0 flex-1 flex-col">
         <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 dark:bg-neutral-950">
           <div className="min-w-0 w-full">
             {isEditingRoute && isItemLoading && !initialItem ? (
@@ -98,16 +96,6 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
                     <header className="mb-6">
                       <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
                         Edit your report
-                      </h1>
-                    </header>
-                  </FadeIn>
-                )}
-
-                {!isEditingRoute && (
-                  <FadeIn>
-                    <header>
-                      <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
-                        Post an item lost or found
                       </h1>
                     </header>
                   </FadeIn>

@@ -6,6 +6,7 @@ import { OwnershipClaimForm } from "./OwnershipClaimForm";
 interface OwnershipClaimModalProps {
   itemId: string;
   itemTitle: string;
+  itemColor?: string;
   claimant: string;
   onClose: () => void;
   onSubmitClaim: (claim: NewClaimRequest) => void;
@@ -14,6 +15,7 @@ interface OwnershipClaimModalProps {
 export const OwnershipClaimModal: React.FC<OwnershipClaimModalProps> = ({
   itemId,
   itemTitle,
+  itemColor,
   claimant,
   onClose,
   onSubmitClaim,
@@ -74,6 +76,7 @@ export const OwnershipClaimModal: React.FC<OwnershipClaimModalProps> = ({
         <OwnershipClaimForm
           itemId={itemId}
           itemTitle={itemTitle}
+          itemColor={itemColor}
           claimant={claimant}
           onSubmitClaim={onSubmitClaim}
           onSubmitted={onClose}

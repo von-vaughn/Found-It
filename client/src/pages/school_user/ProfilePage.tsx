@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, ChevronDown, Compass, LogOut, Plus } from "lucide-react";
 import { animate, motion, useReducedMotion } from "motion/react";
 import { FadeIn } from "@/components/FadeIn";
+import { SwitchViewConfirmModal } from "@/components/SwitchViewConfirmModal";
 import { Header } from "@/components/school_user/Header";
 import { ItemCard } from "@/components/school_user/ItemCard";
 import { Sidebar } from "@/components/school_user/Sidebar";
@@ -116,6 +117,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [confirmSwitchOpen, setConfirmSwitchOpen] = useState(false);
 
   // Close the mobile account menu on outside click or Escape.
   useEffect(() => {
@@ -183,8 +185,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <div className="hidden md:block">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="hidden md:block sticky top-20 z-30">
           <Header
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
@@ -268,7 +270,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                             type="button"
                             onClick={() => {
                               setProfileMenuOpen(false);
-                              navigate("/admin");
+                              setConfirmSwitchOpen(true);
                             }}
                             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-300 dark:hover:bg-neutral-800"
                           >
@@ -514,6 +516,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         </main>
       </div>
+      <SwitchViewConfirmModal
+        open={confirmSwitchOpen}
+        targetLabel={user?.role === "admin" ? "Admin" : "Staff"}
+        onCancel={() => setConfirmSwitchOpen(false)}
+        onConfirm={() => {
+          setConfirmSwitchOpen(false);
+          navigate("/admin");
+        }}
+      />
     </div>
   );
 };

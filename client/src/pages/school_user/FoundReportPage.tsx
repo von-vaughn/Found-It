@@ -57,9 +57,7 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div
-        className="flex min-h-screen min-w-0 flex-1 flex-col"
-      >
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="hidden md:block">
           <Header
             searchQuery={searchQuery}
@@ -72,10 +70,8 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
           />
         </div>
 
-        <div
-          className="min-w-0 w-full flex-1"
-        >
-          <main className="mx-auto w-full max-w-[640px] bg-[#f7f7f8] px-4 py-6 sm:px-6 lg:px-8 dark:bg-neutral-950">
+        <div className="min-w-0 w-full flex-1">
+          <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 py-6 sm:px-6 lg:px-8 dark:bg-neutral-950">
             {flowStep !== "confirmation" && (
               <button
                 type="button"
@@ -142,6 +138,7 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
                   onStepChange={setFlowStep}
                   lostItemId={id ?? ""}
                   lostItemTitle={lostItemTitle}
+                  lostItemColor={serverItem.color ?? ""}
                 />
               )}
             </div>

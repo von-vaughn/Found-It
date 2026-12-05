@@ -79,9 +79,7 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div
-        className="flex min-h-screen min-w-0 flex-1 flex-col"
-      >
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="hidden md:block">
           <Header
             searchQuery={searchQuery}
@@ -94,10 +92,8 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
           />
         </div>
 
-        <div
-          className="min-w-0 w-full flex-1"
-        >
-          <main className="mx-auto w-full max-w-[640px] bg-[#f7f7f8] px-4 py-6 sm:px-6 lg:px-8 dark:bg-neutral-950">
+        <div className="min-w-0 w-full flex-1">
+          <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 py-6 sm:px-6 lg:px-8 dark:bg-neutral-950">
             {!submitted && (
               <button
                 type="button"
@@ -226,6 +222,7 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
                   <OwnershipClaimForm
                     itemId={item.id}
                     itemTitle={item.title}
+                    itemColor={item.color}
                     claimant={user?.name ?? "Campus user"}
                     onSubmitClaim={(claim) => onSubmitClaim?.(claim)}
                     onSubmitted={() => setSubmitted(true)}

@@ -240,7 +240,7 @@ export const BrowseItemsPage: React.FC = () => {
                     placeholder={`Search ${activeTab} items by name…`}
                     aria-label={`Search ${activeTab} items by name`}
                     autoComplete="off"
-                    className="h-12 w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 pl-10 pr-12 text-sm text-neutral-800 dark:text-neutral-100 shadow-xs placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                    className="h-12 w-full rounded-xl bg-white dark:bg-neutral-900 pl-10 pr-12 text-sm text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
                   />
                   <button
                     type="button"

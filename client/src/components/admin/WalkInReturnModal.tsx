@@ -24,6 +24,7 @@ interface WalkInReturnModalProps {
   open: boolean;
   itemId: string;
   itemTitle: string;
+  itemColor?: string;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -64,6 +65,8 @@ function getCameraErrorMessage(error: unknown): string {
 export function WalkInReturnModal({
   open,
   itemId,
+  itemTitle,
+  itemColor,
   onClose,
   onSuccess,
 }: WalkInReturnModalProps) {
@@ -90,8 +93,8 @@ export function WalkInReturnModal({
   const [email, setEmail] = useState("");
 
   // Exact return request fields from FoundReportFlow + required pickup instructions
-  const [claimantTitle, setClaimantTitle] = useState("");
-  const [color, setColor] = useState("");
+  const [claimantTitle, setClaimantTitle] = useState(itemTitle ?? "");
+  const [color, setColor] = useState(itemColor ?? "");
   const [dateFound, setDateFound] = useState("");
   const [timeFound, setTimeFound] = useState("");
   const [description, setDescription] = useState("");

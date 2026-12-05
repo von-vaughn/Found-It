@@ -105,7 +105,6 @@ type FieldId =
   | "report-important-details"
   | "report-owner-school-id"
   | "report-walkin-owner-name"
-  | "report-walkin-owner-school-id"
   | "report-walkin-owner-contact";
 
 type FieldErrors = Partial<Record<FieldId, string>>;
@@ -216,8 +215,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
   const [photoRequiredError, setPhotoRequiredError] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-  // Staff/Admin Lost item owner attribution (registered School User or walk-in guest)
-  const [ownerMode, setOwnerMode] = useState<"account" | "guest">("account");
+  // Staff/Admin Lost item owner attribution (auto-detected by School ID)
   const [ownerSchoolIdInput, setOwnerSchoolIdInput] = useState("");
   const [ownerLookupState, setOwnerLookupState] = useState<
     "idle" | "checking" | "found" | "not_found"
@@ -226,16 +224,10 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     null,
   );
   const [walkInOwnerName, setWalkInOwnerName] = useState("");
-  const [walkInOwnerSchoolId, setWalkInOwnerSchoolId] = useState("");
   const [walkInOwnerContact, setWalkInOwnerContact] = useState("");
 
   useEffect(() => {
-    if (
-      !postedAsStaff ||
-      isEditing ||
-      type !== "lost" ||
-      ownerMode !== "account"
-    ) {
+    if (!postedAsStaff || isEditing || type !== "lost") {
       return;
     }
     const trimmed = ownerSchoolIdInput.trim();
@@ -267,7 +259,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [postedAsStaff, isEditing, type, ownerMode, ownerSchoolIdInput]);
+  }, [postedAsStaff, isEditing, type, ownerSchoolIdInput]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileCameraInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -708,24 +700,15 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     }
 
     if (postedAsStaff && !isEditing && type === "lost") {
-      if (ownerMode === "account") {
-        if (!ownerSchoolIdInput.trim()) {
-          errors["report-owner-school-id"] = "Enter the owner's School ID.";
-        } else if (ownerLookupState === "checking") {
-          errors["report-owner-school-id"] =
-            "Checking School ID. Please wait a moment.";
-        } else if (ownerLookupState !== "found" || !matchedOwnerUserId) {
-          errors["report-owner-school-id"] =
-            'No registered account found for this School ID. Use "No account" instead.';
-        }
-      } else {
+      if (ownerSchoolIdInput.trim().length < 2) {
+        errors["report-owner-school-id"] = "Enter the owner's School ID.";
+      } else if (ownerLookupState === "checking") {
+        errors["report-owner-school-id"] =
+          "Checking School ID. Please wait a moment.";
+      } else if (ownerLookupState === "not_found" || !matchedOwnerUserId) {
         if (walkInOwnerName.trim().length < 2) {
           errors["report-walkin-owner-name"] =
             "Enter the owner's full name (at least 2 characters).";
-        }
-        if (walkInOwnerSchoolId.trim().length < 2) {
-          errors["report-walkin-owner-school-id"] =
-            "Enter the owner's School ID.";
         }
         if (!isValidEmailOrPhone(walkInOwnerContact)) {
           errors["report-walkin-owner-contact"] =
@@ -887,7 +870,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
           blurredImages: finalBlurredUrls.length > 0 ? finalBlurredUrls : undefined,
           ...(postedAsStaff ? { postedAsStaff: true } : {}),
           ...(postedAsStaff && type === "lost"
-            ? ownerMode === "account" && matchedOwnerUserId
+            ? ownerLookupState === "found" && matchedOwnerUserId
               ? {
                   ownerMode: "account" as const,
                   ownerUserId: matchedOwnerUserId,
@@ -896,7 +879,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                   ownerMode: "guest" as const,
                   walkInOwner: {
                     fullName: walkInOwnerName.trim(),
-                    schoolId: walkInOwnerSchoolId.trim(),
+                    schoolId: ownerSchoolIdInput.trim(),
                     contact: walkInOwnerContact.trim(),
                   },
                 }
@@ -1248,137 +1231,87 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
         <div className="min-w-0 space-y-4">
           {postedAsStaff && !isEditing && type === "lost" && (
             <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900/60">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                  Reported for (Owner){" "}
+              <div>
+                <label htmlFor="report-owner-school-id" className={labelClass}>
+                  Owner&apos;s School ID{" "}
                   <span className="text-[#E5192D]" aria-hidden="true">
                     *
                   </span>
-                </span>
-                <div
-                  role="tablist"
-                  aria-label="Lost item owner account status"
-                  className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5 dark:border-neutral-800 dark:bg-neutral-900"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ownerMode === "account"}
-                    onClick={() => {
-                      setOwnerMode("account");
-                      setFieldErrors((prev) => {
-                        const next = { ...prev };
-                        delete next["report-walkin-owner-name"];
-                        delete next["report-walkin-owner-school-id"];
-                        delete next["report-walkin-owner-contact"];
-                        return next;
-                      });
-                    }}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                      ownerMode === "account"
-                        ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                        : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-                    }`}
+                </label>
+                <input
+                  id="report-owner-school-id"
+                  name="ownerSchoolId"
+                  type="text"
+                  value={ownerSchoolIdInput}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setOwnerSchoolIdInput(next);
+                    setMatchedOwnerUserId(null);
+                    if (!next.trim()) {
+                      setOwnerLookupState("idle");
+                    } else {
+                      setOwnerLookupState("checking");
+                    }
+                    setFieldErrors((prev) => {
+                      if (
+                        !prev["report-owner-school-id"] &&
+                        !prev["report-walkin-owner-name"] &&
+                        !prev["report-walkin-owner-contact"]
+                      ) {
+                        return prev;
+                      }
+                      const copy = { ...prev };
+                      delete copy["report-owner-school-id"];
+                      delete copy["report-walkin-owner-name"];
+                      delete copy["report-walkin-owner-contact"];
+                      return copy;
+                    });
+                  }}
+                  placeholder="e.g. 2025-00492"
+                  className={inputClass}
+                />
+                {ownerLookupState === "checking" && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                    Checking School ID…
+                  </p>
+                )}
+                {ownerLookupState === "found" && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2
+                      className="h-3.5 w-3.5"
+                      aria-hidden="true"
+                    />
+                    Registered School User found — post will be linked to their
+                    account
+                  </p>
+                )}
+                {ownerLookupState === "not_found" && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400">
+                    <AlertCircle
+                      className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400"
+                      aria-hidden="true"
+                    />
+                    No registered account found — enter the owner&apos;s details
+                    below
+                  </p>
+                )}
+                {fieldErrors["report-owner-school-id"] && (
+                  <p
+                    role="alert"
+                    className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
                   >
-                    Has account
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ownerMode === "guest"}
-                    onClick={() => {
-                      setOwnerMode("guest");
-                      setFieldErrors((prev) => {
-                        const next = { ...prev };
-                        delete next["report-owner-school-id"];
-                        return next;
-                      });
-                    }}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                      ownerMode === "guest"
-                        ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                        : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-                    }`}
-                  >
-                    No account
-                  </button>
-                </div>
+                    {fieldErrors["report-owner-school-id"]}
+                  </p>
+                )}
               </div>
 
-              {ownerMode === "account" ? (
-                <div>
-                  <label htmlFor="report-owner-school-id" className={labelClass}>
-                    Owner&apos;s School ID{" "}
-                    <span className="text-[#E5192D]" aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-                  <input
-                    id="report-owner-school-id"
-                    name="ownerSchoolId"
-                    type="text"
-                    value={ownerSchoolIdInput}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setOwnerSchoolIdInput(next);
-                      setMatchedOwnerUserId(null);
-                      if (!next.trim()) {
-                        setOwnerLookupState("idle");
-                      } else {
-                        setOwnerLookupState("checking");
-                      }
-                      if (fieldErrors["report-owner-school-id"]) {
-                        setFieldErrors((prev) => {
-                          const copy = { ...prev };
-                          delete copy["report-owner-school-id"];
-                          return copy;
-                        });
-                      }
-                    }}
-                    placeholder="e.g. 2025-00492"
-                    className={inputClass}
-                  />
-                  {ownerLookupState === "checking" && (
-                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                      <Loader2
-                        className="h-3.5 w-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                      Checking School ID…
-                    </p>
-                  )}
-                  {ownerLookupState === "found" && (
-                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                      <CheckCircle2
-                        className="h-3.5 w-3.5"
-                        aria-hidden="true"
-                      />
-                      Registered School User found — post will be linked to their
-                      account
-                    </p>
-                  )}
-                  {ownerLookupState === "not_found" && (
-                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                      <AlertCircle
-                        className="h-3.5 w-3.5"
-                        aria-hidden="true"
-                      />
-                      No registered account found — switch to &ldquo;No
-                      account&rdquo; to enter walk-in contact details
-                    </p>
-                  )}
-                  {fieldErrors["report-owner-school-id"] && (
-                    <p
-                      role="alert"
-                      className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
-                    >
-                      {fieldErrors["report-owner-school-id"]}
-                    </p>
-                  )}
-                </div>
-              ) : (
+              {ownerLookupState === "not_found" && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
+                  <div>
                     <label
                       htmlFor="report-walkin-owner-name"
                       className={labelClass}
@@ -1403,34 +1336,6 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                         className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
                       >
                         {fieldErrors["report-walkin-owner-name"]}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="report-walkin-owner-school-id"
-                      className={labelClass}
-                    >
-                      School ID{" "}
-                      <span className="text-[#E5192D]" aria-hidden="true">
-                        *
-                      </span>
-                    </label>
-                    <input
-                      id="report-walkin-owner-school-id"
-                      name="walkInOwnerSchoolId"
-                      type="text"
-                      value={walkInOwnerSchoolId}
-                      onChange={(e) => setWalkInOwnerSchoolId(e.target.value)}
-                      placeholder="e.g. 2025-00492"
-                      className={inputClass}
-                    />
-                    {fieldErrors["report-walkin-owner-school-id"] && (
-                      <p
-                        role="alert"
-                        className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
-                      >
-                        {fieldErrors["report-walkin-owner-school-id"]}
                       </p>
                     )}
                   </div>

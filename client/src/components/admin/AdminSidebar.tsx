@@ -5,6 +5,7 @@ import { ArrowLeftRight, Bell, LogOut, Moon, Sun, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
+import { SwitchViewConfirmModal } from "@/components/SwitchViewConfirmModal";
 import { useAuth } from "@/context/useAuth";
 import { useTheme } from "@/context/useTheme";
 import type { NotificationKind } from "@/services/notificationService";
@@ -61,6 +62,7 @@ function AdminAccountMenu({ labelsVisible }: AdminAccountMenuProps) {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [confirmSwitchOpen, setConfirmSwitchOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -144,7 +146,7 @@ function AdminAccountMenu({ labelsVisible }: AdminAccountMenuProps) {
               role="menuitem"
               onClick={() => {
                 setOpen(false);
-                navigate("/dashboard");
+                setConfirmSwitchOpen(true);
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             >
@@ -195,6 +197,15 @@ function AdminAccountMenu({ labelsVisible }: AdminAccountMenuProps) {
           </button>
         </div>
       )}
+      <SwitchViewConfirmModal
+        open={confirmSwitchOpen}
+        targetLabel="School User"
+        onCancel={() => setConfirmSwitchOpen(false)}
+        onConfirm={() => {
+          setConfirmSwitchOpen(false);
+          navigate("/dashboard");
+        }}
+      />
     </div>
   );
 }

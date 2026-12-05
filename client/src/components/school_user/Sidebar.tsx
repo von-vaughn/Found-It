@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FC } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FC,
+} from "react";
 import {
   ArrowLeftRight,
   Bell,
@@ -14,8 +20,10 @@ import {
   X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
 import toast from "react-hot-toast";
 import { Badge } from "@/components/ui/badge";
+import { SwitchViewConfirmModal } from "@/components/SwitchViewConfirmModal";
 import { useAuth } from "@/context/useAuth";
 import { useTheme } from "@/context/useTheme";
 import { StatusBadge } from "@/components/admin/StatusBadge";
@@ -32,6 +40,10 @@ import {
   notificationStatusLabel,
 } from "@/services/notificationService";
 
+// Remember where the sliding underline sat so the animation still plays when
+// the dashboard nav remounts between routes.
+let lastNavIndicator: { left: number; width: number } | null = null;
+
 interface SidebarProps {
   activeTab?: string;
   onTabChange?: (tab: string) => void;
@@ -44,6 +56,7 @@ function SchoolAccountMenu({ onSelect }: { onSelect?: () => void }) {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [confirmSwitchOpen, setConfirmSwitchOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -148,7 +161,7 @@ function SchoolAccountMenu({ onSelect }: { onSelect?: () => void }) {
               onClick={() => {
                 setOpen(false);
                 onSelect?.();
-                navigate("/admin");
+                setConfirmSwitchOpen(true);
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             >
@@ -214,6 +227,15 @@ function SchoolAccountMenu({ onSelect }: { onSelect?: () => void }) {
           </button>
         </div>
       )}
+      <SwitchViewConfirmModal
+        open={confirmSwitchOpen}
+        targetLabel={user?.role === "admin" ? "Admin" : "Staff"}
+        onCancel={() => setConfirmSwitchOpen(false)}
+        onConfirm={() => {
+          setConfirmSwitchOpen(false);
+          navigate("/admin");
+        }}
+      />
     </div>
   );
 }
@@ -319,6 +341,40 @@ export const Sidebar: FC<SidebarProps> = ({
     action();
   };
 
+  const activeKey = navItems.some((item) => item.id === activeTab)
+    ? activeTab
+    : null;
+  const navRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicatorStyle, setIndicatorStyle] = useState<{
+    left: number;
+    width: number;
+  } | null>(() => lastNavIndicator);
+
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      if (!activeKey) {
+        lastNavIndicator = null;
+        setIndicatorStyle(null);
+        return;
+      }
+      const activeEl = navRefs.current[activeKey];
+      if (!activeEl) {
+        setIndicatorStyle(null);
+        return;
+      }
+      const nextStyle = {
+        left: activeEl.offsetLeft,
+        width: activeEl.offsetWidth,
+      };
+      lastNavIndicator = nextStyle;
+      setIndicatorStyle(nextStyle);
+    };
+
+    updateIndicator();
+    window.addEventListener("resize", updateIndicator);
+    return () => window.removeEventListener("resize", updateIndicator);
+  }, [activeKey]);
+
   return (
     <>
       <header
@@ -349,7 +405,7 @@ export const Sidebar: FC<SidebarProps> = ({
 
           <nav
             aria-label="School workspace"
-            className="hidden min-w-0 items-center gap-8 md:flex lg:absolute lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2"
+            className="relative hidden min-w-0 items-center gap-8 md:flex lg:absolute lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2"
           >
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
@@ -357,6 +413,9 @@ export const Sidebar: FC<SidebarProps> = ({
                 <button
                   key={item.id}
                   type="button"
+                  ref={(el) => {
+                    navRefs.current[item.id] = el;
+                  }}
                   data-tour={`nav-${item.id}`}
                   onClick={() => handleNav(item.onClick)}
                   aria-current={isActive ? "page" : undefined}
@@ -367,15 +426,21 @@ export const Sidebar: FC<SidebarProps> = ({
                   }`}
                 >
                   <span className="whitespace-nowrap">{item.label}</span>
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-full rounded-full bg-[#E5192D]"
-                    />
-                  )}
                 </button>
               );
             })}
+            {indicatorStyle && (
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={{
+                  x: indicatorStyle.left,
+                  width: indicatorStyle.width,
+                }}
+                transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                className="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-[#E5192D]"
+              />
+            )}
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-1">

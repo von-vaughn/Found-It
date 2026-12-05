@@ -4,12 +4,14 @@ import { FoundReportFlow, type FoundFlowStep } from "./FoundReportFlow";
 interface FoundItemCameraModalProps {
   lostItemId: string;
   lostItemTitle: string;
+  lostItemColor?: string;
   onClose: () => void;
 }
 
 export const FoundItemCameraModal: React.FC<FoundItemCameraModalProps> = ({
   lostItemId,
   lostItemTitle,
+  lostItemColor,
   onClose,
 }) => {
   const [step, setStep] = useState<FoundFlowStep>("camera");
@@ -46,6 +48,7 @@ export const FoundItemCameraModal: React.FC<FoundItemCameraModalProps> = ({
           onStepChange={setStep}
           lostItemId={lostItemId}
           lostItemTitle={lostItemTitle}
+          lostItemColor={lostItemColor}
         />
       </div>
     </div>

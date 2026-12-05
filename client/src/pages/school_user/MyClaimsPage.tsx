@@ -247,9 +247,7 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
         onOpenCreateModal={() => navigate("/dashboard/create")}
       />
 
-      <div
-        className="flex min-h-screen min-w-0 flex-1 flex-col"
-      >
+      <div className="flex min-w-0 flex-1 flex-col">
         <Header
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -269,7 +267,7 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
             <FadeIn>
             <nav
               aria-label="Filter requests by status"
-              className="flex flex-wrap items-center gap-2"
+              className="flex items-center gap-2 overflow-x-auto border-b border-neutral-200/80 [-ms-overflow-style:none] [scrollbar-width:none] sm:gap-7 dark:border-neutral-800 [&::-webkit-scrollbar]:hidden"
             >
               {CLAIM_STATUS_TABS.map((tab) => {
                 const count = counts[tab.id];
@@ -280,14 +278,14 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
                     type="button"
                     onClick={() => setStatusFilter(tab.id)}
                     aria-pressed={isActive}
-                    className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950 ${
+                    className={`-mb-px inline-flex shrink-0 cursor-pointer items-baseline gap-1 whitespace-nowrap border-b-2 pt-1 pb-3 text-xs transition-colors focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-inset sm:gap-1.5 sm:text-sm ${
                       isActive
-                        ? "bg-[#E5192D] text-white hover:bg-[#c81424]"
-                        : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white"
+                        ? "border-[#E5192D] text-neutral-900 dark:text-white"
+                        : "border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-neutral-100"
                     }`}
                   >
                     <span>{tab.label}</span>
-                    <span className="font-mono tabular-nums opacity-80">
+                    <span className="font-mono text-[10px] tabular-nums text-neutral-500 sm:text-[11px] dark:text-neutral-400">
                       {count}
                     </span>
                   </button>
