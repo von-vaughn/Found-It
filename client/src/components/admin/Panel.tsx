@@ -61,7 +61,7 @@ export function Panel({
       className={`min-w-0 rounded-xl bg-white dark:bg-neutral-900 ${borderless ? "" : "border border-neutral-200 dark:border-neutral-800"} ${className}`}
     >
       <div
-        className={`flex min-h-14 items-center justify-between gap-3 px-4 sm:px-5 border-b border-neutral-100 dark:border-neutral-800 ${stickyHeader ? "sticky top-0 z-10 bg-white dark:bg-neutral-900" : ""}`}
+        className={`flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-5 border-b border-neutral-100 dark:border-neutral-800 ${stickyHeader ? "sticky top-0 z-10 bg-white dark:bg-neutral-900" : ""}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <h2
@@ -73,7 +73,7 @@ export function Panel({
           </h2>
           {titleAdornment}
         </div>
-        {action ? <div className="shrink-0">{action}</div> : null}
+        {action ? <div className="max-w-full shrink-0">{action}</div> : null}
       </div>
       {children}
     </section>

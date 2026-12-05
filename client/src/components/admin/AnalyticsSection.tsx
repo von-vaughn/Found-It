@@ -120,7 +120,7 @@ export function AnalyticsSection({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section
             aria-labelledby="reports-trend-heading"
-            className="flex flex-col rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none lg:col-span-8"
+            className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-8"
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -226,7 +226,7 @@ export function AnalyticsSection({
 
                   {/* Interactive column groups */}
                   <div
-                    className="relative grid h-full items-end gap-2"
+                    className="relative grid h-full items-end gap-1 sm:gap-2"
                     style={{
                       gridTemplateColumns: `repeat(${trendBuckets.length}, minmax(0, 1fr))`,
                     }}
@@ -295,7 +295,7 @@ export function AnalyticsSection({
           {/* Right: Request lifecycle breakdown */}
           <section
             aria-labelledby="request-funnel-heading"
-            className="flex flex-col justify-between rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none lg:col-span-4"
+            className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-4"
           >
             <div>
               <div className="flex items-baseline justify-between gap-2">
@@ -384,7 +384,7 @@ export function AnalyticsSection({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section
             aria-labelledby="top-categories-heading"
-            className="flex flex-col rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none lg:col-span-7"
+            className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-7"
           >
             <div className="flex items-baseline justify-between gap-3">
               <div>
@@ -460,7 +460,7 @@ export function AnalyticsSection({
 
           <section
             aria-labelledby="campus-hotspots-heading"
-            className="flex flex-col rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none lg:col-span-5"
+            className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-5"
           >
             <div>
               <h2

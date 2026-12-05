@@ -48,6 +48,8 @@ interface AdminSidebarProps<TSection extends string> {
   onMarkAllRead: () => void;
   isMarkingAllRead?: boolean;
   isClearingAllRead?: boolean;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }
 
 interface AdminAccountMenuProps {
@@ -212,6 +214,8 @@ export function AdminSidebar<TSection extends string>({
   onMarkAllRead,
   isMarkingAllRead = false,
   isClearingAllRead = false,
+  mobileOpen = false,
+  onMobileClose = () => {},
 }: AdminSidebarProps<TSection>) {
   const asideRef = useRef<HTMLElement>(null);
   const notificationsPanelRef = useRef<HTMLElement>(null);
@@ -223,6 +227,9 @@ export function AdminSidebar<TSection extends string>({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [collapsedWidth, setCollapsedWidth] = useState(() =>
     window.matchMedia("(min-width: 768px)").matches ? 80 : 64,
+  );
+  const [isDesktop, setIsDesktop] = useState(() =>
+    window.matchMedia("(min-width: 768px)").matches,
   );
   const unreadCount =
     unreadCountProp ?? notifications.filter(({ read }) => !read).length;
@@ -273,12 +280,29 @@ export function AdminSidebar<TSection extends string>({
 
   useEffect(() => {
     const breakpoint = window.matchMedia("(min-width: 768px)");
-    const updateCollapsedWidth = () =>
+    const updateCollapsedWidth = () => {
       setCollapsedWidth(breakpoint.matches ? 80 : 64);
+      setIsDesktop(breakpoint.matches);
+    };
 
     breakpoint.addEventListener("change", updateCollapsedWidth);
     return () => breakpoint.removeEventListener("change", updateCollapsedWidth);
   }, []);
+
+  // Mobile drawer: lock page scroll and close on Escape while it is open.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onMobileClose();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileOpen, onMobileClose]);
 
   const labelsVisible = expanded && !notificationsOpen;
   const navGroups: Array<{
@@ -336,7 +360,7 @@ export function AdminSidebar<TSection extends string>({
           width: expanded && !notificationsOpen ? 240 : collapsedWidth,
         }}
         transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-        className="fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col items-center bg-white dark:bg-neutral-900 py-5 selection:bg-[#E5192D] selection:text-white"
+        className="fixed inset-y-0 left-0 z-50 hidden shrink-0 flex-col items-center bg-white dark:bg-neutral-900 py-5 selection:bg-[#E5192D] selection:text-white md:flex"
       >
         <Link
           to="/admin"
@@ -486,6 +510,164 @@ export function AdminSidebar<TSection extends string>({
         </div>
       </motion.aside>
 
+      {/* Mobile navigation drawer */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <>
+            <motion.div
+              key="admin-nav-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={onMobileClose}
+              aria-hidden="true"
+              className="fixed inset-0 z-40 bg-neutral-950/50 backdrop-blur-[1px] md:hidden"
+            />
+            <motion.aside
+              key="admin-mobile-nav"
+              id="admin-mobile-nav"
+              role="dialog"
+              aria-modal="true"
+              aria-label="OSA navigation"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+              className="fixed inset-y-0 left-0 z-50 flex w-[min(18rem,85vw)] flex-col bg-white shadow-2xl dark:bg-neutral-900 md:hidden"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-3 dark:border-neutral-800">
+                <Link
+                  to="/admin"
+                  onClick={onMobileClose}
+                  aria-label="FoundIt dashboard"
+                  className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                >
+                  <img
+                    src="/logo.jpeg"
+                    alt=""
+                    width={36}
+                    height={36}
+                    className="h-9 w-9 shrink-0 rounded-xl object-contain"
+                  />
+                  <span className="truncate font-sans text-xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
+                    Found<span className="text-[#E5192D]">It</span>
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={onMobileClose}
+                  aria-label="Close navigation menu"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <nav
+                aria-label="OSA workspace"
+                className="min-h-0 flex-1 overflow-y-auto px-3 py-4"
+              >
+                {navGroups.map((section, groupIndex) => (
+                  <div
+                    key={section.label ?? `mobile-group-${groupIndex}`}
+                    className={groupIndex > 0 ? "mt-5" : undefined}
+                  >
+                    {section.label && (
+                      <p className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
+                        {section.label}
+                      </p>
+                    )}
+                    <div className="flex flex-col gap-0.5">
+                      {section.items.map(({ id, label, icon: Icon }) => {
+                        const active = activeSection === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => {
+                              rememberAdminSidebarExpanded(false);
+                              onSectionChange(id);
+                              onMobileClose();
+                            }}
+                            className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
+                              active
+                                ? "bg-neutral-100 text-[#E5192D] dark:bg-neutral-800"
+                                : "text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                            }`}
+                          >
+                            <Icon
+                              className="h-[18px] w-[18px] shrink-0"
+                              strokeWidth={active ? 2 : 1.5}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </nav>
+
+              <div className="border-t border-neutral-100 px-3 py-3 dark:border-neutral-800">
+                <button
+                  type="button"
+                  title="Notifications"
+                  aria-label={`Notifications, ${unreadCount} unread`}
+                  aria-expanded={notificationsOpen}
+                  aria-controls="admin-notification-panel"
+                  onClick={() => {
+                    onMobileClose();
+                    setPanelOpen(!notificationsOpen);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
+                    notificationsOpen
+                      ? "bg-neutral-100 text-[#E5192D] dark:bg-neutral-800"
+                      : "text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  }`}
+                >
+                  <span className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+                    <Bell
+                      className="h-[18px] w-[18px]"
+                      strokeWidth={notificationsOpen ? 2 : 1.5}
+                      aria-hidden="true"
+                    />
+                    {unreadCount > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -right-1.5 -top-1.5 h-2 w-2 rounded-full bg-[#E5192D]"
+                      />
+                    )}
+                  </span>
+                  <span className="flex-1 text-left">Notifications</span>
+                  {unreadCount > 0 && (
+                    <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+                <div className="mt-1 flex items-center gap-1 px-1">
+                  <AdminAccountMenu labelsVisible={false} />
+                  <span className="min-w-0 truncate text-xs text-neutral-500 dark:text-neutral-400">
+                    Account & settings
+                  </span>
+                </div>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {notificationsOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setPanelOpen(false)}
+          className="fixed inset-0 z-30 bg-neutral-950/50 md:hidden"
+        />
+      )}
+
       <AnimatePresence>
         {notificationsOpen && (
           <motion.aside
@@ -496,8 +678,11 @@ export function AdminSidebar<TSection extends string>({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -16 }}
             transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-            style={{ left: collapsedWidth, willChange: "transform, opacity" }}
-            className="fixed bottom-0 top-0 z-40 flex w-[min(20rem,calc(100vw-4rem))] flex-col bg-white dark:bg-neutral-900 dark:border-r dark:border-neutral-800 max-md:shadow-xl md:shadow-none"
+            style={{
+              left: isDesktop ? collapsedWidth : 0,
+              willChange: "transform, opacity",
+            }}
+            className="fixed bottom-0 top-0 z-40 flex w-[min(20rem,calc(100vw-2rem))] flex-col bg-white dark:bg-neutral-900 dark:border-r dark:border-neutral-800 max-md:shadow-xl md:shadow-none"
           >
             <div className="flex items-center justify-between px-5 py-5">
               <div>

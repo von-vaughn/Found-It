@@ -126,7 +126,7 @@ export function Overview({
               key={card.label}
               type="button"
               onClick={() => onNavigate(card.target)}
-              className="group flex flex-col justify-between rounded-2xl bg-white p-6 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors duration-150 hover:bg-neutral-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:bg-neutral-900 dark:shadow-none dark:hover:bg-neutral-800/80"
+              className="group flex flex-col justify-between rounded-2xl bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6 transition-colors duration-150 hover:bg-neutral-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:bg-neutral-900 dark:shadow-none dark:hover:bg-neutral-800/80"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 dark:text-neutral-400">
@@ -160,7 +160,7 @@ export function Overview({
       {/* Row 2: OSA custody ledger bar + quick report counts + CSV export */}
       <section
           aria-label="OSA custody and report totals"
-          className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none lg:flex-row lg:items-center lg:justify-between lg:px-6"
+          className="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5 dark:bg-neutral-900 dark:shadow-none lg:flex-row lg:items-center lg:justify-between lg:px-6"
         >
           <div className="grid grid-cols-3 gap-4 sm:flex sm:flex-wrap sm:items-center sm:gap-6">
             <button

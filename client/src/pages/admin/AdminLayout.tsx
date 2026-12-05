@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type React from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Menu, Search } from "lucide-react";
 import toast from "react-hot-toast";
 import { FadeIn } from "@/components/FadeIn";
 import { useAuth } from "@/context/useAuth";
@@ -49,6 +49,7 @@ export function AdminLayout({
   const location = useLocation();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const {
     notifications: serverNotifications,
     unreadCount,
@@ -77,6 +78,11 @@ export function AdminLayout({
   );
 
   const copy = getPageCopy(activeSection, isAdmin);
+
+  // Close the mobile drawer whenever the route changes.
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
 
   const handleNotificationSelect = (notification: AdminNotification) => {
     if (!notification.read) {
@@ -118,7 +124,10 @@ export function AdminLayout({
         hasMoreNotifications={Boolean(hasMoreNotifications)}
         isFetchingMoreNotifications={isFetchingMoreNotifications}
         onLoadMoreNotifications={() => void fetchMoreNotifications()}
+        mobileOpen={mobileNavOpen}
+        onMobileClose={() => setMobileNavOpen(false)}
         onSectionChange={(newSection: AdminSection) => {
+          setMobileNavOpen(false);
           navigate(adminSectionPaths[newSection]);
         }}
         onNotificationSelect={handleNotificationSelect}
@@ -150,13 +159,46 @@ export function AdminLayout({
       />
 
       <div
-        className={`sidebar-shift min-h-screen min-w-0 pl-16 transition-[margin] duration-300 ease-in-out ${
-          activeSection === "post" ? "flex flex-col md:ml-20 md:pl-0" : "md:ml-20"
+        className={`sidebar-shift min-h-screen min-w-0 transition-[margin] duration-300 ease-in-out ${
+          activeSection === "post" ? "flex flex-col md:ml-20" : "md:ml-20"
         }`}
       >
+        {/* Mobile top bar: hamburger opens the navigation drawer. */}
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-neutral-200/80 bg-[#f7f7f8]/95 px-2 backdrop-blur-sm dark:border-neutral-800 dark:bg-neutral-950/95 md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileNavOpen}
+            aria-controls="admin-mobile-nav"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <Link
+            to="/admin"
+            aria-label="FoundIt dashboard"
+            className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+          >
+            <img
+              src="/logo.jpeg"
+              alt=""
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 rounded-lg object-contain"
+            />
+            <span className="truncate font-sans text-lg font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
+              Found<span className="text-[#E5192D]">It</span>
+            </span>
+          </Link>
+          <span className="ml-auto min-w-0 truncate pr-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+            {copy.title}
+          </span>
+        </header>
+
       {showSearch && onQueryChange && (
         <header
-          className="notifications-shift sticky top-0 z-20 flex h-16 w-full items-center justify-between gap-3 bg-[#f7f7f8]/95 dark:bg-neutral-950/95 px-4 backdrop-blur-sm transition-[margin,width] duration-300 sm:px-6 lg:px-8"
+          className="notifications-shift sticky top-14 z-20 hidden h-16 w-full items-center justify-between gap-3 bg-[#f7f7f8]/95 dark:bg-neutral-950/95 px-4 backdrop-blur-sm transition-[margin,width] duration-300 sm:flex sm:px-6 lg:px-8 md:top-0"
         >
           <FadeIn
             onceKey={
