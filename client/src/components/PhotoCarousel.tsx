@@ -43,7 +43,7 @@ export function PhotoCarousel({
       <NoItemImage
         title={emptyTitle}
         subtitle={emptySubtitle}
-        className="h-80 sm:h-96"
+        className="h-80 sm:h-96 border-neutral-300/80 bg-neutral-200/70 dark:border-neutral-700 dark:bg-neutral-800"
       />
     );
   }
