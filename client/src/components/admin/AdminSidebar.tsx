@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeftRight, Bell, LogOut, Moon, Sun, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Bell,
+  LogOut,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  X,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
@@ -11,8 +20,8 @@ import { useTheme } from "@/context/useTheme";
 import type { NotificationKind } from "@/services/notificationService";
 import { StatusBadge } from "./StatusBadge";
 import {
+  getAdminSidebarExpanded,
   rememberAdminSidebarExpanded,
-  takeAdminSidebarExpanded,
 } from "./sidebarStickyState";
 
 export interface AdminNotification {
@@ -118,7 +127,7 @@ function AdminAccountMenu({ labelsVisible }: AdminAccountMenuProps) {
         <span
           aria-hidden="true"
           className={`absolute left-full ml-3 whitespace-nowrap text-left text-sm font-semibold transition-opacity duration-200 ${
-            labelsVisible ? "opacity-100" : "opacity-0"
+            labelsVisible ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
           {name}
@@ -236,7 +245,7 @@ export function AdminSidebar<TSection extends string>({
   const notificationsButtonRef = useRef<HTMLButtonElement>(null);
   const [panelStartX, setPanelStartX] = useState(0);
   const [expanded, setExpanded] = useState<boolean>(() =>
-    takeAdminSidebarExpanded(),
+    getAdminSidebarExpanded(),
   );
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [collapsedWidth, setCollapsedWidth] = useState(() =>
@@ -254,9 +263,21 @@ export function AdminSidebar<TSection extends string>({
       // behind the sidebar while that collapses.
       setPanelStartX(expanded ? 240 - collapsedWidth : 0);
       setExpanded(false);
+      rememberAdminSidebarExpanded(false);
     }
     setNotificationsOpen(open);
   }, [collapsedWidth, expanded]);
+
+  const toggleExpanded = useCallback(() => {
+    setExpanded((current) => {
+      const next = !current;
+      rememberAdminSidebarExpanded(next);
+      if (next) {
+        setNotificationsOpen(false);
+      }
+      return next;
+    });
+  }, []);
 
   useLayoutEffect(() => {
     document.body.classList.toggle("sidebar-expanded", expanded);
@@ -336,39 +357,6 @@ export function AdminSidebar<TSection extends string>({
     <>
       <motion.aside
         ref={asideRef}
-        onMouseEnter={() => {
-          if (!notificationsOpen) setExpanded(true);
-        }}
-        onMouseLeave={() => {
-          const activeElement = document.activeElement;
-          if (
-            activeElement instanceof HTMLElement &&
-            asideRef.current?.contains(activeElement) &&
-            activeElement.matches(":focus-visible")
-          ) {
-            return;
-          }
-          if (
-            activeElement instanceof HTMLElement &&
-            asideRef.current?.contains(activeElement)
-          ) {
-            activeElement.blur();
-          }
-          setExpanded(false);
-        }}
-        onFocus={() => {
-          if (!notificationsOpen) setExpanded(true);
-        }}
-        onBlur={(event) => {
-          const nextTarget = event.relatedTarget;
-          if (
-            (!(nextTarget instanceof Node) ||
-              !event.currentTarget.contains(nextTarget)) &&
-            !event.currentTarget.matches(":hover")
-          ) {
-            setExpanded(false);
-          }
-        }}
         initial={false}
         animate={{
           width: expanded && !notificationsOpen ? 240 : collapsedWidth,
@@ -376,27 +364,60 @@ export function AdminSidebar<TSection extends string>({
         transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
         className="fixed inset-y-0 left-0 z-50 hidden shrink-0 flex-col items-center bg-white dark:bg-neutral-900 py-5 selection:bg-[#E5192D] selection:text-white md:flex"
       >
-        <Link
-          to="/admin"
-          aria-label="FoundIt dashboard"
-          className="group absolute left-2.5 top-5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl hover:bg-neutral-50 dark:hover:bg-neutral-800 md:left-4.5"
-        >
-          <img
-            src="/logo.jpeg"
-            alt=""
-            width={40}
-            height={40}
-            className="h-10 w-10 rounded-xl object-contain transition-transform group-hover:scale-105"
-          />
-          <span
-            aria-hidden="true"
-            className={`absolute left-full top-1/2 ml-2.5 -translate-y-1/2 whitespace-nowrap text-left font-sans text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100 transition-opacity duration-200 ${
-              labelsVisible ? "opacity-100" : "opacity-0"
-            }`}
+        {labelsVisible ? (
+          <>
+            <Link
+              to="/admin"
+              aria-label="FoundIt dashboard"
+              className="group absolute left-2.5 top-5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl hover:bg-neutral-50 dark:hover:bg-neutral-800 md:left-4.5"
+            >
+              <img
+                src="/logo.jpeg"
+                alt=""
+                width={40}
+                height={40}
+                className="h-10 w-10 rounded-xl object-contain transition-transform group-hover:scale-105"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute left-full top-1/2 ml-2.5 -translate-y-1/2 whitespace-nowrap text-left font-sans text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100"
+              >
+                Found<span className="text-[#E5192D]">It</span>
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={toggleExpanded}
+              aria-label="Collapse sidebar"
+              aria-expanded={true}
+              title="Collapse sidebar"
+              className="absolute right-3.5 top-6 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            >
+              <PanelLeftClose className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={toggleExpanded}
+            aria-label="Expand sidebar"
+            aria-expanded={false}
+            title="Expand sidebar"
+            className="group absolute left-2.5 top-5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 md:left-4.5"
           >
-            Found<span className="text-[#E5192D]">It</span>
-          </span>
-        </Link>
+            <img
+              src="/logo.jpeg"
+              alt=""
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-xl object-contain transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"
+            />
+            <PanelLeftOpen
+              className="absolute h-5 w-5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+              aria-hidden="true"
+            />
+          </button>
+        )}
 
         <nav
           aria-label="OSA workspace"
@@ -434,13 +455,7 @@ export function AdminSidebar<TSection extends string>({
                     aria-label={label}
                     aria-current={active ? "page" : undefined}
                     onClick={() => {
-                      // Keep the sidebar open across navigation only while the
-                      // pointer is over it; otherwise let the next layout mount
-                      // collapsed. Moving the mouse out still closes it via
-                      // onMouseLeave.
-                      rememberAdminSidebarExpanded(
-                        asideRef.current?.matches(":hover") ?? false,
-                      );
+                      rememberAdminSidebarExpanded(expanded);
                       onSectionChange(id);
                     }}
                     className={`group relative flex h-9 w-11 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
@@ -458,7 +473,9 @@ export function AdminSidebar<TSection extends string>({
                     <span
                       aria-hidden="true"
                       className={`absolute left-full ml-3 whitespace-nowrap text-left text-sm font-medium transition-opacity duration-200 ${
-                        labelsVisible ? "opacity-100" : "opacity-0"
+                        labelsVisible
+                          ? "opacity-100"
+                          : "pointer-events-none opacity-0"
                       }`}
                     >
                       {label}
@@ -509,7 +526,7 @@ export function AdminSidebar<TSection extends string>({
             <span
               aria-hidden="true"
               className={`absolute left-full ml-3 inline-flex items-center gap-2 whitespace-nowrap text-left text-sm font-medium transition-opacity duration-200 ${
-                labelsVisible ? "opacity-100" : "opacity-0"
+                labelsVisible ? "opacity-100" : "pointer-events-none opacity-0"
               }`}
             >
               <span>Notifications</span>

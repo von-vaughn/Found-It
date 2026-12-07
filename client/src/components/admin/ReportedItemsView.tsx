@@ -7,7 +7,7 @@ import { NoItemImage } from "@/components/NoItemImage";
 import { resolveIdNumber } from "@/lib/idNumber";
 import type { ItemFlag } from "@/services/itemService";
 import { OsaReceiptStatus } from "./OsaReceiptStatus";
-import { Panel } from "./Panel";
+import { Panel, PanelSearchInput } from "./Panel";
 import { formatAdminEventDate, formatAdminEventTime } from "./requestComparison";
 import { ReviewPager, type ReviewFactRow } from "./ReviewLayout";
 import type { AdminReport } from "./types";
@@ -429,6 +429,8 @@ function ReportedItemDossier({
 export function ReportedItemsView({
   reports,
   allFlaggedCount,
+  query,
+  onQueryChange,
   typeFilter,
   onTypeFilterChange,
   typeCounts,
@@ -443,6 +445,8 @@ export function ReportedItemsView({
 }: {
   reports: AdminReport[];
   allFlaggedCount: number;
+  query: string;
+  onQueryChange: (value: string) => void;
   typeFilter: "All" | "Lost" | "Found";
   onTypeFilterChange: (next: "All" | "Lost" | "Found") => void;
   typeCounts: { All: number; Lost: number; Found: number };
@@ -493,51 +497,28 @@ export function ReportedItemsView({
   const activeReport =
     reports.find((entry) => entry.id === selectedId) ?? pagedReports[0] ?? reports[0] ?? null;
 
-  const filterTabs = [
-    { key: "All" as const, label: "All reported", count: typeCounts.All },
-    { key: "Lost" as const, label: "Lost", count: typeCounts.Lost },
-    { key: "Found" as const, label: "Found", count: typeCounts.Found },
-  ];
+  const typeSelect = (
+    <>
+      <label className="sr-only" htmlFor="reported-type-filter">
+        Filter reported items by post type
+      </label>
+      <select
+        id="reported-type-filter"
+        value={typeFilter}
+        onChange={(event) =>
+          onTypeFilterChange(event.target.value as "All" | "Lost" | "Found")
+        }
+        className="h-9 shrink-0 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
+      >
+        <option value="All">All reported ({typeCounts.All})</option>
+        <option value="Lost">Lost ({typeCounts.Lost})</option>
+        <option value="Found">Found ({typeCounts.Found})</option>
+      </select>
+    </>
+  );
 
   return (
     <div className="space-y-4">
-      <FadeIn>
-        <div
-          role="tablist"
-          aria-label="Filter reported items by post type"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-800 dark:bg-neutral-900"
-        >
-          {filterTabs.map((tab) => {
-            const active = typeFilter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => onTypeFilterChange(tab.key)}
-                className={`inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-                  active
-                    ? "bg-[#E5192D] text-white"
-                    : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </FadeIn>
-
       {reports.length === 0 ? (
         <FadeIn delay={0.05}>
           <Panel
@@ -548,6 +529,15 @@ export function ReportedItemsView({
               </span>
             }
           >
+            <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
+              <PanelSearchInput
+                value={query}
+                onChange={onQueryChange}
+                placeholder="Search flagged posts, reasons, or flaggers…"
+                className="w-full sm:w-72 lg:w-80"
+              />
+              <div className="flex flex-wrap gap-2">{typeSelect}</div>
+            </div>
             <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-12 text-center">
               <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                 {allFlaggedCount === 0
@@ -580,6 +570,15 @@ export function ReportedItemsView({
                 </span>
               }
             >
+              <div className="flex flex-col gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center sm:px-5 dark:border-neutral-800">
+                <PanelSearchInput
+                  value={query}
+                  onChange={onQueryChange}
+                  placeholder="Search flagged posts, reasons, or flaggers…"
+                  className="min-w-0 flex-1"
+                />
+                {typeSelect}
+              </div>
               <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
                 {pagedReports.map((report) => {
                   const isSelected = activeReport?.id === report.id;

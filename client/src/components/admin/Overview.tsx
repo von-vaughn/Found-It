@@ -1,11 +1,9 @@
 import { useMemo } from "react";
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { ClaimRequest } from "@/types/claim";
 import { AnalyticsSection } from "./AnalyticsSection";
 import {
-  buildDashboardSummaryCsv,
   computeDashboardSummary,
-  computeRequestStatusFunnel,
   computeTopBuildings,
   computeTopCategories,
 } from "./dashboardAnalytics";
@@ -15,13 +13,11 @@ export function Overview({
   reports,
   claims,
   returnRequests,
-  isAdmin = false,
   onNavigate,
 }: {
   reports: AdminReport[];
   claims: ClaimRequest[];
   returnRequests: ClaimRequest[];
-  isAdmin?: boolean;
   onNavigate: (section: AdminSection | "returns") => void;
 }) {
   const summary = useMemo(
@@ -36,10 +32,6 @@ export function Overview({
     () => computeTopBuildings(reports, 6),
     [reports],
   );
-  const requestFunnel = useMemo(
-    () => computeRequestStatusFunnel(claims, returnRequests),
-    [claims, returnRequests],
-  );
 
   const osaSharePct =
     summary.unclaimedFoundCount > 0
@@ -47,25 +39,6 @@ export function Overview({
           (summary.unclaimedInOsaCount / summary.unclaimedFoundCount) * 100,
         )
       : 0;
-
-  const handleExportCsv = () => {
-    const csv = buildDashboardSummaryCsv({
-      summary,
-      categories: topCategories,
-      buildings: topBuildings,
-      funnel: requestFunnel,
-    });
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    const today = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `foundit-dashboard-summary-${today}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
 
   const statCards: Array<{
     label: string;
@@ -157,7 +130,7 @@ export function Overview({
           ))}
         </section>
 
-      {/* Row 2: OSA custody ledger bar + quick report counts + CSV export */}
+      {/* Row 2: OSA custody ledger bar + quick report counts */}
       <section
           aria-label="OSA custody and report totals"
           className="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5 dark:bg-neutral-900 dark:shadow-none lg:flex-row lg:items-center lg:justify-between lg:px-6"
@@ -251,31 +224,13 @@ export function Overview({
                 />
               </div>
             </div>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-xs font-medium text-neutral-700 transition-colors duration-150 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-              >
-                <Download
-                  className="h-4 w-4 text-neutral-500 dark:text-neutral-400"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-                Export CSV
-              </button>
-            )}
           </div>
         </section>
 
       <AnalyticsSection
         reports={reports}
-        claims={claims}
-        returnRequests={returnRequests}
         topCategories={topCategories}
         topBuildings={topBuildings}
-        requestFunnel={requestFunnel}
       />
     </div>
   );

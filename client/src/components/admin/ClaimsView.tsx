@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { Bell, Check, ChevronRight, X } from "lucide-react";
@@ -10,7 +10,7 @@ import { resolveIdNumber } from "@/lib/idNumber";
 import { getClaimantEmail, type ClaimRequest } from "@/types/claim";
 import { OsaReceiptConfirmModal } from "./OsaReceiptConfirmModal";
 import { OsaReceiptStatus } from "./OsaReceiptStatus";
-import { Panel } from "./Panel";
+import { Panel, PanelSearchInput } from "./Panel";
 import {
   FilterChips,
   OriginalPostCard,
@@ -101,11 +101,17 @@ export function ClaimsListPanel({
   claims: claimRequests,
   reports,
   query,
+  onQueryChange,
+  toolbarFilter,
+  headerAction,
   onSelectClaim,
 }: {
   claims: ClaimRequest[];
   reports: AdminReport[];
   query: string;
+  onQueryChange: (value: string) => void;
+  toolbarFilter?: ReactNode;
+  headerAction?: ReactNode;
   onSelectClaim: (id: string) => void;
 }) {
   const [page, setPage] = useState(1);
@@ -168,11 +174,25 @@ export function ClaimsListPanel({
       <Panel
         title="Claim requests"
         action={
-          <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-            {claimGroups.length} {claimGroups.length === 1 ? "item" : "items"}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+              {claimGroups.length} {claimGroups.length === 1 ? "item" : "items"}
+            </span>
+            {headerAction}
+          </div>
         }
       >
+        <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
+          <PanelSearchInput
+            value={query}
+            onChange={onQueryChange}
+            placeholder="Search claims…"
+            className="w-full sm:w-72 lg:w-80"
+          />
+          {toolbarFilter ? (
+            <div className="flex flex-wrap gap-2">{toolbarFilter}</div>
+          ) : null}
+        </div>
         {claimGroups.length === 0 ? (
           <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center">
             <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">

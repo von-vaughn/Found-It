@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle } from "lucide-react";
 import toast from "react-hot-toast";
 import { FadeIn } from "@/components/FadeIn";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { NoItemImage } from "@/components/NoItemImage";
 import { ItemDetailsDialog } from "@/components/admin/ItemDetailsDialog";
-import { Panel } from "@/components/admin/Panel";
-import { OsaReceiptConfirmModal } from "@/components/admin/OsaReceiptConfirmModal";
-import { OsaReceiptStatus } from "@/components/admin/OsaReceiptStatus";
+import { Panel, PanelSearchInput } from "@/components/admin/Panel";
 import { ReviewPager } from "@/components/admin/ReviewLayout";
 import { WalkInClaimModal } from "@/components/admin/WalkInClaimModal";
 import { WalkInReturnModal } from "@/components/admin/WalkInReturnModal";
@@ -31,29 +28,18 @@ export function WalkInPage() {
     searchParams.get("tab") === "returns" ? "returns" : "claims";
 
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
-  const [osaOnlyFilter, setOsaOnlyFilter] = useState<"all" | "received" | "pending">(
-    () => {
-      const raw = searchParams.get("osa");
-      return raw === "received" || raw === "pending" ? raw : "all";
-    },
-  );
   const [page, setPage] = useState(1);
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
     if (query) next.set("q", query);
     else next.delete("q");
-    if (activeTab === "claims" && osaOnlyFilter !== "all") {
-      next.set("osa", osaOnlyFilter);
-    } else {
-      next.delete("osa");
-    }
+    next.delete("osa");
     if (next.toString() === searchParams.toString()) return;
     setSearchParams(next, { replace: true });
-  }, [activeTab, osaOnlyFilter, query, searchParams, setSearchParams]);
+  }, [query, searchParams, setSearchParams]);
   const [claimTarget, setClaimTarget] = useState<AdminReport | null>(null);
   const [returnTarget, setReturnTarget] = useState<AdminReport | null>(null);
-  const [receiveTarget, setReceiveTarget] = useState<AdminReport | null>(null);
   const { selectedReport, setSelectedReport, dialogRef } = useSelectedReport();
 
   const {
@@ -143,6 +129,7 @@ export function WalkInPage() {
       reports.filter(
         (report) =>
           report.type === "Found" &&
+          report.receivedByOsa &&
           !report.isHiddenByAccountStatus &&
           report.status !== "Claimed" &&
           report.status !== "Returned",
@@ -167,21 +154,16 @@ export function WalkInPage() {
     const trimmed = query.trim().toLowerCase();
 
     return source.filter((report) => {
-      if (activeTab === "claims") {
-        if (osaOnlyFilter === "received" && !report.receivedByOsa) return false;
-        if (osaOnlyFilter === "pending" && report.receivedByOsa) return false;
-      }
       if (!trimmed) return true;
       return report.title.toLowerCase().includes(trimmed);
     });
-  }, [activeTab, activeFoundReports, activeLostReports, osaOnlyFilter, query]);
+  }, [activeTab, activeFoundReports, activeLostReports, query]);
 
   const handleTabChange = (nextTab: WalkInTab) => {
     setPage(1);
     const next = new URLSearchParams(searchParams);
     if (nextTab === "returns") {
       next.set("tab", "returns");
-      next.delete("osa");
     } else {
       next.delete("tab");
     }
@@ -190,11 +172,6 @@ export function WalkInPage() {
 
   const handleQueryChange = (next: string) => {
     setQuery(next);
-    setPage(1);
-  };
-
-  const handleOsaFilterChange = (next: "all" | "received" | "pending") => {
-    setOsaOnlyFilter(next);
     setPage(1);
   };
 
@@ -236,126 +213,9 @@ export function WalkInPage() {
     );
   };
 
-  const handleConfirmMarkReceived = () => {
-    if (!receiveTarget) return;
-    const target = receiveTarget;
-    const nextReceived = !target.receivedByOsa;
-    updateOsaReceipt.mutate(
-      { id: target.id, receivedByOsa: nextReceived },
-      {
-        onSuccess: (updatedItem) => {
-          setSelectedReport((current) =>
-            current?.id === updatedItem.id
-              ? { ...current, receivedByOsa: updatedItem.receivedByOsa ?? false }
-              : current,
-          );
-          toast.success(
-            nextReceived
-              ? `"${target.title}" marked as received by OSA.`
-              : `"${target.title}" marked as not yet received by OSA.`,
-          );
-          setReceiveTarget(null);
-        },
-        onError: (err) => {
-          const msg = (err as { response?: { data?: { message?: string } } })
-            ?.response?.data?.message;
-          toast.error(msg || "Could not update OSA receipt status.");
-          setReceiveTarget(null);
-        },
-      },
-    );
-  };
-
   return (
-    <AdminLayout
-      activeSection="walkin"
-      showSearch
-      query={query}
-      onQueryChange={handleQueryChange}
-      searchPlaceholder={
-        activeTab === "claims" ? "Search found items" : "Search lost items"
-      }
-    >
+    <AdminLayout activeSection="walkin">
       <div className="space-y-4">
-        {/* Tab switcher and OSA filter */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="tablist"
-            aria-label="Walk-in transaction type"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-800 dark:bg-neutral-900"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "claims"}
-              onClick={() => handleTabChange("claims")}
-              className={`inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-                activeTab === "claims"
-                  ? "bg-[#E5192D] text-white"
-                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-              }`}
-            >
-              <span>Walk-in claims</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                  activeTab === "claims"
-                    ? "bg-white/20 text-white"
-                    : "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
-                }`}
-              >
-                {activeFoundReports.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "returns"}
-              onClick={() => handleTabChange("returns")}
-              className={`inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-                activeTab === "returns"
-                  ? "bg-[#E5192D] text-white"
-                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-              }`}
-            >
-              <span>Walk-in returns</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                  activeTab === "returns"
-                    ? "bg-white/20 text-white"
-                    : "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
-                }`}
-              >
-                {activeLostReports.length}
-              </span>
-            </button>
-          </div>
-
-          {activeTab === "claims" && (
-            <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "received", label: "Received" },
-                  { id: "pending", label: "Not yet received" },
-                ] as const
-              ).map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => handleOsaFilterChange(chip.id)}
-                  className={`inline-flex h-9 items-center rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-                    osaOnlyFilter === chip.id
-                      ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                      : "border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
         <FadeIn key={activeTab} y={6} duration={0.25}>
           <Panel
             title={activeTab === "claims" ? "Found items" : "Lost items"}
@@ -366,6 +226,38 @@ export function WalkInPage() {
               </span>
             }
           >
+            <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
+              <PanelSearchInput
+                value={query}
+                onChange={handleQueryChange}
+                placeholder={
+                  activeTab === "claims"
+                    ? "Search found items…"
+                    : "Search lost items…"
+                }
+                className="w-full sm:w-72 lg:w-80"
+              />
+              <div className="flex flex-wrap gap-2">
+                <label className="sr-only" htmlFor="walkin-type-filter">
+                  Walk-in transaction type
+                </label>
+                <select
+                  id="walkin-type-filter"
+                  value={activeTab}
+                  onChange={(event) =>
+                    handleTabChange(event.target.value as WalkInTab)
+                  }
+                  className="h-9 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
+                >
+                  <option value="claims">
+                    Walk-in claims ({activeFoundReports.length})
+                  </option>
+                  <option value="returns">
+                    Walk-in returns ({activeLostReports.length})
+                  </option>
+                </select>
+              </div>
+            </div>
             {isLoading ? (
               <div className="flex min-h-[280px] items-center justify-center px-6 py-12">
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -415,17 +307,47 @@ export function WalkInPage() {
                   const hasPendingReturns = Boolean(returnInfo?.pendingCount);
                   const hasApprovedReturns = Boolean(returnInfo?.approvedCount);
 
+                  const claimReviewId =
+                    claimInfo?.firstApprovedId ?? claimInfo?.firstPendingId;
+                  const claimStatusSummary = hasApprovedClaims && claimInfo
+                    ? {
+                        label: `${claimInfo.approvedCount} approved ${claimInfo.approvedCount === 1 ? "claim" : "claims"}`,
+                        tooltip:
+                          "Review approved claim awaiting release before recording a walk-in claim",
+                      }
+                    : hasPendingClaims && claimInfo
+                      ? {
+                          label: `${claimInfo.pendingCount} pending ${claimInfo.pendingCount === 1 ? "claim" : "claims"}`,
+                          tooltip:
+                            "Review and reject pending claims before recording a walk-in claim",
+                        }
+                      : null;
+
+                  const returnStatusSummary = hasApprovedReturns && returnInfo
+                    ? {
+                        label: `${returnInfo.approvedCount} approved ${returnInfo.approvedCount === 1 ? "return" : "returns"}`,
+                        tooltip:
+                          "Review approved return awaiting handover before recording a walk-in return",
+                      }
+                    : hasPendingReturns && returnInfo
+                      ? {
+                          label: `${returnInfo.pendingCount} pending ${returnInfo.pendingCount === 1 ? "return" : "returns"}`,
+                          tooltip:
+                            "Review if this matches an existing online return submission",
+                        }
+                      : null;
+
                   return (
                     <div
                       key={report.id}
-                      className="flex flex-col gap-4 px-5 py-3.5 transition-colors hover:bg-neutral-50 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-neutral-800/40"
+                      className="flex flex-col gap-3 px-5 py-3.5 transition-colors hover:bg-neutral-50 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-neutral-800/40"
                     >
                       <button
                         type="button"
                         onClick={() => setSelectedReport(report)}
-                        className="group flex min-w-0 flex-1 items-center gap-4 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                        className="group flex min-w-0 flex-1 items-center gap-3.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
                       >
-                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
+                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
                           {report.image ? (
                             <img
                               src={report.image}
@@ -439,170 +361,68 @@ export function WalkInPage() {
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="truncate text-sm font-semibold text-neutral-900 group-hover:underline dark:text-neutral-100">
-                              {report.title}
-                            </h3>
-                            {activeTab === "claims" && (
-                              <OsaReceiptStatus received={report.receivedByOsa} />
-                            )}
-                          </div>
-
-                          {hasApprovedClaims && claimInfo && (
-                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                              <AlertTriangle
-                                className="h-3.5 w-3.5 shrink-0"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                              <span>
-                                {claimInfo.approvedCount} approved claim{" "}
-                                {claimInfo.approvedCount === 1
-                                  ? "request"
-                                  : "requests"}{" "}
-                                awaiting release — review before recording a
-                                walk-in claim
-                              </span>
+                          <h3 className="truncate text-sm font-semibold text-neutral-900 group-hover:underline dark:text-neutral-100">
+                            {report.title}
+                          </h3>
+                          {activeTab === "claims" && claimStatusSummary ? (
+                            <p
+                              title={claimStatusSummary.tooltip}
+                              className="mt-1 truncate text-xs font-medium text-amber-700 dark:text-amber-400"
+                            >
+                              {claimStatusSummary.label}
                             </p>
-                          )}
-
-                          {hasPendingClaims && claimInfo && (
-                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                              <AlertTriangle
-                                className="h-3.5 w-3.5 shrink-0"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                              <span>
-                                {claimInfo.pendingCount} pending claim{" "}
-                                {claimInfo.pendingCount === 1
-                                  ? "request"
-                                  : "requests"}{" "}
-                                — review and reject before recording a walk-in
-                                claim
-                              </span>
+                          ) : activeTab === "returns" && returnStatusSummary ? (
+                            <p
+                              title={returnStatusSummary.tooltip}
+                              className="mt-1 truncate text-xs font-medium text-amber-700 dark:text-amber-400"
+                            >
+                              {returnStatusSummary.label}
                             </p>
-                          )}
-
-                          {hasApprovedReturns && returnInfo && (
-                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                              <AlertTriangle
-                                className="h-3.5 w-3.5 shrink-0"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                              <span>
-                                {returnInfo.approvedCount} approved return{" "}
-                                {returnInfo.approvedCount === 1
-                                  ? "request"
-                                  : "requests"}{" "}
-                                awaiting handover — review before recording a
-                                walk-in return
-                              </span>
+                          ) : report.building ? (
+                            <p className="mt-1 truncate text-xs text-neutral-500 dark:text-neutral-400">
+                              {report.building}
                             </p>
-                          )}
-
-                          {hasPendingReturns && returnInfo && (
-                            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                              <AlertTriangle
-                                className="h-3.5 w-3.5 shrink-0"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                              <span>
-                                {returnInfo.pendingCount} pending online return{" "}
-                                {returnInfo.pendingCount === 1
-                                  ? "request"
-                                  : "requests"}{" "}
-                                — review if this matches an existing submission
-                              </span>
-                            </p>
-                          )}
+                          ) : null}
                         </div>
                       </button>
 
-                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                      <div className="flex shrink-0 items-center justify-end gap-3">
                         {activeTab === "claims" ? (
-                          <>
-                            {claimInfo?.firstApprovedId && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  navigate(
-                                    `${paths.adminClaims}/${encodeURIComponent(claimInfo.firstApprovedId!)}`,
-                                  )
-                                }
-                                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                              >
-                                Review approved
-                              </button>
-                            )}
-                            {claimInfo?.firstPendingId && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  navigate(
-                                    `${paths.adminClaims}/${encodeURIComponent(claimInfo.firstPendingId!)}`,
-                                  )
-                                }
-                                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                              >
-                                Review pending
-                              </button>
-                            )}
+                          hasBlockingClaims && claimReviewId ? (
                             <button
                               type="button"
-                              disabled={
-                                updateOsaReceipt.isPending ||
-                                (report.receivedByOsa && hasApprovedClaims)
+                              onClick={() =>
+                                navigate(
+                                  `${paths.adminClaims}/${encodeURIComponent(claimReviewId)}`,
+                                )
                               }
-                              title={
-                                report.receivedByOsa && hasApprovedClaims
-                                  ? "Cannot mark not yet received while an approved claim is awaiting release"
-                                  : undefined
-                              }
-                              onClick={() => setReceiveTarget(report)}
-                              className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                              className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
                             >
-                              {report.receivedByOsa
-                                ? "Mark not yet received"
-                                : "Mark received"}
+                              {hasApprovedClaims ? "Review approved" : "Review pending"}
                             </button>
+                          ) : (
                             <button
                               type="button"
-                              disabled={
-                                !report.receivedByOsa || hasBlockingClaims
-                              }
-                              title={
-                                hasApprovedClaims
-                                  ? "This item has an approved claim awaiting release"
-                                  : hasPendingClaims
-                                    ? "Review and reject all pending claim requests on this item before recording a walk-in claim"
-                                    : !report.receivedByOsa
-                                      ? "Mark the item as received by OSA before recording a walk-in claim"
-                                      : "Record a walk-in claim at the OSA desk"
-                              }
                               onClick={() => setClaimTarget(report)}
-                              className="inline-flex h-9 items-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#c81526] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 dark:focus-visible:ring-offset-neutral-900"
+                              className="inline-flex h-8 cursor-pointer items-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#c81526] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
                             >
                               Walk-in claim
                             </button>
-                          </>
+                          )
+                        ) : hasApprovedReturns && returnInfo?.firstApprovedId ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(
+                                `${paths.adminReturns}/${encodeURIComponent(returnInfo.firstApprovedId!)}`,
+                              )
+                            }
+                            className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                          >
+                            Review approved
+                          </button>
                         ) : (
                           <>
-                            {returnInfo?.firstApprovedId && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  navigate(
-                                    `${paths.adminReturns}/${encodeURIComponent(returnInfo.firstApprovedId!)}`,
-                                  )
-                                }
-                                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                              >
-                                Review approved
-                              </button>
-                            )}
                             {returnInfo?.firstPendingId && (
                               <button
                                 type="button"
@@ -611,21 +431,15 @@ export function WalkInPage() {
                                     `${paths.adminReturns}/${encodeURIComponent(returnInfo.firstPendingId!)}`,
                                   )
                                 }
-                                className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                                className="cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-400 dark:hover:text-neutral-100"
                               >
                                 Review pending
                               </button>
                             )}
                             <button
                               type="button"
-                              disabled={hasApprovedReturns}
-                              title={
-                                hasApprovedReturns
-                                  ? "This lost item already has an approved return awaiting handover"
-                                  : "Record a walk-in return at the OSA desk"
-                              }
                               onClick={() => setReturnTarget(report)}
-                              className="inline-flex h-9 items-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#c81526] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 dark:focus-visible:ring-offset-neutral-900"
+                              className="inline-flex h-8 cursor-pointer items-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#c81526] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900"
                             >
                               Walk-in return
                             </button>
@@ -692,16 +506,6 @@ export function WalkInPage() {
           onSuccess={() => setReturnTarget(null)}
         />
       )}
-
-      <OsaReceiptConfirmModal
-        open={Boolean(receiveTarget)}
-        itemName={receiveTarget?.title ?? ""}
-        nextReceived={!receiveTarget?.receivedByOsa}
-        context="item"
-        isUpdating={updateOsaReceipt.isPending}
-        onCancel={() => setReceiveTarget(null)}
-        onConfirm={handleConfirmMarkReceived}
-      />
 
       {selectedReport && (
         <ItemDetailsDialog

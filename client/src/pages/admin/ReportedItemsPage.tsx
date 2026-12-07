@@ -136,13 +136,7 @@ export function ReportedItemsPage() {
   };
 
   return (
-    <AdminLayout
-      activeSection="reported"
-      showSearch
-      query={query}
-      onQueryChange={setQuery}
-      searchPlaceholder="Search flagged posts, reasons, or flaggers"
-    >
+    <AdminLayout activeSection="reported">
       {isLoading ? (
         <ReportedItemsSkeleton />
       ) : isError ? (
@@ -162,6 +156,8 @@ export function ReportedItemsPage() {
         <ReportedItemsView
           reports={visibleReports}
           allFlaggedCount={flaggedReports.length}
+          query={query}
+          onQueryChange={setQuery}
           typeFilter={typeFilter}
           onTypeFilterChange={setTypeFilter}
           typeCounts={typeCounts}

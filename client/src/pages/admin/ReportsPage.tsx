@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, ListFilter, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { FilterOptionsModal } from "@/components/admin/FilterOptionsModal";
 import { ItemTable } from "@/components/admin/ItemTable";
-import { Panel } from "@/components/admin/Panel";
+import { Panel, PanelSearchInput } from "@/components/admin/Panel";
 import { ItemDetailsDialog } from "@/components/admin/ItemDetailsDialog";
 import { serverItemToAdminReport } from "@/components/admin/adminData";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
@@ -227,17 +227,10 @@ export function ReportsPage() {
   };
 
   return (
-    <AdminLayout
-      activeSection="items"
-      showSearch
-      query={query}
-      onQueryChange={updateQuery}
-      searchPlaceholder="Search items by name…"
-    >
+    <AdminLayout activeSection="items">
       <Panel
         title="Item reports"
-        borderless
-        className="flex h-[calc(100dvh-10rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-8rem)]"
+        className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <span className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -263,6 +256,12 @@ export function ReportsPage() {
         }
       >
         <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
+          <PanelSearchInput
+            value={query}
+            onChange={updateQuery}
+            placeholder="Search items by name…"
+            className="w-full sm:w-64 lg:w-72"
+          />
           <div className="flex flex-wrap gap-2">
             <label className="sr-only" htmlFor="report-status-filter">
               Filter by status

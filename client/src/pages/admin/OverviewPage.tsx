@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { Overview } from "@/components/admin/Overview";
 import { serverItemToAdminReport } from "@/components/admin/adminData";
 import type { AdminSection } from "@/components/admin/types";
-import { useAuth } from "@/context/useAuth";
 import { useItems } from "@/hooks/useItems";
 import { useAdminClaims } from "@/hooks/useClaims";
 import { useAdminReturns } from "@/hooks/useReturns";
@@ -14,8 +13,6 @@ import { adminSectionPaths } from "./sectionPaths";
 
 export function OverviewPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
   const {
     data: serverItems = [],
     isLoading: itemsLoading,
@@ -91,7 +88,6 @@ export function OverviewPage() {
           reports={reports}
           claims={claims}
           returnRequests={returnRequests}
-          isAdmin={isAdmin}
           onNavigate={handleNavigate}
         />
       )}

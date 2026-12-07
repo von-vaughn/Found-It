@@ -15,7 +15,7 @@ import {
 } from "@tanstack/react-query";
 import { filterInfinitePages, mapInfinitePages } from "@/lib/queryCache";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
-import { Panel } from "@/components/admin/Panel";
+import { Panel, PanelSearchInput } from "@/components/admin/Panel";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { SuspendUserModal } from "@/components/admin/SuspendUserModal";
 import type { AdminUser, AdminUserRole } from "@/components/admin/types";
@@ -491,13 +491,7 @@ export function UsersPage() {
         : `${filteredUsers.length} admins`;
 
   return (
-    <AdminLayout
-      activeSection="users"
-      showSearch
-      query={query}
-      onQueryChange={updateQuery}
-      searchPlaceholder="Search accounts by name or email…"
-    >
+    <AdminLayout activeSection="users">
       {usersQuery.isPending ? (
         <Panel title="User Management">
           <div
@@ -571,7 +565,13 @@ export function UsersPage() {
               </div>
             }
           >
-            <div className="flex flex-col gap-3 border-b border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:px-5">
+            <div className="flex flex-col gap-3 border-b border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
+              <PanelSearchInput
+                value={query}
+                onChange={updateQuery}
+                placeholder="Search accounts by name or email…"
+                className="w-full sm:w-72 lg:w-80"
+              />
               <div className="flex flex-wrap gap-2">
                 {isAdmin && (
                   <>

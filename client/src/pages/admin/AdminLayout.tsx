@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, Search } from "lucide-react";
+import { Menu } from "lucide-react";
 import toast from "react-hot-toast";
 import { FadeIn } from "@/components/FadeIn";
 import { useAuth } from "@/context/useAuth";
@@ -9,10 +9,7 @@ import {
   AdminSidebar,
   type AdminNotification,
 } from "@/components/admin/AdminSidebar";
-import {
-  getPageCopy,
-  navigationFor,
-} from "@/components/admin/adminData";
+import { navigationFor } from "@/components/admin/adminData";
 import type { AdminSection } from "@/components/admin/types";
 import {
   useDeleteReadNotifications,
@@ -30,19 +27,11 @@ import { adminSectionPaths } from "./sectionPaths";
 
 interface AdminLayoutProps {
   activeSection: AdminSection;
-  showSearch?: boolean;
-  query?: string;
-  onQueryChange?: (value: string) => void;
-  searchPlaceholder?: string;
   children: React.ReactNode;
 }
 
 export function AdminLayout({
   activeSection,
-  showSearch = false,
-  query = "",
-  onQueryChange,
-  searchPlaceholder = "Search reports and claims…",
   children,
 }: AdminLayoutProps) {
   const navigate = useNavigate();
@@ -84,8 +73,6 @@ export function AdminLayout({
         })),
     [serverNotifications],
   );
-
-  const copy = getPageCopy(activeSection, isAdmin);
 
   const handleNotificationSelect = (notification: AdminNotification) => {
     if (!notification.read) {
@@ -196,36 +183,6 @@ export function AdminLayout({
           </Link>
         </header>
 
-      {showSearch && onQueryChange && (
-        <header
-          className="notifications-shift sticky top-14 z-20 hidden h-16 w-full items-center justify-between gap-3 bg-[#f7f7f8]/95 dark:bg-neutral-950/95 px-4 backdrop-blur-sm transition-[margin,width] duration-300 sm:flex sm:px-6 lg:px-8 md:top-0"
-        >
-          <FadeIn
-            onceKey={
-              user?.id
-                ? `admin-header-search-${user.id}`
-                : "admin-header-search"
-            }
-            className="relative hidden min-w-0 flex-1 sm:block"
-          >
-            <Search
-              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 dark:text-neutral-500"
-              aria-hidden="true"
-            />
-            <input
-              aria-label="Search OSA records"
-              name="admin-search"
-              type="search"
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              placeholder={searchPlaceholder}
-              autoComplete="off"
-              className="h-10 w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 pl-9 pr-3 text-xs text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
-            />
-          </FadeIn>
-        </header>
-      )}
-
         <main
           id="admin-main"
           className={
@@ -240,24 +197,6 @@ export function AdminLayout({
           >
             Skip to main content
           </a>
-
-          {showSearch && onQueryChange && (
-            <div className="mb-4 flex flex-col gap-2 sm:hidden">
-              <label htmlFor="mobile-admin-search" className="sr-only">
-                Search {copy.title.toLowerCase()}
-              </label>
-              <input
-                id="mobile-admin-search"
-                name="admin-search"
-                type="search"
-                value={query}
-                onChange={(event) => onQueryChange(event.target.value)}
-                placeholder={searchPlaceholder}
-                autoComplete="off"
-                className="h-10 w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
-              />
-            </div>
-          )}
 
           <FadeIn key={location.pathname} y={8} duration={0.3} delay={0}>
             {children}

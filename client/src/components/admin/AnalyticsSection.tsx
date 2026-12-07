@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
-import type { ClaimRequest } from "@/types/claim";
 import {
   computeMonthlyReportsTrend,
   getAvailableReportYears,
   type RankedCount,
-  type StatusFunnelRow,
 } from "./dashboardAnalytics";
 import type { AdminReport } from "./types";
 
@@ -24,39 +22,14 @@ const MONTH_OPTIONS = [
   { value: "11", label: "December" },
 ] as const;
 
-const FUNNEL_STYLES = {
-  amber: {
-    bar: "bg-amber-500",
-    dot: "bg-amber-500",
-  },
-  blue: {
-    bar: "bg-neutral-500 dark:bg-neutral-400",
-    dot: "bg-neutral-500 dark:bg-neutral-400",
-  },
-  emerald: {
-    bar: "bg-emerald-600 dark:bg-emerald-500",
-    dot: "bg-emerald-600 dark:bg-emerald-500",
-  },
-  red: {
-    bar: "bg-[#E5192D]",
-    dot: "bg-[#E5192D]",
-  },
-} as const;
-
 export function AnalyticsSection({
   reports,
-  claims,
-  returnRequests,
   topCategories,
   topBuildings,
-  requestFunnel,
 }: {
   reports: AdminReport[];
-  claims: ClaimRequest[];
-  returnRequests: ClaimRequest[];
   topCategories: RankedCount[];
   topBuildings: RankedCount[];
-  requestFunnel: StatusFunnelRow[];
 }) {
   const [selectedYear, setSelectedYear] = useState<number>(() =>
     new Date().getFullYear(),
@@ -108,7 +81,6 @@ export function AnalyticsSection({
     ? (trendBuckets.find((bucket) => bucket.key === hoveredBucketKey) ?? null)
     : null;
 
-  const totalRequests = claims.length + returnRequests.length;
   const maxCategoryCount = Math.max(
     ...topCategories.map((row) => row.count),
     1,
@@ -116,12 +88,11 @@ export function AnalyticsSection({
 
   return (
     <div className="space-y-6">
-      {/* Row 3: Primary chart (8 cols) + Request lifecycle ledger (4 cols) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <section
-            aria-labelledby="reports-trend-heading"
-            className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-8"
-          >
+      {/* Row 3: Primary chart */}
+      <section
+        aria-labelledby="reports-trend-heading"
+        className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6"
+      >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2
@@ -293,94 +264,6 @@ export function AnalyticsSection({
               </div>
             </div>
           </section>
-
-          {/* Right: Request lifecycle breakdown */}
-          <section
-            aria-labelledby="request-funnel-heading"
-            className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-4"
-          >
-            <div>
-              <div className="flex items-baseline justify-between gap-2">
-                <h2
-                  id="request-funnel-heading"
-                  className="text-sm font-medium text-neutral-900 dark:text-neutral-100"
-                >
-                  Request lifecycle
-                </h2>
-                <span className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                  {totalRequests} total
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                Claim and return outcomes
-              </p>
-
-              {totalRequests === 0 ? (
-                <div className="mt-12 flex flex-col items-center justify-center rounded-xl border border-dashed border-neutral-200 px-4 py-8 text-center dark:border-neutral-800">
-                  <p className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    No active requests yet
-                  </p>
-                  <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                    Outcomes appear as students submit claims and returns
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div
-                    className="mt-6 flex h-2 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"
-                    role="img"
-                    aria-label="Request lifecycle distribution"
-                  >
-                    {requestFunnel.map((row) =>
-                      row.count > 0 ? (
-                        <div
-                          key={row.label}
-                          className={`h-full ${FUNNEL_STYLES[row.tone].bar}`}
-                          style={{
-                            width: `${Math.max(4, Math.round((row.count / totalRequests) * 100))}%`,
-                          }}
-                          title={`${row.label}: ${row.count} (${row.share}%)`}
-                        />
-                      ) : null,
-                    )}
-                  </div>
-
-                  <ul className="mt-6 divide-y divide-neutral-100 dark:divide-neutral-800">
-                    {requestFunnel.map((row) => (
-                      <li
-                        key={row.label}
-                        className="flex items-center justify-between gap-3 py-3 text-xs first:pt-0 last:pb-0"
-                      >
-                        <span className="inline-flex items-center gap-2 text-neutral-700 dark:text-neutral-300">
-                          <span
-                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${FUNNEL_STYLES[row.tone].dot}`}
-                            aria-hidden="true"
-                          />
-                          {row.label}
-                        </span>
-                        <span className="flex items-baseline gap-3 tabular-nums">
-                          <span className="font-medium text-neutral-900 dark:text-neutral-100">
-                            {row.count}
-                          </span>
-                          <span className="w-10 text-right font-mono text-xs text-neutral-500 dark:text-neutral-400">
-                            {row.share}%
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-
-            {totalRequests > 0 && (
-              <div className="mt-6 flex items-center justify-between border-t border-neutral-100 pt-4 font-mono text-xs text-neutral-500 tabular-nums dark:border-neutral-800 dark:text-neutral-400">
-                <span>Claims: {claims.length}</span>
-                <span>Returns: {returnRequests.length}</span>
-              </div>
-            )}
-          </section>
-        </div>
 
       {/* Row 4: Asymmetric breakdown — Top categories (7 cols bars) + Campus hotspots (5 cols table) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
