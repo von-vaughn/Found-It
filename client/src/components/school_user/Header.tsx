@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
-import { useAuth } from "@/context/useAuth";
 import { useNavigate } from "react-router-dom";
 import { SearchPaletteModal } from "@/components/SearchPaletteModal";
 import { FadeIn } from "@/components/FadeIn";
@@ -31,7 +30,6 @@ export const Header: React.FC<HeaderProps> = ({
   isFilterModalOpen,
   onFilterModalOpenChange,
 }) => {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [localPaletteOpen, setLocalPaletteOpen] = useState(false);
   const isPaletteOpen = isFilterModalOpen ?? localPaletteOpen;
@@ -47,13 +45,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="h-full flex items-center justify-between w-full">
       {/* Search Input Bar */}
         <div className="flex-1">
-          <FadeIn
-            onceKey={
-              user?.id
-                ? `school-header-search-${user.id}`
-                : "school-header-search"
-            }
-          >
+          <FadeIn>
             <div
               data-tour="school-search"
               className="relative flex items-center gap-2"

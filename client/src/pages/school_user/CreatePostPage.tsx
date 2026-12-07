@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { ArrowLeft } from "lucide-react";
 import {
   useLocation,
   useNavigate,
@@ -75,6 +76,14 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
     navigate(id ? `/dashboard/items/${id}` : "/dashboard");
   };
 
+  const handleGoBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate(id ? `/dashboard/items/${id}` : "/dashboard");
+    }
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
       <Sidebar
@@ -87,8 +96,26 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 dark:bg-neutral-950">
+        <main
+          className={`mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 sm:px-6 lg:px-8 dark:bg-neutral-950 ${
+            isEditingRoute ? "pt-4 pb-6 sm:pb-8" : "py-6 sm:py-8"
+          }`}
+        >
           <div className="min-w-0 w-full">
+            {isEditingRoute && (
+              <FadeIn>
+                <div className="mb-4 flex w-full items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={handleGoBack}
+                    className="-ml-3 inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Go back
+                  </button>
+                </div>
+              </FadeIn>
+            )}
             {isEditingRoute && isItemLoading && !initialItem ? (
               <p className="mt-8 text-sm text-neutral-500 dark:text-neutral-400">
                 Loading report…

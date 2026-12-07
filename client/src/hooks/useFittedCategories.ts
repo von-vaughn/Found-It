@@ -41,14 +41,18 @@ export function useFittedCategories() {
 
     const updateVisibleCategoryCount = () => {
       const availableWidth = row.clientWidth;
+      if (availableWidth <= 0) return;
       const categoryButtons = Array.from(measureRow.children).slice(
         0,
         categories.length,
       ) as HTMLElement[];
+      // Use offsetWidth rather than getBoundingClientRect().width so parent
+      // entrance transforms (e.g. GSAP scale) cannot under-measure pills and
+      // cause the trailing pill / "More" button to clip once scale reaches 1.
       const categoryWidths = categoryButtons.map(
-        (button) => button.getBoundingClientRect().width,
+        (button) => button.offsetWidth,
       );
-      const moreWidth = moreButton.getBoundingClientRect().width;
+      const moreWidth = moreButton.offsetWidth;
       const gap =
         Number.parseFloat(getComputedStyle(measureRow).columnGap) || 0;
       const allCategoriesWidth =
@@ -73,11 +77,18 @@ export function useFittedCategories() {
     };
 
     updateVisibleCategoryCount();
+    let cancelled = false;
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) updateVisibleCategoryCount();
+    });
     const observer = new ResizeObserver(updateVisibleCategoryCount);
     observer.observe(row);
     observer.observe(measureRow);
-    return () => observer.disconnect();
-  }, [categories.length]);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [categories]);
 
   const visibleCategories = useMemo(
     () => categories.slice(0, visibleCategoryCount),
