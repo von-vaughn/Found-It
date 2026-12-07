@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ListFilter, Plus } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ListFilter,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import toast from "react-hot-toast";
+import { DatePickerField } from "@/components/DatePickerField";
 import { FilterOptionsModal } from "@/components/admin/FilterOptionsModal";
 import { ItemTable } from "@/components/admin/ItemTable";
 import { Panel, PanelSearchInput } from "@/components/admin/Panel";
@@ -11,6 +18,7 @@ import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { ITEM_CATEGORIES } from "@/data/itemCategories";
 import { useBuildings } from "@/hooks/useBuildings";
 import { formatCategoryLabel, useCategories } from "@/hooks/useCategories";
+import { localTodayDate } from "@/lib/date";
 import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
 import { useSelectedReport } from "@/components/admin/useSelectedReport";
@@ -37,6 +45,12 @@ export function ReportsPage() {
   const [buildingFilter, setBuildingFilter] = useState(
     () => searchParams.get("building") ?? "All buildings",
   );
+  const [dateFilter, setDateFilter] = useState(
+    () => searchParams.get("date") ?? "All dates",
+  );
+  const [customDate, setCustomDate] = useState(
+    () => searchParams.get("on") ?? "",
+  );
   const [currentPage, setCurrentPage] = useState(() => {
     const parsed = Number.parseInt(searchParams.get("page") ?? "1", 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
@@ -54,6 +68,10 @@ export function ReportsPage() {
     else next.delete("category");
     if (buildingFilter !== "All buildings") next.set("building", buildingFilter);
     else next.delete("building");
+    if (dateFilter !== "All dates") next.set("date", dateFilter);
+    else next.delete("date");
+    if (dateFilter === "Specific date" && customDate) next.set("on", customDate);
+    else next.delete("on");
     if (currentPage > 1) next.set("page", String(currentPage));
     else next.delete("page");
     if (next.toString() === searchParams.toString()) return;
@@ -62,6 +80,8 @@ export function ReportsPage() {
     buildingFilter,
     categoryFilter,
     currentPage,
+    customDate,
+    dateFilter,
     osaReceiptFilter,
     query,
     searchParams,
@@ -147,6 +167,14 @@ export function ReportsPage() {
 
   const filteredRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
+    const todayIso = localTodayDate();
+    const daysAgoIso = (days: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      return localTodayDate(d);
+    };
+    const last7Cutoff = daysAgoIso(6);
+    const last30Cutoff = daysAgoIso(29);
 
     return reports.filter((report) => {
       if (statusFilter === "Flagged") {
@@ -178,6 +206,26 @@ export function ReportsPage() {
       ) {
         return false;
       }
+      if (dateFilter !== "All dates") {
+        const reportDateIso =
+          report.date?.slice(0, 10) ||
+          (report.reportedAt ? localTodayDate(new Date(report.reportedAt)) : "");
+        if (!reportDateIso) return false;
+        if (dateFilter === "Today" && reportDateIso !== todayIso) return false;
+        if (dateFilter === "Last 7 days" && reportDateIso < last7Cutoff)
+          return false;
+        if (dateFilter === "Last 30 days" && reportDateIso < last30Cutoff)
+          return false;
+        if (dateFilter === "Older than 30 days" && reportDateIso >= last30Cutoff)
+          return false;
+        if (
+          dateFilter === "Specific date" &&
+          customDate &&
+          reportDateIso !== customDate
+        ) {
+          return false;
+        }
+      }
       if (!normalizedQuery) return true;
 
       return report.title.toLowerCase().includes(normalizedQuery);
@@ -185,6 +233,8 @@ export function ReportsPage() {
   }, [
     buildingFilter,
     categoryFilter,
+    customDate,
+    dateFilter,
     osaReceiptFilter,
     query,
     reports,
@@ -223,6 +273,37 @@ export function ReportsPage() {
 
   const updateBuildingFilter = (value: string) => {
     setBuildingFilter(value);
+    setCurrentPage(1);
+  };
+
+  const updateDateFilter = (value: string) => {
+    setDateFilter(value);
+    if (value !== "Specific date") setCustomDate("");
+    setCurrentPage(1);
+  };
+
+  const updateCustomDate = (value: string) => {
+    setCustomDate(value);
+    setCurrentPage(1);
+  };
+
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    statusFilter !== "All statuses" ||
+    osaReceiptFilter !== "All found items" ||
+    categoryFilter !== "All categories" ||
+    buildingFilter !== "All buildings" ||
+    dateFilter !== "All dates" ||
+    Boolean(customDate);
+
+  const handleClearFilters = () => {
+    setQuery("");
+    setStatusFilter("All statuses");
+    setOsaReceiptFilter("All found items");
+    setCategoryFilter("All categories");
+    setBuildingFilter("All buildings");
+    setDateFilter("All dates");
+    setCustomDate("");
     setCurrentPage(1);
   };
 
@@ -329,6 +410,49 @@ export function ReportsPage() {
                 <option key={building}>{building}</option>
               ))}
             </select>
+
+            <label className="sr-only" htmlFor="report-date-filter">
+              Filter by date
+            </label>
+            <select
+              id="report-date-filter"
+              name="report-date"
+              value={dateFilter}
+              onChange={(event) => updateDateFilter(event.target.value)}
+              className="h-9 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs text-neutral-700 dark:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+            >
+              <option value="All dates">All dates</option>
+              <option value="Today">Today</option>
+              <option value="Last 7 days">Last 7 days</option>
+              <option value="Last 30 days">Last 30 days</option>
+              <option value="Older than 30 days">Older than 30 days</option>
+              <option value="Specific date">Specific date</option>
+            </select>
+
+            {dateFilter === "Specific date" && (
+              <div className="w-40">
+                <DatePickerField
+                  id="report-custom-date-filter"
+                  value={customDate}
+                  onChange={updateCustomDate}
+                  max={localTodayDate()}
+                  allowClear
+                  placeholder="Pick a date"
+                  className="h-9 w-full rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs text-neutral-700 dark:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                />
+              </div>
+            )}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear filters
+              </button>
+            )}
           </div>
         </div>
 

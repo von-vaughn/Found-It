@@ -277,6 +277,14 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
     }
   };
 
+  const canSubmitDetails = Boolean(
+    itemTitle.trim() &&
+      importantDetails.trim() &&
+      location.trim() &&
+      dateFound &&
+      timeFound,
+  );
+
   const title =
     step === "camera"
       ? "Photograph the found item"
@@ -655,8 +663,10 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="inline-flex h-11 items-center justify-center rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+              disabled={isSubmitting || !canSubmitDetails}
+              className={`inline-flex h-11 items-center justify-center rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-50 ${
+                isSubmitting ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
+              }`}
             >
               {isSubmitting ? "Submitting..." : "Submit details"}
             </button>

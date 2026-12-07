@@ -382,6 +382,18 @@ export function WalkInReturnModal({
     }
   };
 
+  const canSubmitDetails = Boolean(
+    (mode === "account"
+      ? accountSchoolId.trim() && lookupState === "found" && matchedUserId
+      : fullName.trim().length >= 2 && schoolId.trim().length >= 2) &&
+      claimantTitle.trim() &&
+      importantDetails.trim() &&
+      location.trim() &&
+      dateFound &&
+      timeFound &&
+      approvalInstructions.trim(),
+  );
+
   const title =
     step === "camera"
       ? "Photograph the found item"
@@ -986,8 +998,10 @@ export function WalkInReturnModal({
             </button>
             <button
               type="submit"
-              disabled={busy || (mode === "account" && lookupState !== "found")}
-              className="inline-flex h-11 items-center justify-center rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+              disabled={busy || !canSubmitDetails}
+              className={`inline-flex h-11 items-center justify-center rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-50 ${
+                busy ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
+              }`}
             >
               {busy ? "Submitting..." : "Submit details"}
             </button>
