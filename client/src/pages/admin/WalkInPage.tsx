@@ -378,10 +378,6 @@ export function WalkInPage() {
                             >
                               {returnStatusSummary.label}
                             </p>
-                          ) : report.building ? (
-                            <p className="mt-1 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                              {report.building}
-                            </p>
                           ) : null}
                         </div>
                       </button>
