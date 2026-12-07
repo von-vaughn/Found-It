@@ -23,5 +23,3 @@ export function AdminCreatePostPage() {
     </AdminLayout>
   );
 }
-
-export default AdminCreatePostPage;

@@ -1060,5 +1060,3 @@ export function UsersPage() {
     </AdminLayout>
   );
 }
-
-export default UsersPage;

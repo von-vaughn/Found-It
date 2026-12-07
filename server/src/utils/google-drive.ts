@@ -19,7 +19,7 @@ let driveClient: drive_v3.Drive | null = null;
  * Returns a cached, authenticated Google Drive v3 client instance.
  * Uses its own separate OAuth2 credentials from the Gmail API.
  */
-export function getDriveClient(): drive_v3.Drive {
+function getDriveClient(): drive_v3.Drive {
   if (!driveClient) {
     if (!isDriveConfigured()) {
       throw new Error(

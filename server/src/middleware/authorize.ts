@@ -12,7 +12,7 @@ import { ROLE_LEVEL, type Role } from '../types/roles';
  * The check is hierarchy-aware: passing 'staff' allows 'staff' and 'admin'.
  * Passing multiple roles allows any role at/above the lowest listed level.
  */
-export function authorize(...allowed: Role[]) {
+function authorize(...allowed: Role[]) {
   const minLevel = Math.min(...allowed.map((r) => ROLE_LEVEL[r]));
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {

@@ -500,5 +500,3 @@ const DashboardGridSkeleton: React.FC = () => (
     ))}
   </div>
 );
-
-export default DashboardPage;

@@ -120,13 +120,6 @@ export async function getAdminClaimById(id: string): Promise<ServerClaim> {
   return data.claim;
 }
 
-export interface WalkInSchoolUserOption {
-  id: string;
-  name: string;
-  email: string;
-  schoolId: string | null;
-}
-
 export type CreateWalkInClaimPayload =
   | {
       itemId: string;
@@ -152,19 +145,6 @@ export async function checkSchoolUserBySchoolId(
     { params: { schoolId: schoolId.trim() } },
   );
   return data;
-}
-
-/** GET /api/claims/admin/school-users — search active school users for walk-in claims. */
-export async function searchSchoolUsersForWalkIn(
-  search: string,
-): Promise<WalkInSchoolUserOption[]> {
-  const { data } = await api.get<{
-    users: WalkInSchoolUserOption[];
-    count: number;
-  }>("/claims/admin/school-users", {
-    params: search.trim() ? { search: search.trim() } : {},
-  });
-  return data.users;
 }
 
 /** POST /api/claims/admin/walk-in — record and complete a walk-in claim at OSA. */

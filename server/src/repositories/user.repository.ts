@@ -183,13 +183,6 @@ export async function listUsersPage(
   };
 }
 
-export async function listUsers(
-  filter?: { role?: Role; search?: string },
-): Promise<Array<SafeUser & { reportCount: number }>> {
-  const { users } = await listUsersPage(filter);
-  return users;
-}
-
 export async function updateUserRole(
   id: string,
   role: Role,

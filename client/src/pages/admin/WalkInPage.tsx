@@ -716,5 +716,3 @@ export function WalkInPage() {
     </AdminLayout>
   );
 }
-
-export default WalkInPage;

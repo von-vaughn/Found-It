@@ -440,5 +440,3 @@ export function ReportsPage() {
     </AdminLayout>
   );
 }
-
-export default ReportsPage;

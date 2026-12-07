@@ -58,7 +58,7 @@ export const serverItemToAdminReport = (item: ServerItem): AdminReport => ({
   isHiddenByAccountStatus: Boolean(item.isHiddenByAccountStatus),
 });
 
-export const navigation: AdminSidebarItem<AdminSection>[] = [
+const navigation: AdminSidebarItem<AdminSection>[] = [
   {
     id: "overview",
     label: "Dashboard",
@@ -117,7 +117,7 @@ export const navigation: AdminSidebarItem<AdminSection>[] = [
 ];
 
 /** Sections only an admin may reach; hidden from the staff sidebar and route-guarded. */
-export const adminOnlySections: AdminSection[] = [
+const adminOnlySections: AdminSection[] = [
   "users",
   "audit",
 ];
@@ -130,7 +130,7 @@ export function navigationFor(
     : navigation.filter((item) => !adminOnlySections.includes(item.id));
 }
 
-export const pageCopy: Record<AdminSection, { title: string; description: string }> = {
+const pageCopy: Record<AdminSection, { title: string; description: string }> = {
   overview: {
     title: "Staff dashboard",
     description: "",
@@ -166,7 +166,7 @@ export const pageCopy: Record<AdminSection, { title: string; description: string
 };
 
 /** Copy that differs when an admin views the same section. */
-export const adminPageCopy: Partial<
+const adminPageCopy: Partial<
   Record<AdminSection, { title: string; description: string }>
 > = {
   overview: {

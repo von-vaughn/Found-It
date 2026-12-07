@@ -184,5 +184,3 @@ export function ReportedItemsPage() {
     </AdminLayout>
   );
 }
-
-export default ReportedItemsPage;

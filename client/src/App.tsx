@@ -21,7 +21,7 @@ function ScrollToTop() {
   return null;
 }
 
-export function App() {
+function App() {
   return (
     <AuthProvider>
       <ThemeProvider>

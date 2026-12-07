@@ -12,20 +12,20 @@ interface CategoriesResponse {
   categories: Category[];
 }
 
-export const categoryQueryKey = ["categories"] as const;
+const categoryQueryKey = ["categories"] as const;
 
 /** Fetches all categories from the server. */
-export async function fetchCategories(): Promise<Category[]> {
+async function fetchCategories(): Promise<Category[]> {
   const { data } = await api.get<CategoriesResponse>("/categories");
   return data.categories;
 }
 
-export async function createCategory(name: string): Promise<Category> {
+async function createCategory(name: string): Promise<Category> {
   const { data } = await api.post<{ category: Category }>("/categories", { name });
   return data.category;
 }
 
-export async function deleteCategory(id: string): Promise<void> {
+async function deleteCategory(id: string): Promise<void> {
   await api.delete<{ message: string }>(`/categories/${id}`);
 }
 

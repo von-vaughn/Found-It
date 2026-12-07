@@ -122,5 +122,3 @@ export const FiltersPage: React.FC<FiltersPageProps> = ({
     </div>
   );
 };
-
-export default FiltersPage;

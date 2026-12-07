@@ -1,6 +1,6 @@
 export const MAX_POST_IMAGES = 4;
 
-export function getRemainingImageSlots(currentCount: number): number {
+function getRemainingImageSlots(currentCount: number): number {
   return Math.max(0, MAX_POST_IMAGES - currentCount);
 }
 

@@ -246,5 +246,3 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     </div>
   );
 };
-
-export default NotificationsPage;

@@ -1,7 +1,6 @@
 import {
   useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
   type InfiniteData,
   type QueryClient,
@@ -10,7 +9,6 @@ import {
 import { useAuth } from "@/context/useAuth";
 import { isInfiniteData } from "@/lib/queryCache";
 import {
-  listNotifications,
   listNotificationsPage,
   deleteNotification,
   deleteReadNotifications,
@@ -65,18 +63,6 @@ function updateInfiniteNotifications(
     { queryKey: notificationKeys.infinitePrefix(userId) },
     (current) => (isInfiniteData<ListNotificationsPageResult>(current) ? transform(current) : current),
   );
-}
-
-export function useNotifications() {
-  const { user } = useAuth();
-  return useQuery<ServerNotification[], Error>({
-    queryKey: notificationKeys.user(user?.id),
-    queryFn: listNotifications,
-    enabled: Boolean(user),
-    staleTime: 0,
-    refetchInterval: 10_000,
-    refetchIntervalInBackground: false,
-  });
 }
 
 export function useInfiniteNotifications(pageSize = 25) {

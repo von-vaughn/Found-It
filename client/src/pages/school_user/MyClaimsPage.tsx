@@ -741,5 +741,3 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
     </div>
   );
 };
-
-export default MyClaimsPage;

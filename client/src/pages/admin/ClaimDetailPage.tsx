@@ -138,5 +138,3 @@ export function ClaimDetailPage() {
     </AdminLayout>
   );
 }
-
-export default ClaimDetailPage;

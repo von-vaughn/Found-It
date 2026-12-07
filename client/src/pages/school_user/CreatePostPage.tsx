@@ -139,5 +139,3 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
     </div>
   );
 };
-
-export default CreatePostPage;

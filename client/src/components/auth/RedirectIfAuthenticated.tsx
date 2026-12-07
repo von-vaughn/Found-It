@@ -54,5 +54,3 @@ export const RedirectIfAuthenticated: React.FC<{
 
   return <>{children}</>;
 };
-
-export default RedirectIfAuthenticated;

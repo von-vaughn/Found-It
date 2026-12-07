@@ -31,7 +31,7 @@ import {
 import { parsePagination } from "../validation/pagination";
 import { UUID_RE } from "../validation/dates";
 
-export const MAX_REJECTED_CLAIMS_PER_ITEM = 2;
+const MAX_REJECTED_CLAIMS_PER_ITEM = 2;
 
 export function isLostAfterFound(
   lostDate: string,

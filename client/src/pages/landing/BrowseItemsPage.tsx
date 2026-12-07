@@ -441,5 +441,3 @@ export const BrowseItemsPage: React.FC = () => {
     </div>
   );
 };
-
-export default BrowseItemsPage;

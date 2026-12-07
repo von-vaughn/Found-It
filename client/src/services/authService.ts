@@ -1,5 +1,4 @@
-import {
-  api,
+import api, {
   rawAxios,
   setAccessToken,
   setInMemoryUser,
@@ -147,5 +146,3 @@ export const authService = {
     await api.patch<{ hasSeenTutorial: boolean }>("/auth/tutorial-seen");
   },
 };
-
-export default authService;

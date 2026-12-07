@@ -10,19 +10,19 @@ interface BuildingsResponse {
   buildings: Building[];
 }
 
-export const buildingQueryKey = ["buildings"] as const;
+const buildingQueryKey = ["buildings"] as const;
 
-export async function fetchBuildings(): Promise<Building[]> {
+async function fetchBuildings(): Promise<Building[]> {
   const { data } = await api.get<BuildingsResponse>("/buildings");
   return data.buildings;
 }
 
-export async function createBuilding(name: string): Promise<Building> {
+async function createBuilding(name: string): Promise<Building> {
   const { data } = await api.post<{ building: Building }>("/buildings", { name });
   return data.building;
 }
 
-export async function deleteBuilding(id: string): Promise<void> {
+async function deleteBuilding(id: string): Promise<void> {
   await api.delete<{ message: string }>(`/buildings/${id}`);
 }
 

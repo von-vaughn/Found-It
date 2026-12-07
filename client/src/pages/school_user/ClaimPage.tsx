@@ -237,5 +237,3 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
     </div>
   );
 };
-
-export default ClaimPage;

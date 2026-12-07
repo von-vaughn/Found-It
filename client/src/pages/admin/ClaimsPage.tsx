@@ -241,5 +241,3 @@ export function ClaimsPage() {
     </AdminLayout>
   );
 }
-
-export default ClaimsPage;

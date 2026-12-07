@@ -10,7 +10,7 @@ export type AdminSection =
   | "users"
   | "audit";
 
-export type RecordStatus = "Lost" | "Found" | "Returned" | "Claimed";
+type RecordStatus = "Lost" | "Found" | "Returned" | "Claimed";
 
 export type AdminUserRole = "school_user" | "staff" | "admin";
 

@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "lint": "tsc --noEmit",
+    "knip": "knip",
     "test": "tsx --test --test-concurrency=1 src/utils/item-matching.test.ts src/validation/claims.test.ts src/validation/returns.test.ts src/utils/image-blur.test.ts src/controllers/items-blur.test.ts src/controllers/items-flags-delete.test.ts src/controllers/auth-duplicate.test.ts src/controllers/auth-reset.test.ts src/repositories/email-otp.test.ts src/repositories/claims-workflow.test.ts src/audit-fixes.test.ts src/e2e-audit.test.ts",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down"
@@ -42,9 +43,8 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.4",
     "@types/pg": "^8.23.1",
-    "@types/sharp": "^0.31.1",
+    "knip": "^6.53.0",
     "nodemon": "^3.1.14",
-    "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

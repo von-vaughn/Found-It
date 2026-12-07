@@ -1,14 +1,14 @@
 import type { AdminReport } from "./types";
 import type { ClaimRequest } from "@/types/claim";
 
-export type MatchTone = "ok" | "warn" | "bad" | "na";
+type MatchTone = "ok" | "warn" | "bad" | "na";
 
-export interface FieldComparison {
+interface FieldComparison {
   status: MatchTone;
   note?: string;
 }
 
-export interface RequestComparisonSummary {
+interface RequestComparisonSummary {
   score: number;
   totalComparable: number;
   color: FieldComparison;
@@ -125,7 +125,7 @@ function compareTime(
   return { status: "warn", note: `Post time: ${postTimeFormatted}` };
 }
 
-export function compareRequestWithPost(
+function compareRequestWithPost(
   request: ClaimRequest,
   post: AdminReport | undefined,
 ): RequestComparisonSummary {

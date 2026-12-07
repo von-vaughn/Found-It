@@ -355,10 +355,6 @@ export async function findActiveCategoryById(
   return rows[0] ?? null;
 }
 
-export async function categoryExists(id: string): Promise<boolean> {
-  return (await findActiveCategoryById(id)) !== null;
-}
-
 /** Fetches the active building metadata by name (case-insensitive) for validation. */
 export async function findActiveBuildingByName(
   name: string,
@@ -648,7 +644,7 @@ export async function findItemOwner(
     : null;
 }
 
-export const FINDER_REMINDER_COOLDOWN_MS = 3 * 60 * 60 * 1000;
+const FINDER_REMINDER_COOLDOWN_MS = 3 * 60 * 60 * 1000;
 
 export type SendFinderReminderResult =
   | { status: 'not_found' }

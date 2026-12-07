@@ -98,5 +98,3 @@ export function OverviewPage() {
     </AdminLayout>
   );
 }
-
-export default OverviewPage;

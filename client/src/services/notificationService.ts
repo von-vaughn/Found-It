@@ -75,12 +75,6 @@ export async function listNotificationsPage(params?: {
   };
 }
 
-/** GET /api/notifications — the signed-in user's notifications. */
-export async function listNotifications(): Promise<ServerNotification[]> {
-  const { notifications } = await listNotificationsPage();
-  return notifications;
-}
-
 /** PATCH /api/notifications/:id/read — persist one notification's read state. */
 export async function markNotificationRead(id: string): Promise<void> {
   await api.patch<{ message: string }>(`/notifications/${id}/read`);

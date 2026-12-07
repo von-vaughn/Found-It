@@ -121,5 +121,3 @@ export const BrowseFiltersPage: React.FC = () => {
     </div>
   );
 };
-
-export default BrowseFiltersPage;

@@ -45,7 +45,3 @@ export const createWalkInClaimSchema = z.discriminatedUnion("mode", [
     notes: z.string().trim().max(500, "Notes must be at most 500 characters").optional(),
   }),
 ]);
-
-export type CreateClaimInput = z.infer<typeof createClaimSchema>;
-export type UpdateClaimInput = z.infer<typeof updateClaimSchema>;
-export type CreateWalkInClaimInput = z.infer<typeof createWalkInClaimSchema>;

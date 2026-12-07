@@ -3,11 +3,6 @@ export interface PaginationParams {
   offset: number;
 }
 
-export interface PaginatedResult<T> {
-  items: T[];
-  hasMore: boolean;
-}
-
 /**
  * Parses optional `limit` and `offset` query params with safe bounds.
  * Defaults preserve existing API behavior when omitted.

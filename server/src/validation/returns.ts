@@ -57,8 +57,6 @@ export const createWalkInReturnSchema = z.discriminatedUnion("mode", [
   }),
 ]);
 
-export type CreateWalkInReturnInput = z.infer<typeof createWalkInReturnSchema>;
-
 interface ReturnTarget {
   reporterId: string;
   reportType: ReportType;

@@ -300,5 +300,3 @@ export function AuditLogsPage() {
     </AdminLayout>
   );
 }
-
-export default AuditLogsPage;

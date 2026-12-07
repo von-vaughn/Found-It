@@ -542,23 +542,11 @@ export function listAllClaimsPage(
   return listAllRequestsPage("claim", pagination);
 }
 
-/** Every ownership claim, for the admin claims workspace. */
-export async function listAllClaims(): Promise<Claim[]> {
-  const { items } = await listAllRequestsPage("claim");
-  return items;
-}
-
 /** Every found report filed on a lost post, for the admin returns workspace (paginated). */
 export function listAllReturnsPage(
   pagination?: { limit: number; offset: number },
 ): Promise<{ items: Claim[]; hasMore: boolean }> {
   return listAllRequestsPage("return", pagination);
-}
-
-/** Every found report filed on a lost post, for the admin returns workspace. */
-export async function listAllReturns(): Promise<Claim[]> {
-  const { items } = await listAllRequestsPage("return");
-  return items;
 }
 
 export type PublishRejectedReturnResult =

@@ -527,5 +527,3 @@ export function AnalyticsSection({
     </div>
   );
 }
-
-export default AnalyticsSection;

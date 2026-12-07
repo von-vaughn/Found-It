@@ -841,5 +841,3 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
     </div>
   );
 };
-
-export default ItemDetailPage;

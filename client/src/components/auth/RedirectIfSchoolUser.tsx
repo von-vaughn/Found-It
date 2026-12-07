@@ -25,5 +25,3 @@ export const RedirectIfSchoolUser: React.FC<{
 
   return <>{children}</>;
 };
-
-export default RedirectIfSchoolUser;

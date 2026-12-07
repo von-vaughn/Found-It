@@ -12,7 +12,7 @@ export type AuditAction =
   | "updated"
   | "viewed";
 
-export type AuditEntityType =
+type AuditEntityType =
   | "item"
   | "claim"
   | "return"
@@ -32,7 +32,7 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
-export async function fetchAuditLogs(): Promise<AuditLogEntry[]> {
+async function fetchAuditLogs(): Promise<AuditLogEntry[]> {
   const { data } = await api.get<{ logs: AuditLogEntry[] }>("/audit-logs");
   return data.logs;
 }
@@ -58,7 +58,7 @@ export function actionLabel(action: AuditAction): string {
   return action.charAt(0).toUpperCase() + action.slice(1);
 }
 
-export function entityTypeLabel(entityType: AuditEntityType): string {
+function entityTypeLabel(entityType: AuditEntityType): string {
   return entityType.charAt(0).toUpperCase() + entityType.slice(1);
 }
 

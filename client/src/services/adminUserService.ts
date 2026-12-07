@@ -29,13 +29,6 @@ interface UserResponse {
   user: ServerAdminUser;
 }
 
-export interface CreateAdminUserPayload {
-  name: string;
-  email: string;
-  password: string;
-  role: Extract<AdminUserRole, "staff" | "admin">;
-}
-
 function toAdminUser(user: ServerAdminUser): AdminUser {
   return {
     id: user.id,
@@ -66,17 +59,6 @@ export async function listAdminUsersPage(params?: {
     users: data.users.map(toAdminUser),
     hasMore: Boolean(data.hasMore),
   };
-}
-
-export async function listAdminUsers(): Promise<AdminUser[]> {
-  const { users } = await listAdminUsersPage();
-  return users;
-}
-
-export async function createAdminUser(
-  payload: CreateAdminUserPayload,
-): Promise<void> {
-  await api.post<UserResponse>("/users", payload);
 }
 
 export async function updateAdminUserStatus(

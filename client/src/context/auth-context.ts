@@ -9,7 +9,7 @@ export const isSchoolEmail = (email: string): boolean => {
 
 export type Role = "school_user" | "staff" | "admin";
 
-export interface User {
+interface User {
   id: string;
   name: string;
   email: string;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
-export interface SelectDropdownOption {
+interface SelectDropdownOption {
   value: string;
   label: string;
 }

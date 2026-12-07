@@ -7,8 +7,6 @@ import {
   simplifyClaimStatus,
 } from "@/components/school_user/claimStatus";
 import type { ClaimRequest } from "@/types/claim";
-import { StatusBadge } from "./StatusBadge";
-import type { MatchTone } from "./requestComparison";
 
 export interface ReviewFactRow {
   id: string;
@@ -235,69 +233,6 @@ export function FilterChips<T extends string>({
         );
       })}
     </div>
-  );
-}
-
-export function RequestSelectorCard({
-  name,
-  subtitle,
-  status,
-  selected,
-  matchTones,
-  onClick,
-}: {
-  name: string;
-  subtitle: string;
-  status: string;
-  selected: boolean;
-  matchTones?: MatchTone[];
-  onClick: () => void;
-}) {
-  const toneClass: Record<MatchTone, string> = {
-    ok: "bg-emerald-600 dark:bg-emerald-500",
-    warn: "bg-amber-500 dark:bg-amber-400",
-    bad: "bg-rose-500 dark:bg-rose-400",
-    na: "bg-neutral-200 dark:bg-neutral-700",
-  };
-
-  return (
-    <button
-      type="button"
-      aria-current={selected ? "true" : undefined}
-      onClick={onClick}
-      className={`relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-        selected
-          ? "border-neutral-300 bg-neutral-50 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800/70"
-          : "border-neutral-200 bg-white hover:bg-neutral-50/70 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800/40"
-      }`}
-    >
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
-          {name}
-        </p>
-        <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
-          {subtitle}
-        </p>
-      </div>
-
-      <div className="flex flex-col items-end gap-1.5">
-        <StatusBadge status={status} />
-        {matchTones && matchTones.length > 0 && (
-          <span
-            className="flex h-1.5 w-16 gap-1"
-            title="Attribute comparison with original post"
-            aria-hidden="true"
-          >
-            {matchTones.map((tone, index) => (
-              <span
-                key={index}
-                className={`flex-1 rounded-sm ${toneClass[tone]}`}
-              />
-            ))}
-          </span>
-        )}
-      </div>
-    </button>
   );
 }
 

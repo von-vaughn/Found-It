@@ -118,7 +118,7 @@ export function refreshAccessToken(): Promise<string> {
 }
 
 // Main Axios instance with CSRF headers, credentials, and silent refresh interceptor
-export const api: AxiosInstance = axios.create({
+const api: AxiosInstance = axios.create({
   baseURL: "/api",
   withCredentials: true,
   headers: {

@@ -1,4 +1,4 @@
-export const CLAIM_STATUSES = [
+const CLAIM_STATUSES = [
   "pending",
   "approved",
   "claimed",
@@ -8,7 +8,7 @@ export const CLAIM_STATUSES = [
 
 export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
 
-export interface ClaimReleasedBy {
+interface ClaimReleasedBy {
   id: string;
   name: string;
   email?: string;

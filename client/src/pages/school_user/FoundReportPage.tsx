@@ -185,5 +185,3 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
     </div>
   );
 };
-
-export default FoundReportPage;

@@ -175,7 +175,7 @@ export interface UpdateItemPayload {
   postedAsStaff?: boolean;
 }
 
-export interface UploadImageResponse {
+interface UploadImageResponse {
   message: string;
   url: string;
   urls: string[];
@@ -349,19 +349,3 @@ export async function deleteItem(
     ...(reason ? { data: { reason } } : {}),
   });
 }
-
-export default {
-  createItem,
-  listItems,
-  getItemById,
-  listMyItems,
-  updateItem,
-  updateOsaReceipt,
-  remindFinder,
-  flagItem,
-  dismissItemFlags,
-  deleteItem,
-  uploadImage,
-  uploadFoundImage,
-  uploadImages,
-};

@@ -161,5 +161,3 @@ export function ReturnItemDetailPage() {
     </AdminLayout>
   );
 }
-
-export default ReturnItemDetailPage;
