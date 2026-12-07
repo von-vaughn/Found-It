@@ -401,7 +401,7 @@ export function ItemDetailsDialog({
               className="mt-4 block text-xs font-semibold text-neutral-800 dark:text-neutral-200"
             >
               Reason For Deletion{" "}
-              <span className="font-normal text-neutral-400 dark:text-neutral-500">(required)</span>
+              <span className="text-[#E5192D]" aria-hidden="true">*</span>
             </label>
             <textarea
               id="delete-report-reason"

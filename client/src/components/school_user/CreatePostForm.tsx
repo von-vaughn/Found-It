@@ -61,6 +61,7 @@ interface CreatePostFormProps {
   initialItem?: Item | null;
   initialDraft?: CreatePostDraft | null;
   postedAsStaff?: boolean;
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 const DEFAULT_DESCRIPTION_PLACEHOLDER = "No additional description provided.";
@@ -179,6 +180,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
   initialItem = null,
   initialDraft = null,
   postedAsStaff = false,
+  onDirtyChange,
 }) => {
   const createItemMutation = useCreateItem();
   const updateItemMutation = useUpdateItem();
@@ -765,6 +767,10 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
 
   const isSubmitDisabled =
     isSubmitting || !isFormComplete || (isEditing && !hasEditChanges);
+
+  useEffect(() => {
+    onDirtyChange?.(isEditing && hasEditChanges);
+  }, [hasEditChanges, isEditing, onDirtyChange]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

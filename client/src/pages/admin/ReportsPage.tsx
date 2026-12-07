@@ -45,11 +45,11 @@ export function ReportsPage() {
   const [buildingFilter, setBuildingFilter] = useState(
     () => searchParams.get("building") ?? "All buildings",
   );
-  const [dateFilter, setDateFilter] = useState(
-    () => searchParams.get("date") ?? "All dates",
+  const [dateFrom, setDateFrom] = useState(
+    () => searchParams.get("from") ?? "",
   );
-  const [customDate, setCustomDate] = useState(
-    () => searchParams.get("on") ?? "",
+  const [dateTo, setDateTo] = useState(
+    () => searchParams.get("to") ?? "",
   );
   const [currentPage, setCurrentPage] = useState(() => {
     const parsed = Number.parseInt(searchParams.get("page") ?? "1", 10);
@@ -68,10 +68,10 @@ export function ReportsPage() {
     else next.delete("category");
     if (buildingFilter !== "All buildings") next.set("building", buildingFilter);
     else next.delete("building");
-    if (dateFilter !== "All dates") next.set("date", dateFilter);
-    else next.delete("date");
-    if (dateFilter === "Specific date" && customDate) next.set("on", customDate);
-    else next.delete("on");
+    if (dateFrom) next.set("from", dateFrom);
+    else next.delete("from");
+    if (dateTo) next.set("to", dateTo);
+    else next.delete("to");
     if (currentPage > 1) next.set("page", String(currentPage));
     else next.delete("page");
     if (next.toString() === searchParams.toString()) return;
@@ -80,8 +80,8 @@ export function ReportsPage() {
     buildingFilter,
     categoryFilter,
     currentPage,
-    customDate,
-    dateFilter,
+    dateFrom,
+    dateTo,
     osaReceiptFilter,
     query,
     searchParams,
@@ -167,14 +167,6 @@ export function ReportsPage() {
 
   const filteredRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    const todayIso = localTodayDate();
-    const daysAgoIso = (days: number) => {
-      const d = new Date();
-      d.setDate(d.getDate() - days);
-      return localTodayDate(d);
-    };
-    const last7Cutoff = daysAgoIso(6);
-    const last30Cutoff = daysAgoIso(29);
 
     return reports.filter((report) => {
       if (statusFilter === "Flagged") {
@@ -206,25 +198,13 @@ export function ReportsPage() {
       ) {
         return false;
       }
-      if (dateFilter !== "All dates") {
+      if (dateFrom || dateTo) {
         const reportDateIso =
           report.date?.slice(0, 10) ||
           (report.reportedAt ? localTodayDate(new Date(report.reportedAt)) : "");
         if (!reportDateIso) return false;
-        if (dateFilter === "Today" && reportDateIso !== todayIso) return false;
-        if (dateFilter === "Last 7 days" && reportDateIso < last7Cutoff)
-          return false;
-        if (dateFilter === "Last 30 days" && reportDateIso < last30Cutoff)
-          return false;
-        if (dateFilter === "Older than 30 days" && reportDateIso >= last30Cutoff)
-          return false;
-        if (
-          dateFilter === "Specific date" &&
-          customDate &&
-          reportDateIso !== customDate
-        ) {
-          return false;
-        }
+        if (dateFrom && reportDateIso < dateFrom) return false;
+        if (dateTo && reportDateIso > dateTo) return false;
       }
       if (!normalizedQuery) return true;
 
@@ -233,8 +213,8 @@ export function ReportsPage() {
   }, [
     buildingFilter,
     categoryFilter,
-    customDate,
-    dateFilter,
+    dateFrom,
+    dateTo,
     osaReceiptFilter,
     query,
     reports,
@@ -276,14 +256,19 @@ export function ReportsPage() {
     setCurrentPage(1);
   };
 
-  const updateDateFilter = (value: string) => {
-    setDateFilter(value);
-    if (value !== "Specific date") setCustomDate("");
+  const updateDateFrom = (value: string) => {
+    setDateFrom(value);
+    if (value && dateTo && value > dateTo) {
+      setDateTo(value);
+    }
     setCurrentPage(1);
   };
 
-  const updateCustomDate = (value: string) => {
-    setCustomDate(value);
+  const updateDateTo = (value: string) => {
+    setDateTo(value);
+    if (value && dateFrom && value < dateFrom) {
+      setDateFrom(value);
+    }
     setCurrentPage(1);
   };
 
@@ -293,8 +278,8 @@ export function ReportsPage() {
     osaReceiptFilter !== "All found items" ||
     categoryFilter !== "All categories" ||
     buildingFilter !== "All buildings" ||
-    dateFilter !== "All dates" ||
-    Boolean(customDate);
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
 
   const handleClearFilters = () => {
     setQuery("");
@@ -302,8 +287,8 @@ export function ReportsPage() {
     setOsaReceiptFilter("All found items");
     setCategoryFilter("All categories");
     setBuildingFilter("All buildings");
-    setDateFilter("All dates");
-    setCustomDate("");
+    setDateFrom("");
+    setDateTo("");
     setCurrentPage(1);
   };
 
@@ -411,48 +396,50 @@ export function ReportsPage() {
               ))}
             </select>
 
-            <label className="sr-only" htmlFor="report-date-filter">
-              Filter by date
-            </label>
-            <select
-              id="report-date-filter"
-              name="report-date"
-              value={dateFilter}
-              onChange={(event) => updateDateFilter(event.target.value)}
-              className="h-9 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs text-neutral-700 dark:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
-            >
-              <option value="All dates">All dates</option>
-              <option value="Today">Today</option>
-              <option value="Last 7 days">Last 7 days</option>
-              <option value="Last 30 days">Last 30 days</option>
-              <option value="Older than 30 days">Older than 30 days</option>
-              <option value="Specific date">Specific date</option>
-            </select>
-
-            {dateFilter === "Specific date" && (
-              <div className="w-40">
+            <div className="flex items-center gap-1.5">
+              <label className="sr-only" htmlFor="report-date-from">
+                From date
+              </label>
+              <div className="w-36">
                 <DatePickerField
-                  id="report-custom-date-filter"
-                  value={customDate}
-                  onChange={updateCustomDate}
-                  max={localTodayDate()}
+                  id="report-date-from"
+                  value={dateFrom}
+                  onChange={updateDateFrom}
+                  max={dateTo || localTodayDate()}
                   allowClear
-                  placeholder="Pick a date"
+                  placeholder="From date"
                   className="h-9 w-full rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs text-neutral-700 dark:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
                 />
               </div>
-            )}
+              <span className="text-xs text-neutral-400 dark:text-neutral-500" aria-hidden="true">
+                –
+              </span>
+              <label className="sr-only" htmlFor="report-date-to">
+                To date
+              </label>
+              <div className="w-36">
+                <DatePickerField
+                  id="report-date-to"
+                  value={dateTo}
+                  onChange={updateDateTo}
+                  min={dateFrom || undefined}
+                  max={localTodayDate()}
+                  allowClear
+                  placeholder="To date"
+                  className="h-9 w-full rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs text-neutral-700 dark:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                />
+              </div>
+            </div>
 
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Clear filters
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={!hasActiveFilters}
+              onClick={handleClearFilters}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-white disabled:hover:text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 dark:disabled:hover:bg-neutral-900 dark:disabled:hover:text-neutral-300"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Clear filters
+            </button>
           </div>
         </div>
 
