@@ -1,20 +1,66 @@
 import { useRef } from "react";
 import { Pipette, X } from "lucide-react";
 
-const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const NAMED_COLOR_HEX: Record<string, string> = {
+  black: "#111111",
+  white: "#FFFFFF",
+  gray: "#6B7280",
+  grey: "#6B7280",
+  silver: "#C0C0C0",
+  charcoal: "#374151",
+  red: "#DC2626",
+  crimson: "#DC143C",
+  maroon: "#800000",
+  burgundy: "#800020",
+  rose: "#F43F5E",
+  pink: "#EC4899",
+  orange: "#F97316",
+  amber: "#F59E0B",
+  gold: "#D4AF37",
+  yellow: "#EAB308",
+  beige: "#D6C7B2",
+  cream: "#FFFDD0",
+  tan: "#D2B48C",
+  khaki: "#C3B091",
+  brown: "#78350F",
+  green: "#16A34A",
+  olive: "#65A30D",
+  emerald: "#10B981",
+  mint: "#6EE7B7",
+  teal: "#0D9488",
+  cyan: "#06B6D4",
+  "sky blue": "#0EA5E9",
+  "light blue": "#38BDF8",
+  blue: "#2563EB",
+  "royal blue": "#1D4ED8",
+  "navy blue": "#1E3A5F",
+  navy: "#1E3A5F",
+  indigo: "#4F46E5",
+  purple: "#9333EA",
+  violet: "#7C3AED",
+  lavender: "#A78BFA",
+  magenta: "#D946EF",
+};
 
-function isHexColor(value?: string | null): boolean {
-  return Boolean(value && HEX_COLOR_RE.test(value.trim()));
+function resolveColorHex(value?: string | null): string | null {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return null;
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toUpperCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
+  }
+  const normalized = trimmed.toLowerCase().replace(/\s+/g, " ");
+  if (NAMED_COLOR_HEX[normalized]) return NAMED_COLOR_HEX[normalized];
+  for (const [name, hex] of Object.entries(NAMED_COLOR_HEX)) {
+    if (normalized.includes(name)) return hex;
+  }
+  return null;
 }
 
 function toPickerHex(value: string): string {
-  const trimmed = value.trim();
-  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
-  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
-    const [, r, g, b] = trimmed;
-    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
-  }
-  return "#000000";
+  const resolved = resolveColorHex(value);
+  return resolved ? resolved.toLowerCase() : "#000000";
 }
 
 interface ColorPickerFieldProps {
@@ -41,7 +87,8 @@ export function ColorPickerField({
 }: ColorPickerFieldProps) {
   const colorInputRef = useRef<HTMLInputElement>(null);
   const trimmed = value.trim();
-  const hasHex = isHexColor(trimmed);
+  const resolvedHex = resolveColorHex(trimmed);
+  const hasHex = Boolean(resolvedHex);
 
   const openNativePicker = () => {
     if (disabled) return;
@@ -64,7 +111,7 @@ export function ColorPickerField({
             ? "border-black/15 dark:border-white/20"
             : "border-dashed border-neutral-300 bg-neutral-100 text-neutral-400 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-500"
         }`}
-        style={hasHex ? { backgroundColor: trimmed } : undefined}
+        style={resolvedHex ? { backgroundColor: resolvedHex } : undefined}
         title="Open color picker"
       >
         {!hasHex && <Pipette className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -96,7 +143,7 @@ export function ColorPickerField({
             : "text-neutral-400 dark:text-neutral-500"
         }`}
       >
-        {trimmed ? (hasHex ? trimmed.toUpperCase() : trimmed) : placeholder}
+        {resolvedHex ?? (trimmed || placeholder)}
       </button>
 
       {trimmed && !disabled && (
@@ -114,7 +161,7 @@ export function ColorPickerField({
   );
 }
 
-/** Renders a color swatch + hex label for hex values, or plain text for legacy names. */
+/** Renders a color swatch + hex label for color values. */
 export function ColorValue({
   value,
   fallback = "Not provided",
@@ -124,18 +171,18 @@ export function ColorValue({
 }) {
   const trimmed = value?.trim() ?? "";
   if (!trimmed) return <>{fallback}</>;
-  if (!isHexColor(trimmed)) {
-    return <span className="capitalize">{trimmed}</span>;
+  const resolvedHex = resolveColorHex(trimmed);
+  if (!resolvedHex) {
+    return <span className="font-mono uppercase">{trimmed}</span>;
   }
-  const upper = trimmed.toUpperCase();
   return (
     <span className="inline-flex items-center gap-1.5 align-middle">
       <span
         aria-hidden="true"
-        style={{ backgroundColor: upper }}
+        style={{ backgroundColor: resolvedHex }}
         className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-black/15 dark:border-white/20"
       />
-      <span className="font-mono uppercase">{upper}</span>
+      <span className="font-mono uppercase">{resolvedHex}</span>
     </span>
   );
 }

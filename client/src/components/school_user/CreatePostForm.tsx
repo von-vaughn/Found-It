@@ -10,6 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { ColorPickerField } from "@/components/ColorPickerField";
+import { DatePickerField } from "@/components/DatePickerField";
+import { TimePickerField } from "@/components/TimePickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import {
   MAX_POST_IMAGES,
@@ -720,9 +722,54 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     return errors;
   };
 
+  const isFormComplete =
+    Object.keys(validateFields()).length === 0 &&
+    (type !== "found" || foundImages.length > 0);
+
+  const hasEditChanges = (() => {
+    if (!initialItem) return false;
+    const initialDateTime = splitDateTime(initialItem);
+    const initialDescription =
+      initialItem.description === DEFAULT_DESCRIPTION_PLACEHOLDER
+        ? ""
+        : initialItem.description;
+    const initialExistingImages = (
+      initialItem.images && initialItem.images.length > 0
+        ? initialItem.images
+        : initialItem.image
+          ? [initialItem.image]
+          : []
+    ).slice(0, MAX_POST_IMAGES);
+    const currentImages = type === "found" ? foundImages : lostImages;
+    const imagesChanged =
+      (type === "found" && foundImagesChanged) ||
+      currentImages.length !== initialExistingImages.length ||
+      currentImages.some((url, index) => url !== initialExistingImages[index]);
+
+    return (
+      title.trim() !== initialItem.title.trim() ||
+      color.trim() !== (initialItem.color ?? "").trim() ||
+      dateValue !== initialDateTime.date ||
+      timeValue !== initialDateTime.time ||
+      building.trim() !== (initialItem.building ?? "").trim() ||
+      location.trim() !== initialItem.location.trim() ||
+      description.trim() !== initialDescription.trim() ||
+      importantDetails.trim() !== (initialItem.confidentialInfo ?? "").trim() ||
+      category !== initialItem.category ||
+      (isOtherCategory(category)
+        ? customCategory.trim() !== (initialItem.customCategory ?? "").trim()
+        : false) ||
+      imagesChanged
+    );
+  })();
+
+  const isSubmitDisabled =
+    isSubmitting || !isFormComplete || (isEditing && !hasEditChanges);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmittingRef.current) return;
+    if (isEditing && !hasEditChanges) return;
 
     const errors = validateFields();
     const photoMissing = type === "found" && foundImages.length === 0;
@@ -1424,15 +1471,13 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                 {type === "lost" ? "Date lost" : "Date found"}{" "}
                 <span className="text-[#E5192D]" aria-hidden="true">*</span>
               </label>
-              <input
+              <DatePickerField
                 id="report-date"
                 name="reportDate"
-                type="date"
-                required
                 value={dateValue}
                 max={localTodayDate()}
-                onChange={(e) => setDateValue(e.target.value)}
-                className={`${inputClass} cursor-pointer dark:[color-scheme:dark]`}
+                onChange={setDateValue}
+                className={inputClass}
                 {...errorProps("report-date")}
               />
               <FieldError
@@ -1448,14 +1493,12 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                 {type === "lost" ? "Approximate time lost" : "Approximate time found"}{" "}
                 <span className="text-[#E5192D]" aria-hidden="true">*</span>
               </label>
-              <input
+              <TimePickerField
                 id="report-time"
                 name="reportTime"
-                type="time"
-                required
                 value={timeValue}
-                onChange={(e) => setTimeValue(e.target.value)}
-                className={`${inputClass} cursor-pointer dark:[color-scheme:dark]`}
+                onChange={setTimeValue}
+                className={inputClass}
                 {...errorProps("report-time")}
               />
               <FieldError
@@ -1623,13 +1666,13 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
           <div className="flex justify-end border-t border-neutral-100 pt-4 dark:border-neutral-800">
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#E5192D] px-6 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-44"
+              disabled={isSubmitDisabled}
+              className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#E5192D] px-6 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-44"
             >
               {isSubmitting ? (
                 <>
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  <span>Publishing</span>
+                  <span>{isEditing ? "Saving…" : "Publishing"}</span>
                 </>
               ) : (
                 isEditing ? "Save changes" : "Publish report"

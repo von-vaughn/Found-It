@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { ColorPickerField } from "@/components/ColorPickerField";
+import { DatePickerField } from "@/components/DatePickerField";
+import { TimePickerField } from "@/components/TimePickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
@@ -348,15 +350,14 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
             <label htmlFor="claim-date-lost" className={labelClass}>
               Date lost <span className="text-[#E5192D]" aria-hidden="true">*</span>
             </label>
-            <input
+            <DatePickerField
               id="claim-date-lost"
               name="dateLost"
-              type="date"
-              required
               max={localDate()}
               value={dateLost}
-              onChange={(event) => {
-                setDateLost(event.target.value);
+              disabled={isSubmitting}
+              onChange={(nextDate) => {
+                setDateLost(nextDate);
                 clearFieldError("claim-date-lost");
               }}
               aria-invalid={Boolean(fieldErrors["claim-date-lost"])}
@@ -365,7 +366,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
                   ? "claim-date-lost-error"
                   : undefined
               }
-              className={`${inputClass} cursor-pointer dark:[color-scheme:dark]`}
+              className={inputClass}
             />
             {fieldErrors["claim-date-lost"] && (
               <p
@@ -384,14 +385,13 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
             <label htmlFor="claim-time-lost" className={labelClass}>
               Approximate time lost <span className="text-[#E5192D]" aria-hidden="true">*</span>
             </label>
-            <input
+            <TimePickerField
               id="claim-time-lost"
               name="timeLost"
-              type="time"
-              required
               value={timeLost}
-              onChange={(event) => {
-                setTimeLost(event.target.value);
+              disabled={isSubmitting}
+              onChange={(nextTime) => {
+                setTimeLost(nextTime);
                 clearFieldError("claim-time-lost");
               }}
               aria-invalid={Boolean(fieldErrors["claim-time-lost"])}
@@ -400,7 +400,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
                   ? "claim-time-lost-error"
                   : undefined
               }
-              className={`${inputClass} cursor-pointer dark:[color-scheme:dark]`}
+              className={inputClass}
             />
             {fieldErrors["claim-time-lost"] && (
               <p

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, ShieldAlert, X } from "lucide-react";
+import { DatePickerField } from "@/components/DatePickerField";
 import type { AdminUser } from "./types";
 
 interface SuspendUserModalProps {
@@ -193,16 +194,15 @@ export function SuspendUserModal({
               >
                 Suspend until (end of day)
               </label>
-              <input
+              <DatePickerField
                 id="suspend-custom-date"
-                type="date"
                 min={getMinCustomDate()}
                 value={customDate}
-                onChange={(event) => {
-                  setCustomDate(event.target.value);
+                onChange={(nextDate) => {
+                  setCustomDate(nextDate);
                   setError("");
                 }}
-                className="mt-1 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-900 focus:border-neutral-400 focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:[color-scheme:dark]"
+                className="mt-1 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-900 focus:border-neutral-400 focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
               />
             </div>
           )}

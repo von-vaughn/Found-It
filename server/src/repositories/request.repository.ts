@@ -826,7 +826,6 @@ async function updateRequestStatusById(
   approvalInstructions?: string,
   releasedByUserId?: string,
 ): Promise<Claim | null> {
-  const autoPublishedItemIds: string[] = [];
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -959,56 +958,16 @@ async function updateRequestStatusById(
       current.status === "approved";
 
     if (isRejectingApprovedReturn) {
-      let publishedItemId = current.published_item_id;
-      if (!publishedItemId) {
-        const publishedName =
-          current.claimant_title?.trim() || current.item_name;
-        const publishedDescription =
-          current.details?.trim() ||
-          "Found item submitted via return request.";
-        const publishedDate =
-          toDateOnly(current.date_lost) ??
-          new Date().toISOString().slice(0, 10);
-        const created = await createItemWithClient(client, {
-          reporterId:
-            current.user_id ??
-            current.recorded_by ??
-            releasedByUserId ??
-            current.item_owner_id,
-          reportType: "found",
-          name: publishedName,
-          description: publishedDescription,
-          itemDate: publishedDate,
-          itemTime: current.time_lost?.slice(0, 5) ?? undefined,
-          categoryId: current.category_id,
-          customCategory: current.custom_category,
-          color: current.primary_color ?? undefined,
-          building: current.building ?? undefined,
-          location: current.location_lost?.trim() || undefined,
-          importantDetails: current.important_details ?? undefined,
-          images: parseEvidence(current.evidence),
-          receivedByOsa: Boolean(current.request_received_by_osa),
-          postedAsStaff: !current.user_id,
-        });
-        await client.query(
-          "UPDATE request SET published_item_id = $2 WHERE id = $1",
-          [id, created.id],
-        );
-        publishedItemId = created.id;
-        autoPublishedItemIds.push(created.id);
-      }
-
       await createRequestStatusNotification(client, {
         requestId: id,
-        itemId: publishedItemId,
+        itemId: current.item_id,
         ownerItemId: current.item_id,
         itemName: current.item_name,
         kind,
         status: "rejected",
         requesterId: current.user_id,
         itemOwnerId: current.item_owner_id,
-        reason:
-          "Your found report has been automatically posted as a public found item so its rightful owner can claim it.",
+        reason: trimmedReason ?? undefined,
         notifyOwnerOnReturnRejected: true,
       });
     } else if (
@@ -1054,18 +1013,7 @@ async function updateRequestStatusById(
           : "This lost item has already been returned to its owner.";
       const { rows: rejectedRequests } = await client.query<{
         id: string;
-        user_id: string;
-        received_by_osa: boolean;
-        published_item_id: string | null;
-        claimant_title: string | null;
-        primary_color: string | null;
-        building: string | null;
-        date_lost: Date | string | null;
-        time_lost: string | null;
-        location_lost: string | null;
-        details: string | null;
-        important_details: string | null;
-        evidence: string | null;
+        user_id: string | null;
       }>(
         `UPDATE request
          SET status = 'rejected',
@@ -1074,58 +1022,10 @@ async function updateRequestStatusById(
            AND kind = $2
            AND status = 'pending'
            AND id <> $3
-         RETURNING id, user_id, received_by_osa, published_item_id,
-                   claimant_title, primary_color, building, date_lost,
-                   time_lost, location_lost, details, important_details,
-                   evidence`,
+         RETURNING id, user_id`,
         [current.item_id, kind, id, autoRejectReason],
       );
       for (const rejected of rejectedRequests) {
-        if (kind === "return" && rejected.received_by_osa && !rejected.published_item_id) {
-          const publishedName =
-            rejected.claimant_title?.trim() || current.item_name;
-          const publishedDescription =
-            rejected.details?.trim() ||
-            "Found item submitted via return request.";
-          const publishedDate =
-            toDateOnly(rejected.date_lost) ??
-            new Date().toISOString().slice(0, 10);
-          const created = await createItemWithClient(client, {
-            reporterId: rejected.user_id,
-            reportType: "found",
-            name: publishedName,
-            description: publishedDescription,
-            itemDate: publishedDate,
-            itemTime: rejected.time_lost?.slice(0, 5) ?? undefined,
-            categoryId: current.category_id,
-            customCategory: current.custom_category,
-            color: rejected.primary_color ?? undefined,
-            building: rejected.building ?? undefined,
-            location: rejected.location_lost?.trim() || undefined,
-            importantDetails: rejected.important_details ?? undefined,
-            images: parseEvidence(rejected.evidence),
-            receivedByOsa: Boolean(rejected.received_by_osa),
-          });
-          await client.query(
-            "UPDATE request SET published_item_id = $2 WHERE id = $1",
-            [rejected.id, created.id],
-          );
-          autoPublishedItemIds.push(created.id);
-
-          await createRequestStatusNotification(client, {
-            requestId: rejected.id,
-            itemId: created.id,
-            itemName: current.item_name,
-            kind,
-            status: "rejected",
-            requesterId: rejected.user_id,
-            itemOwnerId: current.item_owner_id,
-            reason:
-              "This lost item has already been returned to its owner. Your found report has been automatically posted as a public found item so its rightful owner can claim it.",
-          });
-          continue;
-        }
-
         await createRequestStatusNotification(client, {
           requestId: rejected.id,
           itemId: current.item_id,
@@ -1145,10 +1045,6 @@ async function updateRequestStatusById(
     throw error;
   } finally {
     client.release();
-  }
-
-  for (const publishedItemId of autoPublishedItemIds) {
-    await blurPublishedItemImages(publishedItemId);
   }
 
   return findClaimById(id, true);
@@ -1363,20 +1259,33 @@ export interface WalkInSchoolUserOption {
   schoolId: string | null;
 }
 
-/** Checks whether an active school_user account exists with the exact School ID. */
+/** Checks whether an active school_user account exists with the given School ID (or email-derived ID). */
 export async function findActiveSchoolUserBySchoolId(
   schoolId: string,
 ): Promise<{ id: string } | null> {
   const trimmed = schoolId.trim();
   if (!trimmed) return null;
+  const normalizedAlnum = trimmed.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalizedDigits = trimmed.replace(/\D/g, "");
   const { rows } = await pool.query<{ id: string }>(
     `SELECT id
      FROM "user"
      WHERE role = 'school_user'
        AND is_active = TRUE
-       AND LOWER(TRIM(COALESCE(school_id, ''))) = LOWER($1)
+       AND (
+         LOWER(TRIM(COALESCE(school_id, ''))) = LOWER($1)
+         OR (
+           $2 <> ''
+           AND REGEXP_REPLACE(LOWER(COALESCE(school_id, '')), '[^a-z0-9]', '', 'g') = $2
+         )
+         OR (
+           $3 <> ''
+           AND TRIM(COALESCE(school_id, '')) = ''
+           AND REGEXP_REPLACE(SPLIT_PART(LOWER(email), '@', 1), '[^0-9]', '', 'g') = $3
+         )
+       )
      LIMIT 1`,
-    [trimmed],
+    [trimmed, normalizedAlnum, normalizedDigits],
   );
   return rows[0] ?? null;
 }

@@ -913,7 +913,8 @@ export function ClaimDetailPanel({
                             received by OSA.
                           </div>
                         )}
-                      {requestItem.status === "Approved" &&
+                      {(requestItem.status === "Approved" ||
+                        requestItem.status === "Claimed") &&
                         requestItem.approvalInstructions?.trim() && (
                           <div className="mt-4 rounded-xl bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">
                             <p className="font-semibold">
@@ -921,6 +922,17 @@ export function ClaimDetailPanel({
                             </p>
                             <p className="mt-1 whitespace-pre-line break-words leading-relaxed">
                               {requestItem.approvalInstructions}
+                            </p>
+                          </div>
+                        )}
+                      {requestItem.status === "Rejected" &&
+                        requestItem.rejectionReason?.trim() && (
+                          <div className="mt-4 rounded-xl bg-rose-50/80 px-3.5 py-2.5 text-xs text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                            <p className="font-semibold text-rose-700 dark:text-rose-300">
+                              Rejection reason
+                            </p>
+                            <p className="mt-1 whitespace-pre-line break-words leading-relaxed">
+                              {requestItem.rejectionReason}
                             </p>
                           </div>
                         )}

@@ -855,7 +855,8 @@ export function ReturnDetailPanel({
                       </div>
                     )}
 
-                    {entry.status === "Approved" &&
+                    {(entry.status === "Approved" ||
+                      entry.status === "Returned") &&
                       entry.approvalInstructions?.trim() && (
                         <div className="mt-4 rounded-xl bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">
                           <p className="font-semibold">
@@ -863,6 +864,18 @@ export function ReturnDetailPanel({
                           </p>
                           <p className="mt-1 whitespace-pre-line break-words leading-relaxed">
                             {entry.approvalInstructions}
+                          </p>
+                        </div>
+                      )}
+
+                    {entry.status === "Rejected" &&
+                      entry.rejectionReason?.trim() && (
+                        <div className="mt-4 rounded-xl bg-rose-50/80 px-3.5 py-2.5 text-xs text-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                          <p className="font-semibold text-rose-700 dark:text-rose-300">
+                            Rejection reason
+                          </p>
+                          <p className="mt-1 whitespace-pre-line break-words leading-relaxed">
+                            {entry.rejectionReason}
                           </p>
                         </div>
                       )}
@@ -1016,7 +1029,7 @@ export function ReturnDetailPanel({
                 : confirmAction.status === "Returned"
                   ? `"${confirmTargetRequest.item}" will be marked as returned to ${selectedLostReport?.reportedBy || "the owner"}. Its item report will show Returned.`
                   : confirmTargetRequest.status === "Approved"
-                    ? `The approved return for "${confirmTargetRequest.item}" by ${confirmTargetRequest.claimant} will be marked as rejected. The lost-item owner will be notified, and this item will be automatically posted as a public found item.`
+                    ? `The approved return for "${confirmTargetRequest.item}" by ${confirmTargetRequest.claimant} will be marked as rejected. The lost-item owner will be notified, and you can manually post it as a public found item afterward if needed.`
                     : `The return request for "${confirmTargetRequest.item}" by ${confirmTargetRequest.claimant} will be marked as rejected.`}
             </p>
             {confirmAction.status === "Approved" && (

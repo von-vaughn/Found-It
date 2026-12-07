@@ -23,8 +23,6 @@ const ADMIN_STATUS: Partial<
   Returned: "returned",
 };
 
-const RESOLVED_CLAIM_STATUSES = new Set(["Claimed", "Returned"]);
-
 /** Shared data and mutations for the admin claims list and claim detail pages. */
 export function useFoundClaimsWorkflow() {
   const {
@@ -63,26 +61,15 @@ export function useFoundClaimsWorkflow() {
       ),
     [reports],
   );
-  const foundItemClaims = useMemo(() => {
-    const resolvedItemIds = new Set(
-      allClaims
-        .filter((claim) => RESOLVED_CLAIM_STATUSES.has(claim.status))
-        .map((claim) => claim.itemId),
-    );
-    for (const report of reports) {
-      if (report.status === "Claimed" || report.status === "Returned") {
-        resolvedItemIds.add(report.id);
-      }
-    }
-    // Exclude items that have already been claimed or returned; they remain visible on the Items page.
-    return allClaims.filter(
-      (claim) =>
-        (claim.itemReportType
+  const foundItemClaims = useMemo(
+    () =>
+      allClaims.filter((claim) =>
+        claim.itemReportType
           ? claim.itemReportType === "found"
-          : foundItemIds.has(claim.itemId)) &&
-        !resolvedItemIds.has(claim.itemId),
-    );
-  }, [allClaims, foundItemIds, reports]);
+          : foundItemIds.has(claim.itemId),
+      ),
+    [allClaims, foundItemIds],
+  );
 
   const handleClaimStatusChange = async (
     id: string,

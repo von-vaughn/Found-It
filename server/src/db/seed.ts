@@ -472,7 +472,7 @@ export async function seed(): Promise<void> {
       role: 'staff' | 'school_user';
     }> = [
       { firstName: 'Demo', lastName: 'Staff', email: 'admin@foundit.local', password: 'Admin123!', role: 'staff' },
-      { firstName: 'Demo', lastName: 'User', email: 'user@foundit.local', password: 'User12345!', role: 'school_user' },
+      { firstName: 'Demo', lastName: 'User', email: 'user@foundit.local', schoolId: '2022-00411', password: 'User12345!', role: 'school_user' },
       { firstName: 'Demo', lastName: 'User 2', email: 'user2@foundit.local', schoolId: '2022-00412', password: 'User12345!', role: 'school_user' },
     ];
     for (const d of demos) {

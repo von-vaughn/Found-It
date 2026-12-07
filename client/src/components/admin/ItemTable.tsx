@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { StatusBadge } from "./StatusBadge";
 import { OsaReceiptStatus } from "./OsaReceiptStatus";
+import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
 import type { AdminReport } from "./types";
 
@@ -190,7 +191,9 @@ export function ItemTable({
               <td className="max-w-40 px-4 py-3.5">
                 <span className="block truncate">{row.building}</span>
               </td>
-              <td className="px-4 py-3.5">{row.color || "—"}</td>
+              <td className="px-4 py-3.5">
+                <ColorValue value={row.color} fallback="—" />
+              </td>
               <td className="whitespace-nowrap px-4 py-3.5">
                 {formatTableDate(row.date)}
               </td>

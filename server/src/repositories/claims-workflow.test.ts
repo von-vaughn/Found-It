@@ -441,11 +441,10 @@ describe("Claim Finder Alert & Deferred Competing-Claim Rejection Workflow", () 
       AnotherClaimAlreadyApprovedError,
     );
 
-    // Reject Return A -> auto-published as a found item and Return B can be approved
+    // Reject Return A -> stays unpublished until staff posts it manually, and Return B can be approved
     const rejectedA = await updateReturnStatusById(retA.id, "rejected");
     assert.equal(rejectedA?.status, "rejected");
-    assert.ok(rejectedA?.publishedItemId);
-    createdItemIds.push(rejectedA.publishedItemId);
+    assert.equal(rejectedA?.publishedItemId, null);
 
     const approvedB = await updateReturnStatusById(retB.id, "approved");
     assert.equal(approvedB?.status, "approved");

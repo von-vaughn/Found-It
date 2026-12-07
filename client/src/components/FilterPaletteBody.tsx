@@ -10,6 +10,7 @@ import {
   PackageSearch,
   Tags,
 } from "lucide-react";
+import { DatePickerField } from "@/components/DatePickerField";
 import { ITEM_CATEGORIES } from "@/data/itemCategories";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
@@ -136,18 +137,19 @@ function ColorDateFields({
         >
           Date
         </label>
-        <input
+        <DatePickerField
           id="palette-filter-datetime-from"
           name="filterDate"
-          type="date"
+          allowClear
+          placeholder="Any date"
           value={filters.dateTimeFrom.slice(0, 10)}
-          onChange={(e) =>
+          onChange={(nextDate) =>
             onFiltersChange({
               ...filters,
-              dateTimeFrom: e.target.value,
+              dateTimeFrom: nextDate,
             })
           }
-          className="w-full h-9 px-2 text-[11px] bg-white dark:bg-neutral-900 dark:text-neutral-100 rounded-lg border border-neutral-200 dark:border-neutral-700 focus:outline-none focus:border-neutral-400 focus-visible:ring-2 focus-visible:ring-neutral-300"
+          className="w-full h-9 px-2.5 text-[11px] bg-white dark:bg-neutral-900 dark:text-neutral-100 rounded-lg border border-neutral-200 dark:border-neutral-700 focus:outline-none focus:border-neutral-400 focus-visible:ring-2 focus-visible:ring-neutral-300"
         />
       </div>
     </>

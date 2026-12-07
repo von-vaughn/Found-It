@@ -123,12 +123,7 @@ export function ClaimDetailPage() {
         siblingClaims={siblingClaims}
         allClaims={effectiveAllClaims}
         reports={reports}
-        onClaimStatusChange={async (id, status, reason, instructions) => {
-          await handleClaimStatusChange(id, status, reason, instructions);
-          if (status === "Claimed" || status === "Returned") {
-            navigate(returnTo, { replace: true });
-          }
-        }}
+        onClaimStatusChange={handleClaimStatusChange}
         onOsaReceiptChange={handleOsaReceiptChange}
         isUpdatingOsaReceipt={isUpdatingOsaReceipt}
         onRemindFinder={handleRemindFinder}

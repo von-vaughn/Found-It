@@ -12,8 +12,6 @@ import {
 import { useItems } from "@/hooks/useItems";
 import type { ClaimRequest } from "@/types/claim";
 
-const RESOLVED_RETURN_STATUSES: ClaimRequest["status"][] = ["Returned"];
-
 /** Shared data and mutations for the admin return items list and detail pages. */
 export function useAdminReturnsWorkflow() {
   const {
@@ -61,20 +59,7 @@ export function useAdminReturnsWorkflow() {
     [serverItems],
   );
 
-  const visibleRequests = useMemo(() => {
-    const resolvedItemIds = new Set(
-      requests
-        .filter((request) => RESOLVED_RETURN_STATUSES.includes(request.status))
-        .map((request) => request.itemId),
-    );
-    for (const report of reports) {
-      if (report.status === "Returned" || report.status === "Claimed") {
-        resolvedItemIds.add(report.id);
-      }
-    }
-    // Exclude items that have already been returned or claimed; they remain visible on the Items page.
-    return requests.filter((request) => !resolvedItemIds.has(request.itemId));
-  }, [requests, reports]);
+  const visibleRequests = requests;
 
   const physicalItemReceived = (request: ClaimRequest) => {
     const publishedItem = request.publishedItemId

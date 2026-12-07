@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { ColorPickerField } from "@/components/ColorPickerField";
+import { DatePickerField } from "@/components/DatePickerField";
+import { TimePickerField } from "@/components/TimePickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
@@ -526,18 +528,17 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
               <label htmlFor="found-item-date" className={labelClass}>
                 Date found <span className="text-[#E5192D]" aria-hidden="true">*</span>
               </label>
-              <input
+              <DatePickerField
                 id="found-item-date"
                 name="dateFound"
-                type="date"
-                required
                 value={dateFound}
                 max={localTodayDate()}
-                onChange={(event) => {
-                  setDateFound(event.target.value);
+                disabled={isSubmitting}
+                onChange={(nextDate) => {
+                  setDateFound(nextDate);
                   setFormError(null);
                 }}
-                className={`${inputClass} dark:[color-scheme:dark]`}
+                className={inputClass}
               />
             </div>
           </div>
@@ -547,17 +548,16 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
               <label htmlFor="found-item-time" className={labelClass}>
                 Approximate time found <span className="text-[#E5192D]" aria-hidden="true">*</span>
               </label>
-              <input
+              <TimePickerField
                 id="found-item-time"
                 name="timeFound"
-                type="time"
-                required
                 value={timeFound}
-                onChange={(event) => {
-                  setTimeFound(event.target.value);
+                disabled={isSubmitting}
+                onChange={(nextTime) => {
+                  setTimeFound(nextTime);
                   setFormError(null);
                 }}
-                className={`${inputClass} dark:[color-scheme:dark]`}
+                className={inputClass}
               />
             </div>
             <div>

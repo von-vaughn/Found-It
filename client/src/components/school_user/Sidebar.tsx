@@ -689,7 +689,7 @@ export const Sidebar: FC<SidebarProps> = ({
                           status={notificationStatusLabel(notification.event)}
                         />
                       </span>
-                      <p className="mt-1 whitespace-pre-line break-words text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+                      <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
                         {notification.message}
                       </p>
                       <span className="mt-1.5 block text-[10px] text-neutral-400 dark:text-neutral-500">

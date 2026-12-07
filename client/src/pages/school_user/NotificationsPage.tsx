@@ -207,7 +207,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                           {notificationStatusLabel(notification.event)}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
+                      <p className="mt-1 line-clamp-2 break-words text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
                         {notification.message}
                       </p>
                       <span className="mt-1.5 block text-[11px] text-neutral-400 dark:text-neutral-500">

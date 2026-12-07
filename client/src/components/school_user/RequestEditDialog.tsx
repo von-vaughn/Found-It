@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, CameraOff, ImagePlus, X } from "lucide-react";
 import { ColorPickerField } from "@/components/ColorPickerField";
+import { DatePickerField } from "@/components/DatePickerField";
+import { TimePickerField } from "@/components/TimePickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
@@ -654,14 +656,12 @@ function RequestEditForm({
             <label className={labelClass} htmlFor="edit-request-date">
               Date {isFoundReport ? "found" : "lost"}
             </label>
-            <input
+            <DatePickerField
               id="edit-request-date"
-              required
-              type="date"
               max={localTodayDate()}
-              className={`${inputClass} cursor-pointer dark:[color-scheme:dark]`}
+              className={inputClass}
               value={dateLost}
-              onChange={(event) => setDateLost(event.target.value)}
+              onChange={setDateLost}
               disabled={isBusy}
             />
           </div>
@@ -669,13 +669,11 @@ function RequestEditForm({
             <label className={labelClass} htmlFor="edit-request-time">
               Approximate time {isFoundReport ? "found" : "lost"}
             </label>
-            <input
+            <TimePickerField
               id="edit-request-time"
-              required
-              type="time"
-              className={`${inputClass} cursor-pointer dark:[color-scheme:dark]`}
+              className={inputClass}
               value={timeLost}
-              onChange={(event) => setTimeLost(event.target.value)}
+              onChange={setTimeLost}
               disabled={isBusy}
             />
           </div>

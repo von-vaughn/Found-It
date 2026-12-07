@@ -133,17 +133,13 @@ export function ReturnItemDetailPage() {
         allRequests={effectiveAllRequests}
         reports={reports}
         physicalItemReceived={physicalItemReceived}
-        onUpdateStatus={async (id, status, instructions) => {
-          const result = await updateReturnStatus.mutateAsync({
+        onUpdateStatus={(id, status, instructions) =>
+          updateReturnStatus.mutateAsync({
             id,
             status,
             instructions,
-          });
-          if (status === "returned") {
-            navigate(returnTo, { replace: true });
-          }
-          return result;
-        }}
+          })
+        }
         onUpdateOsaReceipt={(params, options) =>
           updateOsaReceipt.mutate(params, options)
         }

@@ -360,10 +360,10 @@ function ReviewDetailCard({
   return (
     <section
       aria-label={ariaLabel}
-      className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+      className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
     >
-      <div className="p-5 sm:p-6">
-        <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="p-4 sm:p-5">
+        <div className="grid gap-5 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
           <PhotoCarousel
             key={photoKey}
             photos={photos}
@@ -373,31 +373,33 @@ function ReviewDetailCard({
           <article className="flex min-w-0 flex-col">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <h2 className="truncate text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+                <h2 className="truncate text-lg font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
                   {title}
                 </h2>
-                <p className="mt-0.5 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  {eyebrow}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                  {subtitle}
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-neutral-400 dark:text-neutral-500">
+                  <span className="font-semibold uppercase tracking-wider">
+                    {eyebrow}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-medium text-neutral-500 dark:text-neutral-400">
+                    {timestampLabel}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate font-medium text-neutral-500 dark:text-neutral-400">
+                    {subtitle}
+                  </span>
                 </p>
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                {badgeLabel && badgeStyle && (
+              {badgeLabel && badgeStyle && (
+                <div className="flex shrink-0 items-center gap-2">
                   <span
-                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold ${badgeStyle}`}
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-bold ${badgeStyle}`}
                   >
                     {badgeLabel}
                   </span>
-                )}
-                <span className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                  {timestampLabel}
-                </span>
-              </div>
+                </div>
+              )}
             </div>
-
-            {notices}
 
             <div className="mt-4">
               <h4 className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
@@ -462,6 +464,8 @@ function ReviewDetailCard({
                 )}
               </div>
             )}
+
+            {notices}
 
             {actions && (
               <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-5">
