@@ -116,6 +116,7 @@ export function ReturnsListPanel({
   reports,
   query,
   onQueryChange,
+  statusFilter = "all",
   toolbarFilter,
   headerAction,
   onSelectReturn,
@@ -124,6 +125,7 @@ export function ReturnsListPanel({
   reports: AdminReport[];
   query: string;
   onQueryChange: (value: string) => void;
+  statusFilter?: "all" | "active" | "completed";
   toolbarFilter?: ReactNode;
   headerAction?: ReactNode;
   onSelectReturn: (id: string) => void;
@@ -146,33 +148,42 @@ export function ReturnsListPanel({
     );
   }, [query, visibleRequests]);
 
-  const groupRequests = (items: ClaimRequest[]) => {
+  const requestGroups = useMemo(() => {
+    const reportStatusById = new Map(
+      reports.map((report) => [report.id, report.status]),
+    );
     const groups = new Map<string, ClaimRequest[]>();
-    for (const request of items) {
+    for (const request of queryMatchedRequests) {
       const group = groups.get(request.itemId) ?? [];
       group.push(request);
       groups.set(request.itemId, group);
     }
-    return Array.from(groups.values()).map((requests) => ({
-      representative: requests[0],
-      requests,
-    }));
-  };
-
-  const requestGroups = useMemo(
-    () => groupRequests(queryMatchedRequests),
-    [queryMatchedRequests],
-  );
+    return Array.from(groups.values())
+      .map((requests) => ({
+        representative: requests[0],
+        requests,
+        isReturned:
+          reportStatusById.get(requests[0].itemId) === "Returned" ||
+          requests.some((entry) => entry.status === "Returned"),
+      }))
+      .filter((group) => {
+        if (statusFilter === "completed") return group.isReturned;
+        if (statusFilter === "active") return !group.isReturned;
+        return true;
+      });
+  }, [queryMatchedRequests, reports, statusFilter]);
 
   const [prevListKey, setPrevListKey] = useState({
     query: "",
+    statusFilter: "all",
     total: -1,
   });
   if (
     query !== prevListKey.query ||
+    statusFilter !== prevListKey.statusFilter ||
     visibleRequests.length !== prevListKey.total
   ) {
-    setPrevListKey({ query, total: visibleRequests.length });
+    setPrevListKey({ query, statusFilter, total: visibleRequests.length });
     setPage(1);
   }
 
@@ -217,7 +228,11 @@ export function ReturnsListPanel({
         {requestGroups.length === 0 ? (
           <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center">
             <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
-              No return requests yet
+              {statusFilter === "completed"
+                ? "No returned items found"
+                : statusFilter === "active"
+                  ? "No active return requests"
+                  : "No return requests yet"}
             </p>
           </div>
         ) : (
@@ -260,6 +275,11 @@ export function ReturnsListPanel({
                           {group.requests.length > 1 && (
                             <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                               · {group.requests.length} requests
+                            </span>
+                          )}
+                          {group.isReturned && (
+                            <span className="font-medium text-teal-700 dark:text-teal-400">
+                              · Returned to owner
                             </span>
                           )}
                         </span>

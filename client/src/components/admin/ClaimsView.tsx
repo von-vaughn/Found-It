@@ -102,6 +102,7 @@ export function ClaimsListPanel({
   reports,
   query,
   onQueryChange,
+  statusFilter = "all",
   toolbarFilter,
   headerAction,
   onSelectClaim,
@@ -110,6 +111,7 @@ export function ClaimsListPanel({
   reports: AdminReport[];
   query: string;
   onQueryChange: (value: string) => void;
+  statusFilter?: "all" | "active" | "completed";
   toolbarFilter?: ReactNode;
   headerAction?: ReactNode;
   onSelectClaim: (id: string) => void;
@@ -126,33 +128,42 @@ export function ClaimsListPanel({
     );
   }, [claimRequests, query]);
 
-  const groupClaims = (items: ClaimRequest[]) => {
+  const claimGroups = useMemo(() => {
+    const reportStatusById = new Map(
+      reports.map((report) => [report.id, report.status]),
+    );
     const groups = new Map<string, ClaimRequest[]>();
-    for (const claim of items) {
+    for (const claim of queryMatchedClaims) {
       const group = groups.get(claim.itemId) ?? [];
       group.push(claim);
       groups.set(claim.itemId, group);
     }
-    return Array.from(groups.values()).map((claims) => ({
-      representative: claims[0],
-      claims,
-    }));
-  };
-
-  const claimGroups = useMemo(
-    () => groupClaims(queryMatchedClaims),
-    [queryMatchedClaims],
-  );
+    return Array.from(groups.values())
+      .map((claims) => ({
+        representative: claims[0],
+        claims,
+        isClaimed:
+          reportStatusById.get(claims[0].itemId) === "Claimed" ||
+          claims.some((entry) => entry.status === "Claimed"),
+      }))
+      .filter((group) => {
+        if (statusFilter === "completed") return group.isClaimed;
+        if (statusFilter === "active") return !group.isClaimed;
+        return true;
+      });
+  }, [queryMatchedClaims, reports, statusFilter]);
 
   const [prevListKey, setPrevListKey] = useState({
     query: "",
+    statusFilter: "all",
     total: -1,
   });
   if (
     query !== prevListKey.query ||
+    statusFilter !== prevListKey.statusFilter ||
     claimRequests.length !== prevListKey.total
   ) {
-    setPrevListKey({ query, total: claimRequests.length });
+    setPrevListKey({ query, statusFilter, total: claimRequests.length });
     setPage(1);
   }
 
@@ -196,7 +207,11 @@ export function ClaimsListPanel({
         {claimGroups.length === 0 ? (
           <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center">
             <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
-              No claim requests yet
+              {statusFilter === "completed"
+                ? "No claimed items found"
+                : statusFilter === "active"
+                  ? "No unclaimed items found"
+                  : "No claim requests yet"}
             </p>
           </div>
         ) : (
@@ -239,6 +254,11 @@ export function ClaimsListPanel({
                           {group.claims.length > 1 && (
                             <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                               · {group.claims.length} requests
+                            </span>
+                          )}
+                          {group.isClaimed && (
+                            <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                              · Claimed
                             </span>
                           )}
                         </span>
