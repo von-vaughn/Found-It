@@ -3,12 +3,10 @@ import { Search, SearchX, SlidersHorizontal, Loader2 } from "lucide-react";
 import { ITEM_CATEGORIES } from "@/data/itemCategories";
 import { formatCategoryLabel, useCategories } from "@/hooks/useCategories";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import type { Item } from "@/data/mockItems";
 import { EMPTY_ITEMS } from "@/data/mockItems";
 import { ItemCard } from "@/components/school_user/ItemCard";
 import { FadeIn } from "@/components/FadeIn";
 import { StaggerGrid, StaggerItem } from "@/components/StaggerGridItem";
-import { ItemModal } from "@/components/ItemModal";
 import { SearchPaletteModal } from "@/components/SearchPaletteModal";
 import {
   applyAdvancedFilters,
@@ -40,7 +38,6 @@ export const BrowseItemsPage: React.FC = () => {
     }
   }, [user, navigate]);
 
-  const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [visibleCategoryCount, setVisibleCategoryCount] = useState(0);
   const [filterModalOpen, setFilterModalOpen] = useState(() =>
     Boolean(initialBrowseState?.openFilters),
@@ -366,7 +363,7 @@ export const BrowseItemsPage: React.FC = () => {
                 <ItemCard
                   item={item}
                   showActionLabel={false}
-                  onItemClick={(selected) => setSelectedItem(selected)}
+                  onItemClick={(selected) => navigate(`/browse/${selected.id}`)}
                 />
               </StaggerItem>
             ))}
@@ -416,8 +413,6 @@ export const BrowseItemsPage: React.FC = () => {
           </div>
         )}
       </div>
-
-      <ItemModal item={selectedItem} onClose={() => setSelectedItem(null)} />
 
       <SearchPaletteModal
         isOpen={filterModalOpen}

@@ -29,5 +29,6 @@ export const paths = {
   foundItems: "/found-items",
   browse: "/browse",
   browseFilters: "/browse/filters",
+  browseItem: "/browse/:id",
   fallback: "*",
 } as const;

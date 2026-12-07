@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router-dom";
 import { HomePage } from "@/pages/landing/HomePage";
 import { BrowseItemsPage } from "@/pages/landing/BrowseItemsPage";
 import { BrowseFiltersPage } from "@/pages/landing/BrowseFiltersPage";
+import { BrowseItemDetailPage } from "@/pages/landing/BrowseItemDetailPage";
 import { RedirectIfAuthenticated } from "@/components/auth/RedirectIfAuthenticated";
 import { RedirectIfSchoolUser } from "@/components/auth/RedirectIfSchoolUser";
 import { LegacyItemsRedirect } from "./LegacyItemsRedirect";
@@ -38,6 +39,14 @@ export function getPublicRoutes({
       element: (
         <RedirectIfSchoolUser>
           <BrowseFiltersPage />
+        </RedirectIfSchoolUser>
+      ),
+    },
+    {
+      path: paths.browseItem,
+      element: (
+        <RedirectIfSchoolUser>
+          <BrowseItemDetailPage />
         </RedirectIfSchoolUser>
       ),
     },

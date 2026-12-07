@@ -378,9 +378,9 @@ export const Sidebar: FC<SidebarProps> = ({
   return (
     <>
       <header
-        className={`sticky top-0 z-40 w-full border-b bg-[#f7f7f8]/80 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 dark:bg-neutral-950/75 ${
+        className={`sticky top-0 z-40 w-full border-b bg-[#f7f7f8] transition-[border-color,box-shadow] duration-300 dark:bg-neutral-950 ${
           scrolled
-            ? "border-white/50 shadow-sm dark:border-neutral-800/80"
+            ? "border-neutral-200/80 shadow-sm dark:border-neutral-800/80"
             : "border-transparent shadow-none"
         }`}
       >

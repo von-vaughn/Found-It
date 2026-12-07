@@ -131,7 +131,7 @@ export const Navbar: React.FC = () => {
   const getIsActive = (link: (typeof navLinks)[0]) => {
     if (link.key === "browse")
       return (
-        location.pathname === "/browse" ||
+        location.pathname.startsWith("/browse") ||
         location.pathname === "/lost-items" ||
         location.pathname === "/found-items"
       );
