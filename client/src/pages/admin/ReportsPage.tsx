@@ -27,9 +27,10 @@ export function ReportsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
-  const [statusFilter, setStatusFilter] = useState(
-    () => searchParams.get("status") ?? "All statuses",
-  );
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const raw = searchParams.get("status");
+    return raw && raw !== "Flagged" ? raw : "All statuses";
+  });
   const [osaReceiptFilter, setOsaReceiptFilter] = useState(
     () => searchParams.get("osa") ?? "All found items",
   );
@@ -160,9 +161,7 @@ export function ReportsPage() {
     const normalizedQuery = query.trim().toLowerCase();
 
     return reports.filter((report) => {
-      if (statusFilter === "Flagged") {
-        if ((report.flagCount ?? 0) === 0) return false;
-      } else if (
+      if (
         statusFilter !== "All statuses" &&
         report.status !== statusFilter
       ) {
@@ -332,7 +331,6 @@ export function ReportsPage() {
               <option>Found</option>
               <option>Returned</option>
               <option>Claimed</option>
-              <option>Flagged</option>
             </select>
 
             <label className="sr-only" htmlFor="report-osa-receipt-filter">

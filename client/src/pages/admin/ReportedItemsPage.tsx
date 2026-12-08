@@ -95,10 +95,17 @@ export function ReportedItemsPage() {
     return queryMatched.filter((report) => report.type === typeFilter);
   }, [queryMatched, typeFilter]);
 
-  const handleDismissFlags = (id: string) => {
+  const handleDismissFlags = (id: string, onSuccess?: () => void) => {
     dismissItemFlags.mutate(id, {
       onSuccess: () => {
         toast.success("Flags dismissed.");
+        onSuccess?.();
+        if (selectedId === id || itemId === id) {
+          setSelectedId("");
+          navigate(`${paths.adminReported}${location.search}`, {
+            replace: true,
+          });
+        }
       },
       onError: () => {
         toast.error("Could not dismiss flags. Please try again.");
@@ -117,6 +124,12 @@ export function ReportedItemsPage() {
         onSuccess: () => {
           toast.success("Reported item deleted.");
           onSuccess();
+          if (selectedId === id || itemId === id) {
+            setSelectedId("");
+            navigate(`${paths.adminReported}${location.search}`, {
+              replace: true,
+            });
+          }
         },
         onError: (err) => {
           const message = (

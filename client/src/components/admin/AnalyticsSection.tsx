@@ -1,10 +1,25 @@
 import { useId, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
+import { paths } from "@/routes/paths";
 import {
   computeMonthlyReportsTrend,
   getAvailableReportYears,
   type RankedCount,
 } from "./dashboardAnalytics";
 import type { AdminReport } from "./types";
+
+const CATEGORY_SWATCHES = [
+  { stroke: "stroke-[#E5192D]", dot: "bg-[#E5192D]" },
+  { stroke: "stroke-neutral-900 dark:stroke-neutral-200", dot: "bg-neutral-900 dark:bg-neutral-200" },
+  { stroke: "stroke-emerald-500", dot: "bg-emerald-500" },
+  { stroke: "stroke-amber-500", dot: "bg-amber-500" },
+  { stroke: "stroke-sky-500", dot: "bg-sky-500" },
+  { stroke: "stroke-violet-500", dot: "bg-violet-500" },
+] as const;
+
+const DONUT_RADIUS = 64;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 
 interface ChartPoint {
   x: number;
@@ -104,6 +119,7 @@ export function AnalyticsSection({
   topCategories: RankedCount[];
   topBuildings: RankedCount[];
 }) {
+  const navigate = useNavigate();
   const gradientId = useId();
   const [selectedYear, setSelectedYear] = useState<number>(() =>
     new Date().getFullYear(),
@@ -112,6 +128,7 @@ export function AnalyticsSection({
     new Date().getMonth(),
   );
   const [hoveredBucketKey, setHoveredBucketKey] = useState<string | null>(null);
+  const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
 
   const availableYears = useMemo(
     () => getAvailableReportYears(reports),
@@ -191,10 +208,38 @@ export function AnalyticsSection({
       };
     }, [trendBuckets, yAxisMax]);
 
-  const maxCategoryCount = Math.max(
-    ...topCategories.map((row) => row.count),
+  const maxBuildingCount = Math.max(
+    ...topBuildings.map((row) => row.count),
     1,
   );
+
+  const categoryTotal = useMemo(
+    () => topCategories.reduce((sum, row) => sum + row.count, 0),
+    [topCategories],
+  );
+
+  const donutSegments = useMemo(() => {
+    if (categoryTotal === 0) return [];
+    const gap = topCategories.length > 1 ? 3 : 0;
+    let accumulated = 0;
+    return topCategories.map((row, index) => {
+      const rawLength = (row.count / categoryTotal) * DONUT_CIRCUMFERENCE;
+      const segmentLength = Math.max(2, rawLength - gap);
+      const offset = -accumulated;
+      accumulated += rawLength;
+      const swatch = CATEGORY_SWATCHES[index % CATEGORY_SWATCHES.length];
+      return {
+        row,
+        swatch,
+        segmentLength,
+        offset,
+      };
+    });
+  }, [categoryTotal, topCategories]);
+
+  const activeCategory = hoveredCategory
+    ? topCategories.find((row) => row.label === hoveredCategory) ?? null
+    : null;
 
   return (
     <div className="space-y-6">
@@ -517,11 +562,11 @@ export function AnalyticsSection({
             </div>
           </section>
 
-      {/* Row 4: Asymmetric breakdown — Top categories (7 cols bars) + Campus hotspots (5 cols table) */}
+      {/* Row 4: Top categories (Donut + Legend) + Campus hotspots (Stacked Horizontal Bars) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <section
             aria-labelledby="top-categories-heading"
-            className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-7"
+            className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-6"
           >
             <div className="flex items-baseline justify-between gap-3">
               <div>
@@ -532,7 +577,7 @@ export function AnalyticsSection({
                   Top categories
                 </h2>
                 <p className="mt-1 text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                  Most reported item types across {reports.length} reports
+                  Share of reported item types across {reports.length} reports
                 </p>
               </div>
             </div>
@@ -547,68 +592,151 @@ export function AnalyticsSection({
                 </p>
               </div>
             ) : (
-              <ol className="mt-6 space-y-4">
-                {topCategories.map((row, index) => {
-                  const isLeader = index === 0;
-                  return (
-                    <li key={row.label}>
-                      <div className="mb-2 flex items-baseline justify-between gap-3">
-                        <div className="flex min-w-0 items-baseline gap-3">
-                          <span className="w-4 shrink-0 font-mono text-xs text-neutral-400 tabular-nums dark:text-neutral-500">
-                            {index + 1}
-                          </span>
-                          <span
-                            className={`truncate text-xs ${
-                              isLeader
-                                ? "font-medium text-neutral-900 dark:text-neutral-100"
-                                : "text-neutral-700 dark:text-neutral-300"
-                            }`}
-                          >
-                            {row.label}
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-baseline gap-3 text-xs tabular-nums">
-                          <span className="font-medium text-neutral-900 dark:text-neutral-100">
-                            {row.count}
-                          </span>
-                          <span className="w-10 text-right font-mono text-neutral-500 dark:text-neutral-400">
-                            {row.share}%
-                          </span>
-                        </div>
-                      </div>
-                      <div className="ml-7 h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
-                        <div
-                          className={`h-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                            isLeader
-                              ? "bg-[#E5192D]"
-                              : "bg-neutral-400 dark:bg-neutral-600"
+              <div className="mt-6 flex flex-1 flex-col items-center gap-6 sm:flex-row sm:items-center">
+                {/* Interactive Donut */}
+                <div className="relative flex h-44 w-44 shrink-0 items-center justify-center">
+                  <svg
+                    viewBox="0 0 160 160"
+                    className="h-full w-full -rotate-90"
+                    role="img"
+                    aria-label={`Category distribution across ${reports.length} reports`}
+                  >
+                    <circle
+                      cx="80"
+                      cy="80"
+                      r={DONUT_RADIUS}
+                      fill="none"
+                      strokeWidth="18"
+                      className="stroke-neutral-100 dark:stroke-neutral-800"
+                    />
+                    {donutSegments.map(({ row, swatch, segmentLength, offset }) => {
+                      const isDimmed =
+                        hoveredCategory !== null && hoveredCategory !== row.label;
+                      const isActive = hoveredCategory === row.label;
+                      return (
+                        <circle
+                          key={row.label}
+                          cx="80"
+                          cy="80"
+                          r={DONUT_RADIUS}
+                          fill="none"
+                          strokeWidth={isActive ? 21 : 18}
+                          strokeDasharray={`${segmentLength} ${DONUT_CIRCUMFERENCE}`}
+                          strokeDashoffset={offset}
+                          strokeLinecap="butt"
+                          onMouseEnter={() => setHoveredCategory(row.label)}
+                          onMouseLeave={() => setHoveredCategory(null)}
+                          onClick={() =>
+                            navigate(
+                              `${paths.adminItems}?category=${encodeURIComponent(row.filterValue ?? row.label)}`,
+                            )
+                          }
+                          className={`cursor-pointer transition-[opacity,stroke-width] duration-150 ${swatch.stroke} ${
+                            isDimmed ? "opacity-25" : "opacity-100"
                           }`}
-                          style={{
-                            transform: `scaleX(${Math.max(0.04, row.count / maxCategoryCount)})`,
-                          }}
                         />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+                      );
+                    })}
+                  </svg>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
+                    <span className="text-2xl font-bold tracking-tight text-neutral-900 tabular-nums dark:text-neutral-100">
+                      {activeCategory ? activeCategory.count : reports.length}
+                    </span>
+                    <span className="mt-0.5 max-w-[96px] truncate text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+                      {activeCategory
+                        ? `${activeCategory.share}% · ${activeCategory.label}`
+                        : "Total reports"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Clickable Ranked Legend */}
+                <ul className="w-full min-w-0 flex-1 space-y-1">
+                  {donutSegments.map(({ row, swatch }) => {
+                    const isActive = hoveredCategory === row.label;
+                    const isDimmed =
+                      hoveredCategory !== null && hoveredCategory !== row.label;
+                    return (
+                      <li key={row.label}>
+                        <button
+                          type="button"
+                          onMouseEnter={() => setHoveredCategory(row.label)}
+                          onMouseLeave={() => setHoveredCategory(null)}
+                          onClick={() =>
+                            navigate(
+                              `${paths.adminItems}?category=${encodeURIComponent(row.filterValue ?? row.label)}`,
+                            )
+                          }
+                          className={`group flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
+                            isActive
+                              ? "bg-neutral-100/90 dark:bg-neutral-800/80"
+                              : "hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+                          } ${isDimmed ? "opacity-55" : "opacity-100"}`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={`h-2.5 w-2.5 shrink-0 rounded-full ${swatch.dot}`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate font-medium text-neutral-800 dark:text-neutral-200">
+                              {row.label}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2.5 tabular-nums">
+                            <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                              {row.count}
+                            </span>
+                            <span className="w-9 text-right font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+                              {row.share}%
+                            </span>
+                            <ArrowUpRight
+                              className="h-3.5 w-3.5 text-neutral-300 transition-colors group-hover:text-neutral-700 dark:text-neutral-600 dark:group-hover:text-neutral-300"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
           </section>
 
           <section
             aria-labelledby="campus-hotspots-heading"
-            className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-5"
+            className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-neutral-900 dark:shadow-none sm:p-6 lg:col-span-6"
           >
-            <div>
-              <h2
-                id="campus-hotspots-heading"
-                className="text-sm font-medium text-neutral-900 dark:text-neutral-100"
-              >
-                Campus hotspots
-              </h2>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                Buildings with the most lost and found activity
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="campus-hotspots-heading"
+                  className="text-sm font-medium text-neutral-900 dark:text-neutral-100"
+                >
+                  Campus hotspots
+                </h2>
+                <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                  Buildings with the most lost and found activity
+                </p>
+              </div>
+              {topBuildings.length > 0 && (
+                <div className="flex items-center gap-3 pt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 rounded-full bg-[#E5192D]"
+                      aria-hidden="true"
+                    />
+                    Lost
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 rounded-full bg-emerald-500"
+                      aria-hidden="true"
+                    />
+                    Found
+                  </span>
+                </div>
+              )}
             </div>
 
             {topBuildings.length === 0 ? (
@@ -621,41 +749,86 @@ export function AnalyticsSection({
                 </p>
               </div>
             ) : (
-              <table className="mt-6 w-full border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-neutral-100 text-left text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
-                    <th scope="col" className="pb-2 font-normal">
-                      Building
-                    </th>
-                    <th scope="col" className="pb-2 text-right font-normal">
-                      Reports
-                    </th>
-                    <th scope="col" className="pb-2 text-right font-normal">
-                      Share
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                  {topBuildings.map((row, index) => (
-                    <tr key={row.label} className="h-10">
-                      <td className="max-w-[200px] truncate pr-3 text-neutral-800 dark:text-neutral-200">
-                        <span className="mr-2 font-mono text-neutral-400 tabular-nums dark:text-neutral-500">
-                          {index + 1}
-                        </span>
-                        <span className={index === 0 ? "font-medium text-neutral-900 dark:text-neutral-100" : ""}>
-                          {row.label}
-                        </span>
-                      </td>
-                      <td className="text-right font-medium text-neutral-900 tabular-nums dark:text-neutral-100">
-                        {row.count}
-                      </td>
-                      <td className="w-14 text-right font-mono text-neutral-500 tabular-nums dark:text-neutral-400">
-                        {row.share}%
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ol className="mt-5 space-y-2">
+                {topBuildings.map((row, index) => {
+                  const lostCount = row.lostCount ?? 0;
+                  const foundCount = row.foundCount ?? 0;
+                  const totalWidthPct = Math.max(
+                    6,
+                    Math.round((row.count / maxBuildingCount) * 100),
+                  );
+                  const lostPct =
+                    row.count > 0 ? (lostCount / row.count) * 100 : 0;
+                  const foundPct =
+                    row.count > 0 ? (foundCount / row.count) * 100 : 0;
+
+                  return (
+                    <li key={row.label}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(
+                            `${paths.adminItems}?building=${encodeURIComponent(row.filterValue ?? row.label)}`,
+                          )
+                        }
+                        title={`${row.label} — ${lostCount} lost, ${foundCount} found`}
+                        className="group w-full cursor-pointer rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:hover:bg-neutral-800/60"
+                      >
+                        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs">
+                          <div className="flex min-w-0 items-baseline gap-2.5">
+                            <span className="w-4 shrink-0 font-mono text-[11px] text-neutral-400 tabular-nums dark:text-neutral-500">
+                              {index + 1}
+                            </span>
+                            <span
+                              className={`truncate ${
+                                index === 0
+                                  ? "font-semibold text-neutral-900 dark:text-neutral-100"
+                                  : "font-medium text-neutral-700 dark:text-neutral-300"
+                              }`}
+                            >
+                              {row.label}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                            <span className="hidden text-[11px] text-neutral-400 dark:text-neutral-500 sm:inline">
+                              {lostCount}L · {foundCount}F
+                            </span>
+                            <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                              {row.count}
+                            </span>
+                            <span className="w-9 text-right font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+                              {row.share}%
+                            </span>
+                            <ArrowUpRight
+                              className="h-3.5 w-3.5 text-neutral-300 transition-colors group-hover:text-neutral-700 dark:text-neutral-600 dark:group-hover:text-neutral-300"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </div>
+                        <div className="ml-6.5 h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
+                          <div
+                            className="flex h-full overflow-hidden rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                            style={{ width: `${totalWidthPct}%` }}
+                          >
+                            {lostCount > 0 && (
+                              <div
+                                className="h-full bg-[#E5192D]"
+                                style={{ width: `${lostPct}%` }}
+                              />
+                            )}
+                            {foundCount > 0 && (
+                              <div
+                                className="h-full bg-emerald-500"
+                                style={{ width: `${foundPct}%` }}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
             )}
           </section>
         </div>

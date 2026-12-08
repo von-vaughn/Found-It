@@ -15,6 +15,9 @@ export interface RankedCount {
   label: string;
   count: number;
   share: number;
+  lostCount?: number;
+  foundCount?: number;
+  filterValue?: string;
 }
 
 export interface StatusFunnelRow {
@@ -297,23 +300,38 @@ export function computeTopCategories(
   reports: AdminReport[],
   limit = 6,
 ): RankedCount[] {
-  const counts = new Map<string, number>();
+  const counts = new Map<
+    string,
+    { count: number; lostCount: number; foundCount: number; filterValue: string }
+  >();
   for (const report of reports) {
     // Collapse "Other (Helmet)" into "Other" for clean category grouping while preserving custom labels elsewhere.
     const raw = report.category.trim();
     const label = raw.startsWith("Other (")
       ? "Other"
       : raw || "Uncategorized";
-    counts.set(label, (counts.get(label) ?? 0) + 1);
+    const entry = counts.get(label) ?? {
+      count: 0,
+      lostCount: 0,
+      foundCount: 0,
+      filterValue: report.categorySlug || label,
+    };
+    entry.count += 1;
+    if (report.type === "Lost") entry.lostCount += 1;
+    else entry.foundCount += 1;
+    counts.set(label, entry);
   }
   const total = reports.length;
   return Array.from(counts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
     .slice(0, limit)
-    .map(([label, count]) => ({
+    .map(([label, entry]) => ({
       label,
-      count,
-      share: total > 0 ? Math.round((count / total) * 100) : 0,
+      count: entry.count,
+      share: total > 0 ? Math.round((entry.count / total) * 100) : 0,
+      lostCount: entry.lostCount,
+      foundCount: entry.foundCount,
+      filterValue: entry.filterValue,
     }));
 }
 
@@ -321,24 +339,34 @@ export function computeTopBuildings(
   reports: AdminReport[],
   limit = 6,
 ): RankedCount[] {
-  const counts = new Map<string, number>();
+  const counts = new Map<
+    string,
+    { count: number; lostCount: number; foundCount: number }
+  >();
   let totalWithBuilding = 0;
   for (const report of reports) {
     const label = (report.buildingName || report.building || "").trim();
     if (!label) continue;
     totalWithBuilding++;
-    counts.set(label, (counts.get(label) ?? 0) + 1);
+    const entry = counts.get(label) ?? { count: 0, lostCount: 0, foundCount: 0 };
+    entry.count += 1;
+    if (report.type === "Lost") entry.lostCount += 1;
+    else entry.foundCount += 1;
+    counts.set(label, entry);
   }
   return Array.from(counts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
     .slice(0, limit)
-    .map(([label, count]) => ({
+    .map(([label, entry]) => ({
       label,
-      count,
+      count: entry.count,
       share:
         totalWithBuilding > 0
-          ? Math.round((count / totalWithBuilding) * 100)
+          ? Math.round((entry.count / totalWithBuilding) * 100)
           : 0,
+      lostCount: entry.lostCount,
+      foundCount: entry.foundCount,
+      filterValue: label,
     }));
 }
 

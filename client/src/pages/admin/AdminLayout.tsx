@@ -190,7 +190,7 @@ export function AdminLayout({
             Skip to main content
           </a>
 
-          <FadeIn key={location.pathname} y={8} duration={0.3} delay={0}>
+          <FadeIn key={activeSection} y={8} duration={0.3} delay={0}>
             {children}
           </FadeIn>
         </main>

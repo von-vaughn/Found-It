@@ -156,17 +156,52 @@ test("computeDashboardSummary calculates recovery rate, custody split, awaiting 
 test("computeTopCategories groups Other (Custom) under Other and computes shares", () => {
   const categories = computeTopCategories(sampleReports);
   assert.deepEqual(categories, [
-    { label: "Electronics", count: 2, share: 50 },
-    { label: "ID", count: 1, share: 25 },
-    { label: "Other", count: 1, share: 25 },
+    {
+      label: "Electronics",
+      count: 2,
+      share: 50,
+      lostCount: 0,
+      foundCount: 2,
+      filterValue: "Electronics",
+    },
+    {
+      label: "ID",
+      count: 1,
+      share: 25,
+      lostCount: 1,
+      foundCount: 0,
+      filterValue: "ID",
+    },
+    {
+      label: "Other",
+      count: 1,
+      share: 25,
+      lostCount: 0,
+      foundCount: 1,
+      filterValue: "Other",
+    },
   ]);
 });
 
 test("computeTopBuildings ranks campus hotspots", () => {
   const buildings = computeTopBuildings(sampleReports);
   assert.deepEqual(buildings, [
-    { label: "CCS Building", count: 2, share: 50 },
-    { label: "Library", count: 2, share: 50 },
+    {
+      label: "CCS Building",
+      count: 2,
+      share: 50,
+      lostCount: 0,
+      foundCount: 2,
+      filterValue: "CCS Building",
+    },
+    {
+      label: "Library",
+      count: 2,
+      share: 50,
+      lostCount: 1,
+      foundCount: 1,
+      filterValue: "Library",
+    },
   ]);
 });
 

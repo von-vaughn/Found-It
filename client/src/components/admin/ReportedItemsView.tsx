@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Flag, Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { FadeIn } from "@/components/FadeIn";
 import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
@@ -180,15 +180,24 @@ function ReportedItemDossier({
   isDeletingReport,
 }: {
   activeReport: AdminReport;
-  onDismissFlags: (id: string) => void;
+  onDismissFlags: (id: string, onSuccess?: () => void) => void;
   isDismissingFlags: boolean;
   onDeleteReport: (id: string, reason: string, onSuccess: () => void) => void;
   isDeletingReport: boolean;
 }) {
+  const [confirmingDismiss, setConfirmingDismiss] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const [deleteError, setDeleteError] = useState("");
+  const dismissDialogRef = useRef<HTMLDialogElement>(null);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dismissDialogRef.current;
+    if (!dialog) return;
+    if (confirmingDismiss && !dialog.open) dialog.showModal();
+    if (!confirmingDismiss && dialog.open) dialog.close();
+  }, [confirmingDismiss]);
 
   useEffect(() => {
     const dialog = deleteDialogRef.current;
@@ -199,9 +208,21 @@ function ReportedItemDossier({
 
   const flagCount = activeReport.flags?.length ?? activeReport.flagCount ?? 0;
 
+  const handleCloseDismissModal = () => {
+    if (isDismissingFlags) return;
+    setConfirmingDismiss(false);
+  };
+
+  const handleConfirmDismiss = () => {
+    onDismissFlags(activeReport.id, () => {
+      setConfirmingDismiss(false);
+    });
+  };
+
   const handleCloseDeleteModal = () => {
     if (isDeletingReport) return;
     setConfirmingDelete(false);
+    setDeleteReason("");
     setDeleteError("");
   };
 
@@ -237,7 +258,7 @@ function ReportedItemDossier({
             <button
               type="button"
               disabled={isDismissingFlags || isDeletingReport}
-              onClick={() => onDismissFlags(activeReport.id)}
+              onClick={() => setConfirmingDismiss(true)}
               className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-wait disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             >
               <Check className="h-4 w-4 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
@@ -271,10 +292,13 @@ function ReportedItemDossier({
                   />
                 </div>
               ) : (
-                <NoItemImage
-                  title="No image attached"
-                  className="aspect-[4/3] w-full rounded-lg"
-                />
+                <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-lg border border-neutral-300/80 bg-neutral-200/70 dark:border-neutral-700 dark:bg-neutral-800">
+                  <NoItemImage
+                    title="No image attached"
+                    subtitle="No photos were included with this report"
+                    className="h-full w-full border-0 bg-transparent dark:bg-transparent"
+                  />
+                </div>
               )}
             </div>
 
@@ -341,6 +365,60 @@ function ReportedItemDossier({
         </div>
       </Panel>
 
+      {confirmingDismiss && (
+        <dialog
+          ref={dismissDialogRef}
+          role="alertdialog"
+          aria-labelledby="reported-dismiss-title"
+          aria-describedby="reported-dismiss-description"
+          onCancel={(event) => {
+            event.preventDefault();
+            handleCloseDismissModal();
+          }}
+          onClose={handleCloseDismissModal}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              handleCloseDismissModal();
+            }
+          }}
+          className="m-auto max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-5 text-neutral-900 shadow-xl backdrop:bg-neutral-950/50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+        >
+          <h3
+            id="reported-dismiss-title"
+            className="text-base font-semibold text-neutral-900 dark:text-neutral-100"
+          >
+            Dismiss {flagCount === 1 ? "this flag" : `all ${flagCount} flags`}?
+          </h3>
+          <p
+            id="reported-dismiss-description"
+            className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400"
+          >
+            &ldquo;{activeReport.title}&rdquo; will be cleared from the reported
+            items queue and will remain visible to users.
+          </p>
+
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              disabled={isDismissingFlags}
+              onClick={handleCloseDismissModal}
+              className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isDismissingFlags}
+              onClick={handleConfirmDismiss}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E5192D] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 dark:focus-visible:ring-offset-neutral-900"
+            >
+              <Check className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {isDismissingFlags ? "Dismissing…" : "Dismiss flags"}
+            </button>
+          </div>
+        </dialog>
+      )}
+
       {confirmingDelete && (
         <dialog
           ref={deleteDialogRef}
@@ -352,6 +430,11 @@ function ReportedItemDossier({
             handleCloseDeleteModal();
           }}
           onClose={handleCloseDeleteModal}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              handleCloseDeleteModal();
+            }
+          }}
           className="m-auto max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-5 text-neutral-900 shadow-xl backdrop:bg-neutral-950/50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
         >
           <h3
@@ -454,12 +537,17 @@ export function ReportedItemsView({
   onSelectId: (id: string) => void;
   onResetFilters: () => void;
   onBrowseAllItems: () => void;
-  onDismissFlags: (id: string) => void;
+  onDismissFlags: (id: string, onSuccess?: () => void) => void;
   isDismissingFlags: boolean;
   onDeleteReport: (id: string, reason: string, onSuccess: () => void) => void;
   isDeletingReport: boolean;
 }) {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(() => {
+    const idx = selectedId
+      ? reports.findIndex((entry) => entry.id === selectedId)
+      : -1;
+    return idx >= 0 ? Math.floor(idx / REPORTED_PAGE_SIZE) + 1 : 1;
+  });
   const [prevFilterKey, setPrevFilterKey] = useState({
     typeFilter,
     total: reports.length,
@@ -589,20 +677,18 @@ export function ReportedItemsView({
                           : "hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40"
                       }`}
                     >
-                      {report.image ? (
-                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
+                        {report.image ? (
                           <img
                             src={report.image}
                             alt=""
                             loading="lazy"
                             className="h-full w-full object-cover"
                           />
-                        </div>
-                      ) : (
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-neutral-200/80 bg-neutral-50 text-neutral-400 dark:border-neutral-800 dark:bg-neutral-800 dark:text-neutral-500">
-                          <Flag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                        </div>
-                      )}
+                        ) : (
+                          <NoItemImage compact className="h-full w-full" />
+                        )}
+                      </div>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-2">

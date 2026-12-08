@@ -167,11 +167,6 @@ export function ItemTable({
                     <span className="block truncate font-semibold text-neutral-900 dark:text-neutral-100">
                       {row.title}
                     </span>
-                    {(row.flagCount ?? 0) > 0 && (
-                      <span className="mt-0.5 inline-flex items-center rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        Flagged ({row.flagCount})
-                      </span>
-                    )}
                   </span>
                 </div>
               </td>
