@@ -1,10 +1,83 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   computeMonthlyReportsTrend,
   getAvailableReportYears,
   type RankedCount,
 } from "./dashboardAnalytics";
 import type { AdminReport } from "./types";
+
+interface ChartPoint {
+  x: number;
+  y: number;
+}
+
+const CHART_WIDTH = 1000;
+const CHART_HEIGHT = 240;
+
+/**
+ * Builds a monotone cubic SVG path (Fritsch-Carlson) so smooth curves never
+ * overshoot below zero or above local count peaks.
+ */
+function buildSmoothPath(points: ChartPoint[]): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+
+  const n = points.length;
+  const dx: number[] = [];
+  const dy: number[] = [];
+  const slopes: number[] = [];
+
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(points[i + 1].x - points[i].x);
+    dy.push(points[i + 1].y - points[i].y);
+    slopes.push(dy[i] / (dx[i] || 1));
+  }
+
+  const tangents: number[] = [slopes[0]];
+  for (let i = 1; i < n - 1; i++) {
+    if (slopes[i - 1] * slopes[i] <= 0) {
+      tangents.push(0);
+    } else {
+      tangents.push((slopes[i - 1] + slopes[i]) / 2);
+    }
+  }
+  tangents.push(slopes[n - 2]);
+
+  for (let i = 0; i < n - 1; i++) {
+    if (slopes[i] === 0) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+    } else {
+      const a = tangents[i] / slopes[i];
+      const b = tangents[i + 1] / slopes[i];
+      const mag = Math.hypot(a, b);
+      if (mag > 3) {
+        const scale = 3 / mag;
+        tangents[i] = scale * a * slopes[i];
+        tangents[i + 1] = scale * b * slopes[i];
+      }
+    }
+  }
+
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const step = dx[i] / 3;
+    const cp1x = points[i].x + step;
+    const cp1y = points[i].y + tangents[i] * step;
+    const cp2x = points[i + 1].x - step;
+    const cp2y = points[i + 1].y - tangents[i + 1] * step;
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${points[i + 1].x.toFixed(1)} ${points[i + 1].y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function buildAreaPath(points: ChartPoint[], baselineY: number): string {
+  if (points.length === 0) return "";
+  const line = buildSmoothPath(points);
+  const first = points[0];
+  const last = points[points.length - 1];
+  return `${line} L ${last.x.toFixed(1)} ${baselineY} L ${first.x.toFixed(1)} ${baselineY} Z`;
+}
 
 const MONTH_OPTIONS = [
   { value: "all", label: "All months" },
@@ -31,6 +104,7 @@ export function AnalyticsSection({
   topCategories: RankedCount[];
   topBuildings: RankedCount[];
 }) {
+  const gradientId = useId();
   const [selectedYear, setSelectedYear] = useState<number>(() =>
     new Date().getFullYear(),
   );
@@ -77,9 +151,45 @@ export function AnalyticsSection({
   const yAxisMax = rawMax <= 2 ? 2 : Math.ceil(rawMax / 2) * 2;
   const yTicks = [yAxisMax, Math.round(yAxisMax / 2), 0];
 
-  const hoveredBucket = hoveredBucketKey
-    ? (trendBuckets.find((bucket) => bucket.key === hoveredBucketKey) ?? null)
-    : null;
+  const hoveredBucketIndex = hoveredBucketKey
+    ? trendBuckets.findIndex((bucket) => bucket.key === hoveredBucketKey)
+    : -1;
+  const hoveredBucket =
+    hoveredBucketIndex >= 0 ? trendBuckets[hoveredBucketIndex] : null;
+
+  const { foundPoints, lostPoints, foundLinePath, foundAreaPath, lostLinePath } =
+    useMemo(() => {
+      const count = trendBuckets.length;
+      if (count === 0) {
+        return {
+          foundPoints: [] as ChartPoint[],
+          lostPoints: [] as ChartPoint[],
+          foundLinePath: "",
+          foundAreaPath: "",
+          lostLinePath: "",
+        };
+      }
+      const toY = (value: number) =>
+        CHART_HEIGHT - (value / yAxisMax) * CHART_HEIGHT;
+      const toX = (index: number) => ((index + 0.5) / count) * CHART_WIDTH;
+
+      const fPts = trendBuckets.map((bucket, index) => ({
+        x: toX(index),
+        y: toY(bucket.found),
+      }));
+      const lPts = trendBuckets.map((bucket, index) => ({
+        x: toX(index),
+        y: toY(bucket.lost),
+      }));
+
+      return {
+        foundPoints: fPts,
+        lostPoints: lPts,
+        foundLinePath: buildSmoothPath(fPts),
+        foundAreaPath: buildAreaPath(fPts, CHART_HEIGHT),
+        lostLinePath: buildSmoothPath(lPts),
+      };
+    }, [trendBuckets, yAxisMax]);
 
   const maxCategoryCount = Math.max(
     ...topCategories.map((row) => row.count),
@@ -163,11 +273,15 @@ export function AnalyticsSection({
             {/* Series legend */}
             <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-neutral-600 dark:text-neutral-400">
               <span className="inline-flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#E5192D]" />
+                <span className="inline-flex items-center">
+                  <span className="h-0.5 w-4 rounded-full bg-[#E5192D]" />
+                </span>
                 Found
               </span>
               <span className="inline-flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-[3px] bg-neutral-300 dark:bg-neutral-600" />
+                <span className="inline-flex items-center">
+                  <span className="w-4 border-t-2 border-dashed border-neutral-400 dark:border-neutral-500" />
+                </span>
                 Lost
               </span>
             </div>
@@ -185,30 +299,183 @@ export function AnalyticsSection({
 
               <div className="relative flex flex-1 flex-col">
                 <div className="relative h-72 pb-7">
-                  {/* Muted horizontal gridlines */}
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 bottom-7 flex flex-col justify-between"
-                    aria-hidden="true"
-                  >
-                    <div className="border-t border-neutral-100 dark:border-neutral-800" />
-                    <div className="border-t border-neutral-100 dark:border-neutral-800" />
-                    <div className="border-t border-neutral-200 dark:border-neutral-800" />
-                  </div>
+                  {/* Plot area */}
+                  <div className="relative h-full w-full">
+                    {/* Muted horizontal gridlines */}
+                    <div
+                      className="pointer-events-none absolute inset-0 flex flex-col justify-between"
+                      aria-hidden="true"
+                    >
+                      <div className="border-t border-neutral-100 dark:border-neutral-800" />
+                      <div className="border-t border-neutral-100 dark:border-neutral-800" />
+                      <div className="border-t border-neutral-200 dark:border-neutral-800" />
+                    </div>
 
-                  {/* Interactive column groups */}
-                  <div
-                    className="relative grid h-full items-end gap-1 sm:gap-2"
-                    style={{
-                      gridTemplateColumns: `repeat(${trendBuckets.length}, minmax(0, 1fr))`,
-                    }}
-                  >
-                    {trendBuckets.map((bucket) => {
-                      const isHovered = hoveredBucketKey === bucket.key;
-                      const barHeight = (value: number) =>
-                        value === 0
-                          ? 0
-                          : Math.max(4, Math.round((value / yAxisMax) * 100));
-                      return (
+                    {/* Dual-series smooth area & line SVG */}
+                    <svg
+                      viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                    >
+                      <defs>
+                        <linearGradient
+                          id={`${gradientId}-found`}
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="0%"
+                            stopColor="#E5192D"
+                            stopOpacity="0.18"
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor="#E5192D"
+                            stopOpacity="0"
+                          />
+                        </linearGradient>
+                      </defs>
+
+                      {foundAreaPath && (
+                        <path
+                          d={foundAreaPath}
+                          fill={`url(#${gradientId}-found)`}
+                        />
+                      )}
+
+                      {lostLinePath && (
+                        <path
+                          d={lostLinePath}
+                          fill="none"
+                          strokeWidth="2"
+                          strokeDasharray="6 4"
+                          strokeLinecap="round"
+                          vectorEffect="non-scaling-stroke"
+                          className="stroke-neutral-400 dark:stroke-neutral-500"
+                        />
+                      )}
+
+                      {foundLinePath && (
+                        <path
+                          d={foundLinePath}
+                          fill="none"
+                          stroke="#E5192D"
+                          strokeWidth="2.25"
+                          strokeLinecap="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      )}
+                    </svg>
+
+                    {/* Active vertical crosshair */}
+                    {hoveredBucketIndex >= 0 && trendBuckets.length > 0 && (
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          left: `${((hoveredBucketIndex + 0.5) / trendBuckets.length) * 100}%`,
+                        }}
+                        className="pointer-events-none absolute inset-y-0 -translate-x-1/2 border-l border-dashed border-neutral-300 dark:border-neutral-700"
+                      />
+                    )}
+
+                    {/* Circular data-point markers */}
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      aria-hidden="true"
+                    >
+                      {trendBuckets.map((bucket, index) => {
+                        const isHovered = hoveredBucketKey === bucket.key;
+                        const xPct =
+                          ((index + 0.5) / trendBuckets.length) * 100;
+                        const foundBottomPct =
+                          ((CHART_HEIGHT - (foundPoints[index]?.y ?? CHART_HEIGHT)) /
+                            CHART_HEIGHT) *
+                          100;
+                        const lostBottomPct =
+                          ((CHART_HEIGHT - (lostPoints[index]?.y ?? CHART_HEIGHT)) /
+                            CHART_HEIGHT) *
+                          100;
+
+                        return (
+                          <div key={bucket.key}>
+                            <span
+                              style={{
+                                left: `${xPct}%`,
+                                bottom: `${lostBottomPct}%`,
+                              }}
+                              className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full bg-neutral-400 ring-2 ring-white transition-transform duration-150 dark:bg-neutral-500 dark:ring-neutral-900 ${
+                                isHovered
+                                  ? "h-2.5 w-2.5 scale-110"
+                                  : "h-1.5 w-1.5"
+                              }`}
+                            />
+                            <span
+                              style={{
+                                left: `${xPct}%`,
+                                bottom: `${foundBottomPct}%`,
+                              }}
+                              className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full bg-[#E5192D] ring-2 ring-white transition-transform duration-150 dark:ring-neutral-900 ${
+                                isHovered
+                                  ? "h-2.5 w-2.5 scale-110"
+                                  : "h-1.5 w-1.5"
+                              }`}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Floating hover tooltip */}
+                    {hoveredBucket &&
+                      hoveredBucketIndex >= 0 &&
+                      trendBuckets.length > 0 && (() => {
+                        const xPct =
+                          ((hoveredBucketIndex + 0.5) / trendBuckets.length) *
+                          100;
+                        const alignClass =
+                          xPct < 18
+                            ? "translate-x-0"
+                            : xPct > 82
+                              ? "-translate-x-full"
+                              : "-translate-x-1/2";
+                        const total = hoveredBucket.found + hoveredBucket.lost;
+                        return (
+                          <div
+                            role="status"
+                            style={{ left: `${xPct}%` }}
+                            className={`pointer-events-none absolute top-1 z-10 ${alignClass} rounded-lg border border-neutral-200 bg-white/95 px-3 py-2 text-xs shadow-sm backdrop-blur-sm dark:border-neutral-700 dark:bg-neutral-900/95`}
+                          >
+                            <p className="font-medium text-neutral-900 dark:text-neutral-100">
+                              {hoveredBucket.label}
+                            </p>
+                            <div className="mt-1 flex items-center gap-3 whitespace-nowrap tabular-nums text-neutral-600 dark:text-neutral-300">
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="h-2 w-2 rounded-full bg-[#E5192D]" />
+                                {hoveredBucket.found} found
+                              </span>
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="h-2 w-2 rounded-full bg-neutral-400 dark:bg-neutral-500" />
+                                {hoveredBucket.lost} lost
+                              </span>
+                              <span className="text-neutral-400 dark:text-neutral-500">
+                                · {total} total
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                    {/* Interactive hover/focus hit columns */}
+                    <div
+                      className="relative grid h-full"
+                      style={{
+                        gridTemplateColumns: `repeat(${trendBuckets.length}, minmax(0, 1fr))`,
+                      }}
+                    >
+                      {trendBuckets.map((bucket) => (
                         <button
                           key={bucket.key}
                           type="button"
@@ -217,25 +484,10 @@ export function AnalyticsSection({
                           onFocus={() => setHoveredBucketKey(bucket.key)}
                           onBlur={() => setHoveredBucketKey(null)}
                           aria-label={`${bucket.label}: ${bucket.found} found, ${bucket.lost} lost`}
-                          className={`group flex h-full flex-col justify-end rounded-lg px-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-                            isHovered
-                              ? "bg-neutral-100/80 dark:bg-neutral-800/60"
-                              : "hover:bg-neutral-50 dark:hover:bg-neutral-800/30"
-                          }`}
-                        >
-                          <div className="flex h-full w-full items-end justify-center gap-1">
-                            <span
-                              className="w-3 rounded-t-[4px] bg-[#E5192D] transition-opacity duration-150 sm:w-3.5"
-                              style={{ height: `${barHeight(bucket.found)}%` }}
-                            />
-                            <span
-                              className="w-3 rounded-t-[4px] bg-neutral-300 transition-colors duration-150 dark:bg-neutral-600 sm:w-3.5"
-                              style={{ height: `${barHeight(bucket.lost)}%` }}
-                            />
-                          </div>
-                        </button>
-                      );
-                    })}
+                          className="h-full w-full cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                        />
+                      ))}
+                    </div>
                   </div>
 
                   {/* X-axis labels */}
