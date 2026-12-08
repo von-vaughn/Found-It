@@ -27,7 +27,7 @@ import {
 } from "./requestComparison";
 import { useSensitiveUnlock } from "./useSensitiveUnlock";
 
-const LIST_PAGE_SIZE = 8;
+const LIST_PAGE_SIZE = 12;
 
 const DEFAULT_RETURN_FILTERS = [
   "Pending",
@@ -202,8 +202,12 @@ export function ReturnsListPanel({
 
   return (
     <FadeIn delay={0.05}>
-      <Panel ariaLabel="Return requests" action={headerAction}>
-        <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
+      <Panel
+        ariaLabel="Return requests"
+        action={headerAction}
+        className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
+      >
+        <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
           <PanelSearchInput
             value={query}
             onChange={onQueryChange}
@@ -215,7 +219,7 @@ export function ReturnsListPanel({
           ) : null}
         </div>
         {requestGroups.length === 0 ? (
-          <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
             <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
               {statusFilter === "completed"
                 ? "No returned items found"
@@ -224,7 +228,7 @@ export function ReturnsListPanel({
           </div>
         ) : (
           <>
-            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+            <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
               {pageGroups.map((group) => {
                 const request = group.representative;
                 const lostReport = reports.find(
@@ -306,7 +310,7 @@ export function ReturnsListPanel({
             </div>
 
             {requestGroups.length > 0 && (
-              <div className="border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+              <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
                 <ReviewPager
                   page={safePage}
                   totalPages={totalPages}

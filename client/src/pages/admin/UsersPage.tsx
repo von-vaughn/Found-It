@@ -486,9 +486,12 @@ export function UsersPage() {
   return (
     <AdminLayout activeSection="users">
       {usersQuery.isPending ? (
-        <Panel ariaLabel="User Management">
+        <Panel
+          ariaLabel="User Management"
+          className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
+        >
           <div
-            className="flex min-h-[400px] items-center justify-center px-5 py-10"
+            className="flex min-h-0 flex-1 items-center justify-center px-5 py-10"
             role="status"
             aria-label="Loading accounts"
           >
@@ -506,8 +509,11 @@ export function UsersPage() {
           </div>
         </Panel>
       ) : usersQuery.isError ? (
-        <Panel ariaLabel="Unable to load accounts">
-          <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 px-5 py-10 text-center">
+        <Panel
+          ariaLabel="Unable to load accounts"
+          className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
+        >
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-5 py-10 text-center">
             <p className="text-sm text-red-700 dark:text-red-400" role="alert">
               {errorMessage(usersQuery.error, "We couldn't load accounts.")}
             </p>
@@ -523,6 +529,7 @@ export function UsersPage() {
       ) : (
         <Panel
             ariaLabel="User Management"
+            className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
             action={
               isAdmin ? (
                 <div className="flex flex-wrap items-center gap-3">
@@ -553,7 +560,7 @@ export function UsersPage() {
               ) : undefined
             }
           >
-            <div className="flex flex-col gap-3 border-b border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
+            <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
               <PanelSearchInput
                 value={query}
                 onChange={updateQuery}
@@ -609,15 +616,15 @@ export function UsersPage() {
             </div>
 
             {pageUsers.length === 0 ? (
-              <div className="flex min-h-[520px] items-center justify-center px-5 py-10">
+              <div className="flex min-h-0 flex-1 items-center justify-center px-5 py-10">
                 <p className="text-center text-sm text-neutral-500 dark:text-neutral-400">
                   No accounts match these filters.
                 </p>
               </div>
             ) : (
-              <div className="min-h-[520px] overflow-x-auto">
+              <div className="min-h-0 flex-1 overflow-auto">
                 <table className="w-full min-w-[920px] text-left text-xs">
-                  <thead className="bg-neutral-50 dark:bg-neutral-800 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                  <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-800 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                     <tr>
                       <th scope="col" className="px-5 py-3">
                         User
@@ -850,7 +857,7 @@ export function UsersPage() {
               </div>
             )}
 
-            <div className="flex flex-col gap-3 border-t border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex shrink-0 flex-col gap-3 border-t border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <p
                 className="text-xs text-neutral-500 dark:text-neutral-400"
                 aria-live="polite"

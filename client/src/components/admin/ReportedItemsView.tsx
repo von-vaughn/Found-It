@@ -521,8 +521,11 @@ export function ReportedItemsView({
     <div className="space-y-4">
       {reports.length === 0 ? (
         <FadeIn delay={0.05}>
-          <Panel ariaLabel="Flagged queue">
-            <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
+          <Panel
+            ariaLabel="Flagged queue"
+            className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
+          >
+            <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
               <PanelSearchInput
                 value={query}
                 onChange={onQueryChange}
@@ -531,7 +534,7 @@ export function ReportedItemsView({
               />
               <div className="flex flex-wrap gap-2">{typeSelect}</div>
             </div>
-            <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-12 text-center">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
               <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                 {allFlaggedCount === 0
                   ? "No reported items right now"
@@ -555,8 +558,11 @@ export function ReportedItemsView({
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] lg:items-start">
           <FadeIn delay={0.05} className="min-w-0">
-            <Panel ariaLabel="Flagged queue">
-              <div className="flex flex-col gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center sm:px-5 dark:border-neutral-800">
+            <Panel
+              ariaLabel="Flagged queue"
+              className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
+            >
+              <div className="flex shrink-0 flex-col gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center sm:px-5 dark:border-neutral-800">
                 <PanelSearchInput
                   value={query}
                   onChange={onQueryChange}
@@ -565,7 +571,7 @@ export function ReportedItemsView({
                 />
                 {typeSelect}
               </div>
-              <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
                 {pagedReports.map((report) => {
                   const isSelected = activeReport?.id === report.id;
                   const flagCount =
@@ -621,7 +627,7 @@ export function ReportedItemsView({
                   );
                 })}
               </div>
-              <div className="border-t border-neutral-100 px-4 py-3 dark:border-neutral-800">
+              <div className="shrink-0 border-t border-neutral-100 px-4 py-3 dark:border-neutral-800">
                 <ReviewPager
                   page={safePage}
                   totalPages={totalPages}

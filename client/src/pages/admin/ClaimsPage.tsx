@@ -95,6 +95,21 @@ export function ClaimsPage() {
   const refetch =
     activeTab === "claims" ? claimsWorkflow.refetch : returnsWorkflow.refetch;
 
+  const scanQrButton = !isMobileView ? (
+    <button
+      type="button"
+      onClick={() => setScannerOpen(true)}
+      className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+    >
+      <ScanLine
+        className="h-4 w-4 text-neutral-500 dark:text-neutral-400"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
+      Scan QR
+    </button>
+  ) : null;
+
   const typeSelect = (
     <>
       <label className="sr-only" htmlFor="claims-type-filter">
@@ -131,35 +146,21 @@ export function ClaimsPage() {
           {activeTab === "claims" ? "Claimed" : "Returned to owner"}
         </option>
       </select>
+      {scanQrButton}
     </>
   );
-
-  const scanQrButton = !isMobileView ? (
-    <button
-      type="button"
-      onClick={() => setScannerOpen(true)}
-      className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
-    >
-      <ScanLine
-        className="h-4 w-4 text-neutral-500 dark:text-neutral-400"
-        strokeWidth={1.75}
-        aria-hidden="true"
-      />
-      Scan QR
-    </button>
-  ) : null;
 
   return (
     <AdminLayout activeSection="claims">
       {isLoading ? (
         <Panel
           ariaLabel={activeTab === "claims" ? "Claim requests" : "Return requests"}
-          action={scanQrButton}
+          className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
         >
-          <div className="flex flex-wrap items-center justify-end gap-2 border-b border-neutral-100 px-4 py-3 sm:px-5 dark:border-neutral-800">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-b border-neutral-100 px-4 py-3 sm:px-5 dark:border-neutral-800">
             {typeSelect}
           </div>
-          <div className="flex min-h-[280px] items-center justify-center px-6 py-12">
+          <div className="flex min-h-0 flex-1 items-center justify-center px-6 py-12">
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
               {activeTab === "claims"
                 ? "Loading claims"
@@ -170,12 +171,12 @@ export function ClaimsPage() {
       ) : isError ? (
         <Panel
           ariaLabel={activeTab === "claims" ? "Claim requests" : "Return requests"}
-          action={scanQrButton}
+          className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
         >
-          <div className="flex flex-wrap items-center justify-end gap-2 border-b border-neutral-100 px-4 py-3 sm:px-5 dark:border-neutral-800">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-b border-neutral-100 px-4 py-3 sm:px-5 dark:border-neutral-800">
             {typeSelect}
           </div>
-          <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
             <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
               {activeTab === "claims"
                 ? "Could not load claims"
@@ -199,7 +200,6 @@ export function ClaimsPage() {
             onQueryChange={setQuery}
             statusFilter={statusFilter}
             toolbarFilter={typeSelect}
-            headerAction={scanQrButton}
             onSelectClaim={handleSelectClaim}
             onPreviewItem={setSelectedReport}
           />
@@ -219,7 +219,6 @@ export function ClaimsPage() {
             onQueryChange={setQuery}
             statusFilter={statusFilter}
             toolbarFilter={typeSelect}
-            headerAction={scanQrButton}
             onSelectReturn={handleSelectReturn}
             onPreviewItem={setSelectedReport}
           />

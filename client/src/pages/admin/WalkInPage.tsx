@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FadeIn } from "@/components/FadeIn";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { NoItemImage } from "@/components/NoItemImage";
 import { ItemDetailsDialog } from "@/components/admin/ItemDetailsDialog";
 import { Panel, PanelSearchInput } from "@/components/admin/Panel";
@@ -18,7 +17,7 @@ import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
 
 type WalkInTab = "claims" | "returns";
-const WALKIN_PAGE_SIZE = 8;
+const WALKIN_PAGE_SIZE = 12;
 
 export function WalkInPage() {
   const navigate = useNavigate();
@@ -41,15 +40,10 @@ export function WalkInPage() {
   const [returnTarget, setReturnTarget] = useState<AdminReport | null>(null);
   const { selectedReport, setSelectedReport, dialogRef } = useSelectedReport();
 
-  const {
-    items,
-    isLoading,
-    isError,
-    refetch,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteItems(undefined, 50);
+  const { items, isLoading, isError, refetch } = useInfiniteItems(
+    undefined,
+    50,
+  );
 
   const { data: adminClaims = [] } = useAdminClaims();
   const { data: adminReturns = [] } = useAdminReturns();
@@ -192,8 +186,9 @@ export function WalkInPage() {
         <FadeIn key={activeTab} y={6} duration={0.25}>
           <Panel
             ariaLabel={activeTab === "claims" ? "Found items" : "Lost items"}
+            className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
           >
-            <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
+            <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
               <PanelSearchInput
                 value={query}
                 onChange={handleQueryChange}
@@ -226,13 +221,13 @@ export function WalkInPage() {
               </div>
             </div>
             {isLoading ? (
-              <div className="flex min-h-[280px] items-center justify-center px-6 py-12">
+              <div className="flex min-h-0 flex-1 items-center justify-center px-6 py-12">
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">
                   Loading items
                 </p>
               </div>
             ) : isError ? (
-              <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
                 <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
                   Could not load items
                 </p>
@@ -245,7 +240,7 @@ export function WalkInPage() {
                 </button>
               </div>
             ) : filteredList.length === 0 ? (
-              <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center">
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
                 <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
                   {activeTab === "claims"
                     ? "No found items available for walk-in claim"
@@ -258,7 +253,7 @@ export function WalkInPage() {
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
                 {pagedList.map((report) => {
                   const claimInfo =
                     activeTab === "claims"
@@ -415,34 +410,20 @@ export function WalkInPage() {
               </div>
             )}
 
-            {(filteredList.length > 0 || hasNextPage) && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
-                <div className="min-w-0 flex-1">
-                  <ReviewPager
-                    page={safePage}
-                    totalPages={totalPages}
-                    rangeStart={rangeStart}
-                    rangeEnd={rangeEnd}
-                    totalItems={filteredList.length}
-                    itemUnitLabel={
-                      filteredList.length === 1 ? "item" : "items"
-                    }
-                    showRange
-                    onPageChange={setPage}
-                  />
-                </div>
-                {hasNextPage && (
-                  <LoadMoreButton
-                    hasMore={Boolean(hasNextPage)}
-                    isLoading={isFetchingNextPage}
-                    onLoadMore={() => {
-                      void fetchNextPage();
-                    }}
-                    label="Load more items"
-                    compact
-                    className="py-0"
-                  />
-                )}
+            {filteredList.length > 0 && (
+              <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+                <ReviewPager
+                  page={safePage}
+                  totalPages={totalPages}
+                  rangeStart={rangeStart}
+                  rangeEnd={rangeEnd}
+                  totalItems={filteredList.length}
+                  itemUnitLabel={
+                    filteredList.length === 1 ? "item" : "items"
+                  }
+                  showRange
+                  onPageChange={setPage}
+                />
               </div>
             )}
           </Panel>

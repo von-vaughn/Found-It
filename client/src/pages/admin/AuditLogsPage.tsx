@@ -109,6 +109,7 @@ export function AuditLogsPage() {
     <AdminLayout activeSection="audit">
       <Panel
         ariaLabel="Audit trail"
+        className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
         action={
           <button
             type="button"
@@ -120,7 +121,7 @@ export function AuditLogsPage() {
           </button>
         }
       >
-        <div className="flex flex-col gap-3 border-b border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
+        <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
           <PanelSearchInput
             value={query}
             onChange={(value) => {
@@ -178,11 +179,11 @@ export function AuditLogsPage() {
         </div>
 
         {isLoading ? (
-          <div className="flex min-h-[400px] items-center justify-center px-5 py-10">
+          <div className="flex min-h-0 flex-1 items-center justify-center px-5 py-10">
             <p className="text-sm text-neutral-500 dark:text-neutral-400">Loading audit logs…</p>
           </div>
         ) : isError ? (
-          <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 px-5 py-10">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-5 py-10">
             <p className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
               Could not load audit logs.
             </p>
@@ -195,15 +196,15 @@ export function AuditLogsPage() {
             </button>
           </div>
         ) : pageLogs.length === 0 ? (
-          <div className="flex min-h-[400px] items-center justify-center px-5 py-10">
+          <div className="flex min-h-0 flex-1 items-center justify-center px-5 py-10">
             <p className="text-center text-sm text-neutral-500 dark:text-neutral-400">
               No audit events match these filters.
             </p>
           </div>
         ) : (
-          <div className="min-h-[400px] overflow-x-auto">
+          <div className="min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[820px] text-left text-xs">
-              <thead className="bg-neutral-50 dark:bg-neutral-800 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+              <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-800 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                 <tr>
                   <th scope="col" className="px-5 py-3">Staff / Admin</th>
                   <th scope="col" className="px-4 py-3">Action</th>
@@ -250,7 +251,7 @@ export function AuditLogsPage() {
           </div>
         )}
 
-        <div className="flex flex-col gap-3 border-t border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex shrink-0 flex-col gap-3 border-t border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <p className="text-xs text-neutral-500 dark:text-neutral-400" aria-live="polite">
             Showing {rangeStart}–{rangeEnd} of {filtered.length}
           </p>
