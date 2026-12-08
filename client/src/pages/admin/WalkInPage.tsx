@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import toast from "react-hot-toast";
 import { FadeIn } from "@/components/FadeIn";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { NoItemImage } from "@/components/NoItemImage";
@@ -14,7 +13,7 @@ import { useSelectedReport } from "@/components/admin/useSelectedReport";
 import type { AdminReport } from "@/components/admin/types";
 import { useAdminClaims } from "@/hooks/useClaims";
 import { useAdminReturns } from "@/hooks/useReturns";
-import { useInfiniteItems, useUpdateOsaReceipt } from "@/hooks/useItems";
+import { useInfiniteItems } from "@/hooks/useItems";
 import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
 
@@ -52,7 +51,6 @@ export function WalkInPage() {
     fetchNextPage,
   } = useInfiniteItems(undefined, 50);
 
-  const updateOsaReceipt = useUpdateOsaReceipt();
   const { data: adminClaims = [] } = useAdminClaims();
   const { data: adminReturns = [] } = useAdminReturns();
 
@@ -188,43 +186,12 @@ export function WalkInPage() {
     filteredList.length === 0 ? 0 : (safePage - 1) * WALKIN_PAGE_SIZE + 1;
   const rangeEnd = Math.min(safePage * WALKIN_PAGE_SIZE, filteredList.length);
 
-  const handleOsaReceiptChange = (id: string, receivedByOsa: boolean) => {
-    updateOsaReceipt.mutate(
-      { id, receivedByOsa },
-      {
-        onSuccess: (updatedItem) => {
-          setSelectedReport((current) =>
-            current?.id === updatedItem.id
-              ? { ...current, receivedByOsa: updatedItem.receivedByOsa ?? false }
-              : current,
-          );
-          toast.success(
-            receivedByOsa
-              ? "Item marked received by OSA."
-              : "Item marked not yet received.",
-          );
-        },
-        onError: (err) => {
-          const msg = (err as { response?: { data?: { message?: string } } })
-            ?.response?.data?.message;
-          toast.error(msg || "Could not update OSA receipt status.");
-        },
-      },
-    );
-  };
-
   return (
     <AdminLayout activeSection="walkin">
       <div className="space-y-4">
         <FadeIn key={activeTab} y={6} duration={0.25}>
           <Panel
-            title={activeTab === "claims" ? "Found items" : "Lost items"}
-            action={
-              <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                {filteredList.length}{" "}
-                {filteredList.length === 1 ? "item" : "items"}
-              </span>
-            }
+            ariaLabel={activeTab === "claims" ? "Found items" : "Lost items"}
           >
             <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
               <PanelSearchInput
@@ -509,8 +476,6 @@ export function WalkInPage() {
           report={selectedReport}
           dialogRef={dialogRef}
           onClose={() => setSelectedReport(null)}
-          onOsaReceiptChange={handleOsaReceiptChange}
-          isUpdatingOsaReceipt={updateOsaReceipt.isPending}
         />
       )}
     </AdminLayout>

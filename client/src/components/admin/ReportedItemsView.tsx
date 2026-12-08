@@ -521,14 +521,7 @@ export function ReportedItemsView({
     <div className="space-y-4">
       {reports.length === 0 ? (
         <FadeIn delay={0.05}>
-          <Panel
-            title="Flagged queue"
-            action={
-              <span className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                0 items
-              </span>
-            }
-          >
+          <Panel ariaLabel="Flagged queue">
             <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
               <PanelSearchInput
                 value={query}
@@ -562,14 +555,7 @@ export function ReportedItemsView({
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] lg:items-start">
           <FadeIn delay={0.05} className="min-w-0">
-            <Panel
-              title="Flagged queue"
-              action={
-                <span className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                  {reports.length} {reports.length === 1 ? "item" : "items"}
-                </span>
-              }
-            >
+            <Panel ariaLabel="Flagged queue">
               <div className="flex flex-col gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center sm:px-5 dark:border-neutral-800">
                 <PanelSearchInput
                   value={query}

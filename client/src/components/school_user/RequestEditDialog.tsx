@@ -7,8 +7,15 @@ import { TimePickerField } from "@/components/TimePickerField";
 import { SelectDropdown } from "@/components/SelectDropdown";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
+import { useItemDetail } from "@/hooks/useItems";
 import { uploadImages } from "@/services/itemService";
-import { localTodayDate } from "@/lib/date";
+import {
+  getMaxTimeForDate,
+  getMinTimeForDate,
+  isChronologicallyAfter,
+  isDateTimeInFuture,
+  localTodayDate,
+} from "@/lib/date";
 import type { ClaimRequest } from "@/types/claim";
 
 export interface EditableRequestPayload {
@@ -286,6 +293,9 @@ function RequestEditForm({
   onSave,
 }: RequestEditFormProps) {
   const { data: buildings } = useBuildings();
+  const { data: parentItem } = useItemDetail(request.itemId);
+  const parentDate = parentItem?.itemDate?.slice(0, 10) ?? "";
+  const parentTime = parentItem?.itemTime?.slice(0, 5) ?? "";
   const buildingOptions = buildings?.map((entry) => entry.name) ?? ITEM_BUILDINGS;
   const [claimantTitle, setClaimantTitle] = useState(
     () => request.claimantTitle ?? request.item,
@@ -305,6 +315,7 @@ function RequestEditForm({
   const [error, setError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [isMobileView, setIsMobileView] = useState(() =>
     window.matchMedia("(max-width: 767px)").matches,
   );
@@ -313,6 +324,66 @@ function RequestEditForm({
 
   const isFoundReport = request.kind === "return";
   const isBusy = isSaving || isUploading;
+
+  const initialTitle = (request.claimantTitle ?? request.item).trim();
+  const initialColor = (request.color ?? "").trim();
+  const initialBuilding = (request.building ?? "").trim();
+  const initialDate = dateInputValue(request.dateLost);
+  const initialTime = (request.timeLost ?? "").trim();
+  const initialLocation = (request.location ?? "").trim();
+  const initialDetails = (request.details ?? "").trim();
+  const initialImportantDetails = (request.importantDetails ?? "").trim();
+  const initialEvidence = request.evidence ?? [];
+
+  const photosChanged =
+    evidencePhotos.some((photo) => Boolean(photo.file)) ||
+    evidencePhotos.length !== initialEvidence.length ||
+    evidencePhotos.some((photo, index) => photo.url !== initialEvidence[index]);
+
+  const hasChanges =
+    claimantTitle.trim() !== initialTitle ||
+    color.trim() !== initialColor ||
+    building.trim() !== initialBuilding ||
+    dateLost !== initialDate ||
+    timeLost.trim() !== initialTime ||
+    location.trim() !== initialLocation ||
+    details.trim() !== initialDetails ||
+    importantDetails.trim() !== initialImportantDetails ||
+    photosChanged;
+
+  const isFormComplete =
+    Boolean(claimantTitle.trim()) &&
+    Boolean(dateLost) &&
+    Boolean(timeLost) &&
+    Boolean(location.trim()) &&
+    Boolean(importantDetails.trim()) &&
+    (!isFoundReport || evidencePhotos.length > 0);
+
+  const isSaveDisabled = isBusy || !isFormComplete || !hasChanges;
+
+  const handleRequestClose = () => {
+    if (isBusy) return;
+    if (hasChanges) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    onClose();
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || cameraOpen || isBusy) return;
+      if (confirmDiscardOpen) {
+        setConfirmDiscardOpen(false);
+      } else if (hasChanges) {
+        setConfirmDiscardOpen(true);
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [cameraOpen, confirmDiscardOpen, hasChanges, isBusy, onClose]);
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 767px)");
@@ -405,7 +476,7 @@ function RequestEditForm({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isBusy) return;
+    if (isBusy || !hasChanges) return;
     if (
       !claimantTitle.trim() ||
       !dateLost ||
@@ -423,6 +494,34 @@ function RequestEditForm({
     if (evidencePhotos.length > MAX_EVIDENCE_IMAGES) {
       setError(`Remove pictures until there are ${MAX_EVIDENCE_IMAGES} or fewer.`);
       return;
+    }
+    if (isDateTimeInFuture(dateLost, timeLost)) {
+      setError(
+        isFoundReport
+          ? "Date and time found cannot be in the future."
+          : "Date and time lost cannot be in the future.",
+      );
+      return;
+    }
+    if (parentDate) {
+      if (
+        isFoundReport &&
+        isChronologicallyAfter(parentDate, parentTime, dateLost, timeLost)
+      ) {
+        setError(
+          "Date and time found cannot be earlier than when the item was reported lost.",
+        );
+        return;
+      }
+      if (
+        !isFoundReport &&
+        isChronologicallyAfter(dateLost, timeLost, parentDate, parentTime)
+      ) {
+        setError(
+          "Date and time lost cannot be after when the item was found.",
+        );
+        return;
+      }
     }
 
     try {
@@ -472,7 +571,9 @@ function RequestEditForm({
       className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/45 p-4 backdrop-blur-[2px]"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isBusy) onClose();
+        if (event.target === event.currentTarget && !isBusy) {
+          handleRequestClose();
+        }
       }}
     >
       <form
@@ -496,7 +597,7 @@ function RequestEditForm({
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             disabled={isBusy}
             type="button"
-            onClick={onClose}
+            onClick={handleRequestClose}
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </button>
@@ -658,10 +759,18 @@ function RequestEditForm({
             </label>
             <DatePickerField
               id="edit-request-date"
-              max={localTodayDate()}
+              min={isFoundReport ? parentDate || undefined : undefined}
+              max={
+                !isFoundReport && parentDate && parentDate < localTodayDate()
+                  ? parentDate
+                  : localTodayDate()
+              }
               className={inputClass}
               value={dateLost}
-              onChange={setDateLost}
+              onChange={(nextDate) => {
+                setDateLost(nextDate);
+                if (error) setError("");
+              }}
               disabled={isBusy}
             />
           </div>
@@ -671,9 +780,22 @@ function RequestEditForm({
             </label>
             <TimePickerField
               id="edit-request-time"
+              minTime={
+                isFoundReport
+                  ? getMinTimeForDate(dateLost, parentDate, parentTime)
+                  : undefined
+              }
+              maxTime={
+                isFoundReport
+                  ? getMaxTimeForDate(dateLost)
+                  : getMaxTimeForDate(dateLost, parentDate, parentTime)
+              }
               className={inputClass}
               value={timeLost}
-              onChange={setTimeLost}
+              onChange={(nextTime) => {
+                setTimeLost(nextTime);
+                if (error) setError("");
+              }}
               disabled={isBusy}
             />
           </div>
@@ -755,16 +877,16 @@ function RequestEditForm({
 
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
-            className="h-11 rounded-xl px-4 text-sm font-bold text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            className="h-11 cursor-pointer rounded-xl px-4 text-sm font-bold text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             disabled={isBusy}
             type="button"
-            onClick={onClose}
+            onClick={handleRequestClose}
           >
             Cancel
           </button>
           <button
-            className="h-11 rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={isBusy || (isFoundReport && evidencePhotos.length === 0)}
+            className="h-11 cursor-pointer rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isSaveDisabled}
             type="submit"
           >
             {isUploading
@@ -775,6 +897,59 @@ function RequestEditForm({
           </button>
         </div>
       </form>
+
+      {confirmDiscardOpen &&
+        createPortal(
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="discard-request-edits-title"
+            aria-describedby="discard-request-edits-description"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+          >
+            <div
+              aria-hidden="true"
+              onClick={() => setConfirmDiscardOpen(false)}
+              className="absolute inset-0 bg-neutral-950/50 backdrop-blur-[2px]"
+            />
+            <div className="relative w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900">
+              <h2
+                id="discard-request-edits-title"
+                className="text-base font-bold text-neutral-900 dark:text-neutral-100"
+              >
+                Discard unsaved changes?
+              </h2>
+              <p
+                id="discard-request-edits-description"
+                className="mt-1.5 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400"
+              >
+                You have unsaved changes to this{" "}
+                {isFoundReport ? "found report" : "claim request"}. If you close
+                now, your edits will be lost.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscardOpen(false)}
+                  className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border border-neutral-200 bg-white px-3.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                >
+                  Keep editing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDiscardOpen(false);
+                    onClose();
+                  }}
+                  className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
+                >
+                  Discard changes
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

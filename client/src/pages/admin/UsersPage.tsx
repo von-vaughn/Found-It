@@ -483,17 +483,10 @@ export function UsersPage() {
     syncCsvMutation.mutate(file);
   };
 
-  const countLabel =
-    activeRole === "school_user"
-      ? `${filteredUsers.length} users`
-      : activeRole === "staff"
-        ? `${filteredUsers.length} staff`
-        : `${filteredUsers.length} admins`;
-
   return (
     <AdminLayout activeSection="users">
       {usersQuery.isPending ? (
-        <Panel title="User Management">
+        <Panel ariaLabel="User Management">
           <div
             className="flex min-h-[400px] items-center justify-center px-5 py-10"
             role="status"
@@ -513,7 +506,7 @@ export function UsersPage() {
           </div>
         </Panel>
       ) : usersQuery.isError ? (
-        <Panel title="Unable to load accounts">
+        <Panel ariaLabel="Unable to load accounts">
           <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 px-5 py-10 text-center">
             <p className="text-sm text-red-700 dark:text-red-400" role="alert">
               {errorMessage(usersQuery.error, "We couldn't load accounts.")}
@@ -529,40 +522,35 @@ export function UsersPage() {
         </Panel>
       ) : (
         <Panel
-            title="User Management"
+            ariaLabel="User Management"
             action={
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {countLabel}
-                </span>
-                {isAdmin && (
-                  <>
-                    <input
-                      ref={csvInputRef}
-                      type="file"
-                      accept=".csv,text/csv"
-                      onChange={handleCsvFileChange}
-                      className="sr-only"
-                      aria-label="Upload School IDs CSV"
+              isAdmin ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    ref={csvInputRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleCsvFileChange}
+                    className="sr-only"
+                    aria-label="Upload School IDs CSV"
+                  />
+                  <button
+                    type="button"
+                    disabled={syncCsvMutation.isPending}
+                    onClick={() => csvInputRef.current?.click()}
+                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-wait disabled:opacity-60 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  >
+                    <Upload
+                      className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
                     />
-                    <button
-                      type="button"
-                      disabled={syncCsvMutation.isPending}
-                      onClick={() => csvInputRef.current?.click()}
-                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-wait disabled:opacity-60 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                    >
-                      <Upload
-                        className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      {syncCsvMutation.isPending
-                        ? "Syncing CSV…"
-                        : "Upload School IDs CSV"}
-                    </button>
-                  </>
-                )}
-              </div>
+                    {syncCsvMutation.isPending
+                      ? "Syncing CSV…"
+                      : "Upload School IDs CSV"}
+                  </button>
+                </div>
+              ) : undefined
             }
           >
             <div className="flex flex-col gap-3 border-b border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">

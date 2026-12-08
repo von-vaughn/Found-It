@@ -239,14 +239,14 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
                 onClick={() => blocker.reset()}
                 className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border border-neutral-200 bg-white px-3.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
               >
-                Stay on page
+                Keep editing
               </button>
               <button
                 type="button"
                 onClick={() => blocker.proceed()}
                 className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
               >
-                Leave without saving
+                Discard changes
               </button>
             </div>
           </div>

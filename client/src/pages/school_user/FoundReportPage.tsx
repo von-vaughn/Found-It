@@ -176,6 +176,8 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
                   lostItemId={id ?? ""}
                   lostItemTitle={lostItemTitle}
                   lostItemColor={serverItem.color ?? ""}
+                  lostItemDate={serverItem.itemDate}
+                  lostItemTime={serverItem.itemTime ?? ""}
                 />
               )}
             </div>

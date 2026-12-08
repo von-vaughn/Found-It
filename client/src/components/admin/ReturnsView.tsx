@@ -116,7 +116,7 @@ export function ReturnsListPanel({
   reports,
   query,
   onQueryChange,
-  statusFilter = "all",
+  statusFilter = "active",
   toolbarFilter,
   headerAction,
   onSelectReturn,
@@ -126,7 +126,7 @@ export function ReturnsListPanel({
   reports: AdminReport[];
   query: string;
   onQueryChange: (value: string) => void;
-  statusFilter?: "all" | "active" | "completed";
+  statusFilter?: "active" | "completed";
   toolbarFilter?: ReactNode;
   headerAction?: ReactNode;
   onSelectReturn: (id: string) => void;
@@ -168,16 +168,14 @@ export function ReturnsListPanel({
           reportStatusById.get(requests[0].itemId) === "Returned" ||
           requests.some((entry) => entry.status === "Returned"),
       }))
-      .filter((group) => {
-        if (statusFilter === "completed") return group.isReturned;
-        if (statusFilter === "active") return !group.isReturned;
-        return true;
-      });
+      .filter((group) =>
+        statusFilter === "completed" ? group.isReturned : !group.isReturned,
+      );
   }, [queryMatchedRequests, reports, statusFilter]);
 
   const [prevListKey, setPrevListKey] = useState({
     query: "",
-    statusFilter: "all",
+    statusFilter: "active",
     total: -1,
   });
   if (
@@ -204,18 +202,7 @@ export function ReturnsListPanel({
 
   return (
     <FadeIn delay={0.05}>
-      <Panel
-        title="Return requests"
-        action={
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-              {requestGroups.length}{" "}
-              {requestGroups.length === 1 ? "item" : "items"}
-            </span>
-            {headerAction}
-          </div>
-        }
-      >
+      <Panel ariaLabel="Return requests" action={headerAction}>
         <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
           <PanelSearchInput
             value={query}
@@ -232,9 +219,7 @@ export function ReturnsListPanel({
             <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
               {statusFilter === "completed"
                 ? "No returned items found"
-                : statusFilter === "active"
-                  ? "No active return requests"
-                  : "No return requests yet"}
+                : "No active return requests"}
             </p>
           </div>
         ) : (

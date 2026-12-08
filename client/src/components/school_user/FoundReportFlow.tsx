@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Camera,
   CameraOff,
-  RotateCcw,
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -15,7 +14,13 @@ import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
 import { useCreateReturnRequest } from "@/hooks/useReturns";
 import { uploadImage } from "@/services/itemService";
-import { localTodayDate } from "@/lib/date";
+import {
+  getMaxTimeForDate,
+  getMinTimeForDate,
+  isChronologicallyAfter,
+  isDateTimeInFuture,
+  localTodayDate,
+} from "@/lib/date";
 
 interface FoundReportFlowProps {
   active: boolean;
@@ -26,10 +31,19 @@ interface FoundReportFlowProps {
   lostItemId: string;
   lostItemTitle: string;
   lostItemColor?: string;
+  lostItemDate?: string;
+  lostItemTime?: string;
 }
 
 type CameraState = "starting" | "ready" | "error";
 export type FoundFlowStep = "camera" | "details" | "confirmation";
+
+const MAX_FOUND_PHOTOS = 4;
+
+interface CapturedPhotoEntry {
+  url: string;
+  file: Blob;
+}
 
 const inputClass =
   "w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-100 px-3.5 py-3 text-sm transition-colors focus:border-neutral-400 focus:bg-white dark:focus:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 dark:focus-visible:ring-neutral-700";
@@ -78,6 +92,8 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
   lostItemId,
   lostItemTitle,
   lostItemColor,
+  lostItemDate = "",
+  lostItemTime = "",
 }) => {
   const isMobileView = useIsMobileView();
   const { data: buildings } = useBuildings();
@@ -89,8 +105,10 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
   const isSubmittingRef = useRef(false);
   const [cameraState, setCameraState] = useState<CameraState>("starting");
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
-  const [capturedFile, setCapturedFile] = useState<Blob | null>(null);
+  const [capturedPhotos, setCapturedPhotos] = useState<CapturedPhotoEntry[]>(
+    [],
+  );
+  const capturedUrlsRef = useRef<string[]>([]);
   const [captureError, setCaptureError] = useState<string | null>(null);
   const [itemTitle, setItemTitle] = useState(lostItemTitle ?? "");
   const [color, setColor] = useState(lostItemColor ?? "");
@@ -103,10 +121,12 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const canCaptureMore = capturedPhotos.length < MAX_FOUND_PHOTOS;
+
   // Live camera preview (desktop only — mobile uses the native camera
   // input instead).
   useEffect(() => {
-    if (!active || step !== "camera" || capturedPhoto || isMobileView) return;
+    if (!active || step !== "camera" || !canCaptureMore || isMobileView) return;
 
     let cancelled = false;
     let stream: MediaStream | null = null;
@@ -158,14 +178,17 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
       if (stream !== activeStream) stopCameraStream(stream);
       if (videoElement) videoElement.srcObject = null;
     };
-  }, [active, step, capturedPhoto, isMobileView]);
+  }, [active, step, canCaptureMore, isMobileView]);
 
   useEffect(() => {
-    if (!capturedPhoto) return;
-    return () => URL.revokeObjectURL(capturedPhoto);
-  }, [capturedPhoto]);
+    const urls = capturedUrlsRef.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
 
   const handleCapture = () => {
+    if (capturedPhotos.length >= MAX_FOUND_PHOTOS) return;
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
       setCaptureError("The camera preview is not ready. Try again in a moment.");
@@ -187,36 +210,62 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
         setCaptureError("Could not capture the photo. Please try again.");
         return;
       }
+      const url = URL.createObjectURL(blob);
+      capturedUrlsRef.current.push(url);
       setCaptureError(null);
-      setCapturedFile(blob);
-      setCapturedPhoto(URL.createObjectURL(blob));
+      setCapturedPhotos((prev) =>
+        prev.length >= MAX_FOUND_PHOTOS ? prev : [...prev, { url, file: blob }],
+      );
     }, "image/jpeg", 0.92);
   };
 
   const handleNativeFileChange = (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setCaptureError("Please choose an image file.");
+    const selectedFiles = Array.from(event.target.files ?? []);
+    if (selectedFiles.length === 0) return;
+    const remaining = MAX_FOUND_PHOTOS - capturedPhotos.length;
+    if (remaining <= 0) {
+      event.target.value = "";
       return;
     }
-    if (capturedPhoto) URL.revokeObjectURL(capturedPhoto);
-    setCaptureError(null);
-    setCapturedFile(file);
-    setCapturedPhoto(URL.createObjectURL(file));
+    const imageFiles = selectedFiles.filter((file) =>
+      file.type.startsWith("image/"),
+    );
+    if (imageFiles.length === 0) {
+      setCaptureError("Please choose an image file.");
+      event.target.value = "";
+      return;
+    }
+    const filesToAdd = imageFiles.slice(0, remaining);
+    const entries = filesToAdd.map((file) => {
+      const url = URL.createObjectURL(file);
+      capturedUrlsRef.current.push(url);
+      return { url, file };
+    });
+    setCaptureError(
+      imageFiles.length > remaining
+        ? `You can attach up to ${MAX_FOUND_PHOTOS} photos.`
+        : null,
+    );
+    setCapturedPhotos((prev) => [...prev, ...entries]);
     event.target.value = "";
   };
 
-  const handleRetake = () => {
-    if (capturedPhoto) URL.revokeObjectURL(capturedPhoto);
-    setCameraState("starting");
-    setCameraError(null);
-    setCapturedFile(null);
-    setCapturedPhoto(null);
+  const handleRemovePhoto = (urlToRemove: string) => {
+    URL.revokeObjectURL(urlToRemove);
+    capturedUrlsRef.current = capturedUrlsRef.current.filter(
+      (url) => url !== urlToRemove,
+    );
+    setCapturedPhotos((prev) => {
+      const next = prev.filter((entry) => entry.url !== urlToRemove);
+      if (prev.length === MAX_FOUND_PHOTOS && next.length < MAX_FOUND_PHOTOS) {
+        setCameraState("starting");
+        setCameraError(null);
+      }
+      return next;
+    });
     setCaptureError(null);
-    onStepChange("camera");
   };
 
   const handleDetailsSubmit = async (
@@ -236,13 +285,31 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
       );
       return;
     }
+    if (isDateTimeInFuture(dateFound, timeFound)) {
+      setFormError("Date and time found cannot be in the future.");
+      return;
+    }
+    if (
+      lostItemDate &&
+      isChronologicallyAfter(lostItemDate, lostItemTime, dateFound, timeFound)
+    ) {
+      setFormError(
+        "Date and time found cannot be earlier than when the item was reported lost.",
+      );
+      return;
+    }
     setFormError(null);
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const evidence = capturedFile
-        ? [await uploadImage(capturedFile, "found-item.jpg")]
-        : [];
+      const evidence =
+        capturedPhotos.length > 0
+          ? await Promise.all(
+              capturedPhotos.map((entry, index) =>
+                uploadImage(entry.file, `found-item-${index + 1}.jpg`),
+              ),
+            )
+          : [];
       await createReturnRequest.mutateAsync({
         itemId: lostItemId,
         claimantTitle: itemTitle.trim(),
@@ -317,7 +384,7 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
           </h2>
           {step === "camera" && (
             <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-              Take a photo of the item.
+              Take up to {MAX_FOUND_PHOTOS} photos of the item.
             </p>
           )}
         </div>
@@ -347,15 +414,7 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                 aria-label="Take a photo with your camera"
                 tabIndex={-1}
               />
-              {capturedPhoto ? (
-                <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-neutral-950">
-                  <img
-                    src={capturedPhoto}
-                    alt="Captured photo of the found item"
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              ) : (
+              {capturedPhotos.length === 0 ? (
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -369,9 +428,47 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                     Take a photo
                   </span>
                   <span className="text-[11px] text-neutral-400 dark:text-neutral-500">
-                    Opens your camera
+                    Up to {MAX_FOUND_PHOTOS} photos
                   </span>
                 </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {capturedPhotos.map((entry, index) => (
+                    <div
+                      key={entry.url}
+                      className="relative aspect-[4/3] overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 dark:border-neutral-800"
+                    >
+                      <img
+                        src={entry.url}
+                        alt={`Captured photo ${index + 1} of the found item`}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(entry.url)}
+                        aria-label={`Remove photo ${index + 1}`}
+                        className="absolute right-1.5 top-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-white/95 text-neutral-700 shadow-sm transition-colors hover:bg-white hover:text-neutral-900 dark:bg-neutral-900/95 dark:text-neutral-300 dark:hover:text-neutral-100"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                  {canCaptureMore && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 p-3 text-center transition-colors hover:border-neutral-400 hover:bg-neutral-100/60 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800 cursor-pointer"
+                    >
+                      <Camera
+                        className="h-5 w-5 text-neutral-400"
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+                        Add photo
+                      </span>
+                    </button>
+                  )}
+                </div>
               )}
 
               {captureError && (
@@ -380,38 +477,25 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                 </p>
               )}
 
-              <div className="flex flex-wrap justify-end gap-2">
-                {capturedPhoto ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleRetake}
-                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 dark:border-neutral-800 px-4 text-sm font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                      Retake
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onStepChange("details")}
-                      className="inline-flex h-10 items-center rounded-xl bg-[#E5192D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
-                    >
-                      Continue
-                    </button>
-                  </>
-                ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                  {capturedPhotos.length}/{MAX_FOUND_PHOTOS} photos taken
+                </span>
+                {capturedPhotos.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onStepChange("details")}
+                    className="inline-flex h-10 cursor-pointer items-center rounded-xl bg-[#E5192D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
+                  >
+                    Continue
+                  </button>
+                )}
               </div>
             </>
           ) : (
             <>
-              <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-neutral-950">
-                {capturedPhoto ? (
-                  <img
-                    src={capturedPhoto}
-                    alt="Captured photo of the found item"
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
+              {canCaptureMore && (
+                <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-neutral-950">
                   <video
                     ref={videoRef}
                     autoPlay
@@ -422,30 +506,55 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                       cameraState === "error" ? "hidden" : ""
                     }`}
                   />
-                )}
 
-                {cameraState === "starting" && !capturedPhoto && (
-                  <div
-                    role="status"
-                    className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-950 text-sm font-medium text-white"
-                  >
-                    <Camera className="h-6 w-6" aria-hidden="true" />
-                    Starting camera…
-                  </div>
-                )}
-                {cameraState === "error" && !capturedPhoto && (
-                  <div
-                    role="alert"
-                    className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-950 px-6 text-center text-sm text-white"
-                  >
-                    <CameraOff
-                      className="h-7 w-7 text-neutral-300"
-                      aria-hidden="true"
-                    />
-                    <p>{cameraError}</p>
-                  </div>
-                )}
-              </div>
+                  {cameraState === "starting" && (
+                    <div
+                      role="status"
+                      className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-950 text-sm font-medium text-white"
+                    >
+                      <Camera className="h-6 w-6" aria-hidden="true" />
+                      Starting camera…
+                    </div>
+                  )}
+                  {cameraState === "error" && (
+                    <div
+                      role="alert"
+                      className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-950 px-6 text-center text-sm text-white"
+                    >
+                      <CameraOff
+                        className="h-7 w-7 text-neutral-300"
+                        aria-hidden="true"
+                      />
+                      <p>{cameraError}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {capturedPhotos.length > 0 && (
+                <div className="grid grid-cols-4 gap-2">
+                  {capturedPhotos.map((entry, index) => (
+                    <div
+                      key={entry.url}
+                      className="relative aspect-square overflow-hidden rounded-lg border border-neutral-200 bg-neutral-950 dark:border-neutral-800"
+                    >
+                      <img
+                        src={entry.url}
+                        alt={`Captured photo ${index + 1} of the found item`}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(entry.url)}
+                        aria-label={`Remove photo ${index + 1}`}
+                        className="absolute right-1 top-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-white/95 text-neutral-600 shadow-sm transition-colors hover:bg-white hover:text-neutral-900 dark:bg-neutral-900/95 dark:text-neutral-400 dark:hover:text-neutral-100"
+                      >
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {captureError && (
                 <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
@@ -453,36 +562,38 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                 </p>
               )}
 
-              <div className="flex flex-wrap justify-end gap-2">
-                {capturedPhoto ? (
-                  <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                  {capturedPhotos.length}/{MAX_FOUND_PHOTOS} photos taken
+                </span>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {canCaptureMore && (
                     <button
                       type="button"
-                      onClick={handleRetake}
-                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-200 dark:border-neutral-800 px-4 text-sm font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                      onClick={handleCapture}
+                      disabled={cameraState !== "ready"}
+                      className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 ${
+                        capturedPhotos.length === 0
+                          ? "bg-[#E5192D] text-white hover:bg-[#c81424] focus-visible:ring-[#E5192D]"
+                          : "border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 focus-visible:ring-neutral-400 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      }`}
                     >
-                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                      Retake
+                      <Camera className="h-4 w-4" aria-hidden="true" />
+                      {capturedPhotos.length === 0
+                        ? "Capture photo"
+                        : "Take another"}
                     </button>
+                  )}
+                  {capturedPhotos.length > 0 && (
                     <button
                       type="button"
                       onClick={() => onStepChange("details")}
-                      className="inline-flex h-10 items-center rounded-xl bg-[#E5192D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
+                      className="inline-flex h-10 cursor-pointer items-center rounded-xl bg-[#E5192D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
                     >
                       Continue
                     </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleCapture}
-                    disabled={cameraState !== "ready"}
-                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#E5192D] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300"
-                  >
-                    <Camera className="h-4 w-4" aria-hidden="true" />
-                    Capture photo
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -540,6 +651,7 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                 id="found-item-date"
                 name="dateFound"
                 value={dateFound}
+                min={lostItemDate || undefined}
                 max={localTodayDate()}
                 disabled={isSubmitting}
                 onChange={(nextDate) => {
@@ -560,6 +672,8 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                 id="found-item-time"
                 name="timeFound"
                 value={timeFound}
+                minTime={getMinTimeForDate(dateFound, lostItemDate, lostItemTime)}
+                maxTime={getMaxTimeForDate(dateFound)}
                 disabled={isSubmitting}
                 onChange={(nextTime) => {
                   setTimeFound(nextTime);

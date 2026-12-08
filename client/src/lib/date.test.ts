@@ -1,6 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { formatTime12Hour, localTodayDate, parseItemEventDate } from "./date.ts";
+import {
+  extractItemDateAndTime,
+  formatTime12Hour,
+  getMaxTimeForDate,
+  getMinTimeForDate,
+  isChronologicallyAfter,
+  isDateTimeInFuture,
+  localTodayDate,
+  parseItemEventDate,
+} from "./date.ts";
 
 describe("localTodayDate", () => {
   it("formats local calendar date without shifting early-morning UTC+8 hours to previous day", () => {
@@ -49,5 +58,63 @@ describe("formatTime12Hour", () => {
     assert.equal(formatTime12Hour(""), "");
     assert.equal(formatTime12Hour(null), "");
     assert.equal(formatTime12Hour("4:10 PM"), "4:10 PM");
+  });
+});
+
+describe("date/time chronology helpers", () => {
+  it("detects future dates and future times on today", () => {
+    const now = new Date(2026, 11, 8, 13, 30, 0); // 2026-12-08 13:30
+    assert.equal(isDateTimeInFuture("2026-12-09", "08:00", now), true);
+    assert.equal(isDateTimeInFuture("2026-12-08", "13:31", now), true);
+    assert.equal(isDateTimeInFuture("2026-12-08", "13:30", now), false);
+    assert.equal(isDateTimeInFuture("2026-12-08", "09:15", now), false);
+    assert.equal(isDateTimeInFuture("2026-12-07", "23:59", now), false);
+  });
+
+  it("compares lost vs found chronology accurately", () => {
+    assert.equal(
+      isChronologicallyAfter("2026-12-08", "14:00", "2026-12-08", "13:00"),
+      true,
+    );
+    assert.equal(
+      isChronologicallyAfter("2026-12-08", "13:00", "2026-12-08", "13:00"),
+      false,
+    );
+    assert.equal(
+      isChronologicallyAfter("2026-12-09", "08:00", "2026-12-08", "20:00"),
+      true,
+    );
+    assert.equal(
+      isChronologicallyAfter("2026-12-07", "20:00", "2026-12-08", "08:00"),
+      false,
+    );
+  });
+
+  it("computes min/max time bounds for boundary dates", () => {
+    const now = new Date(2026, 11, 8, 15, 0, 0);
+    assert.equal(
+      getMaxTimeForDate("2026-12-08", "2026-12-08", "12:30", now),
+      "12:30",
+    );
+    assert.equal(
+      getMaxTimeForDate("2026-12-08", "2026-12-08", "17:00", now),
+      "15:00",
+    );
+    assert.equal(
+      getMaxTimeForDate("2026-12-07", "2026-12-08", "12:30", now),
+      undefined,
+    );
+    assert.equal(
+      getMinTimeForDate("2026-12-08", "2026-12-08", "09:45"),
+      "09:45",
+    );
+    assert.equal(
+      getMinTimeForDate("2026-12-09", "2026-12-08", "09:45"),
+      undefined,
+    );
+    assert.deepEqual(
+      extractItemDateAndTime("2026-12-08", "2026-12-08T09:15:00"),
+      { date: "2026-12-08", time: "09:15" },
+    );
   });
 });

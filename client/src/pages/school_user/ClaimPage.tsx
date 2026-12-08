@@ -16,6 +16,7 @@ import {
 import { useAuth } from "@/context/useAuth";
 import { useItemDetail } from "@/hooks/useItems";
 import { toClientItem } from "@/lib/itemAdapter";
+import { extractItemDateAndTime } from "@/lib/date";
 import type { ClaimRequest, NewClaimRequest } from "@/types/claim";
 
 interface ClaimPageProps {
@@ -219,15 +220,25 @@ export const ClaimPage: React.FC<ClaimPageProps> = ({
                 </header>
 
                 <div className="pb-8">
-                  <OwnershipClaimForm
-                    itemId={item.id}
-                    itemTitle={item.title}
-                    itemColor={item.color}
-                    claimant={user?.name ?? "Campus user"}
-                    onSubmitClaim={(claim) => onSubmitClaim?.(claim)}
-                    onSubmitted={() => setSubmitted(true)}
-                    onCancel={goBack}
-                  />
+                  {(() => {
+                    const timing = extractItemDateAndTime(
+                      item.date,
+                      item.dateTime,
+                    );
+                    return (
+                      <OwnershipClaimForm
+                        itemId={item.id}
+                        itemTitle={item.title}
+                        itemColor={item.color}
+                        foundItemDate={timing.date}
+                        foundItemTime={timing.time}
+                        claimant={user?.name ?? "Campus user"}
+                        onSubmitClaim={(claim) => onSubmitClaim?.(claim)}
+                        onSubmitted={() => setSubmitted(true)}
+                        onCancel={goBack}
+                      />
+                    );
+                  })()}
                 </div>
               </>
             )}

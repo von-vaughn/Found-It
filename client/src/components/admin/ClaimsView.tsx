@@ -102,7 +102,7 @@ export function ClaimsListPanel({
   reports,
   query,
   onQueryChange,
-  statusFilter = "all",
+  statusFilter = "active",
   toolbarFilter,
   headerAction,
   onSelectClaim,
@@ -112,7 +112,7 @@ export function ClaimsListPanel({
   reports: AdminReport[];
   query: string;
   onQueryChange: (value: string) => void;
-  statusFilter?: "all" | "active" | "completed";
+  statusFilter?: "active" | "completed";
   toolbarFilter?: ReactNode;
   headerAction?: ReactNode;
   onSelectClaim: (id: string) => void;
@@ -148,16 +148,14 @@ export function ClaimsListPanel({
           reportStatusById.get(claims[0].itemId) === "Claimed" ||
           claims.some((entry) => entry.status === "Claimed"),
       }))
-      .filter((group) => {
-        if (statusFilter === "completed") return group.isClaimed;
-        if (statusFilter === "active") return !group.isClaimed;
-        return true;
-      });
+      .filter((group) =>
+        statusFilter === "completed" ? group.isClaimed : !group.isClaimed,
+      );
   }, [queryMatchedClaims, reports, statusFilter]);
 
   const [prevListKey, setPrevListKey] = useState({
     query: "",
-    statusFilter: "all",
+    statusFilter: "active",
     total: -1,
   });
   if (
@@ -184,17 +182,7 @@ export function ClaimsListPanel({
 
   return (
     <FadeIn delay={0.05}>
-      <Panel
-        title="Claim requests"
-        action={
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-              {claimGroups.length} {claimGroups.length === 1 ? "item" : "items"}
-            </span>
-            {headerAction}
-          </div>
-        }
-      >
+      <Panel ariaLabel="Claim requests" action={headerAction}>
         <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
           <PanelSearchInput
             value={query}
@@ -211,9 +199,7 @@ export function ClaimsListPanel({
             <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
               {statusFilter === "completed"
                 ? "No claimed items found"
-                : statusFilter === "active"
-                  ? "No unclaimed items found"
-                  : "No claim requests yet"}
+                : "No claim requests found"}
             </p>
           </div>
         ) : (

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -16,6 +17,10 @@ import { OwnershipClaimModal } from "@/components/school_user/OwnershipClaimModa
 import { PickupQrCard } from "@/components/school_user/PickupQrCard";
 import { selectRelatedItems } from "@/components/school_user/relatedItems";
 import { ReportPostDialog } from "@/components/school_user/ReportPostDialog";
+import {
+  RequestEditDialog,
+  type EditableRequestPayload,
+} from "@/components/school_user/RequestEditDialog";
 import { formatCategoryLabel } from "@/hooks/useCategories";
 import { EMPTY_ITEMS } from "@/data/mockItems";
 import { ColorValue } from "@/components/ColorPickerField";
@@ -26,8 +31,14 @@ import {
   useDeleteItem,
   useItems,
 } from "@/hooks/useItems";
-import { useItemReturns } from "@/hooks/useReturns";
+import { useDeleteClaim, useUpdateClaim } from "@/hooks/useClaims";
+import {
+  useDeleteReturnRequest,
+  useItemReturns,
+  useUpdateReturnRequest,
+} from "@/hooks/useReturns";
 import { toClientItem, toClientItems } from "@/lib/itemAdapter";
+import { extractItemDateAndTime } from "@/lib/date";
 import { toFoundReportClaims } from "@/lib/claimAdapter";
 import { parseItemEventDate } from "@/lib/date";
 import { UUID_RE } from "@/services/itemService";
@@ -100,7 +111,73 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
   const [ownershipClaimOpen, setOwnershipClaimOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [editingRequest, setEditingRequest] = useState<ClaimRequest | null>(
+    null,
+  );
+  const [cancelingRequest, setCancelingRequest] = useState<ClaimRequest | null>(
+    null,
+  );
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const updateClaim = useUpdateClaim();
+  const deleteClaim = useDeleteClaim();
+  const updateReturnRequest = useUpdateReturnRequest();
+  const deleteReturnRequest = useDeleteReturnRequest();
+  const isSubmittingRequestChange =
+    updateClaim.isPending ||
+    deleteClaim.isPending ||
+    updateReturnRequest.isPending ||
+    deleteReturnRequest.isPending;
+  const isCancelingRequest =
+    deleteClaim.isPending || deleteReturnRequest.isPending;
+
+  useEffect(() => {
+    if (!cancelingRequest) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isCancelingRequest) {
+        setCancelingRequest(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [cancelingRequest, isCancelingRequest]);
+
+  const handleSaveRequest = async (payload: EditableRequestPayload) => {
+    if (!editingRequest || editingRequest.status !== "Pending") return;
+    if (editingRequest.kind === "return") {
+      await updateReturnRequest.mutateAsync({ id: editingRequest.id, payload });
+      toast.success("Found report updated.");
+    } else {
+      await updateClaim.mutateAsync({ id: editingRequest.id, payload });
+      toast.success("Claim request updated.");
+    }
+    setEditingRequest(null);
+  };
+
+  const handleConfirmCancelRequest = async () => {
+    if (
+      !cancelingRequest ||
+      cancelingRequest.status !== "Pending" ||
+      isSubmittingRequestChange
+    ) {
+      return;
+    }
+    const label =
+      cancelingRequest.kind === "return" ? "found report" : "claim request";
+    try {
+      if (cancelingRequest.kind === "return") {
+        await deleteReturnRequest.mutateAsync(cancelingRequest.id);
+      } else {
+        await deleteClaim.mutateAsync(cancelingRequest.id);
+      }
+      setCancelingRequest(null);
+      toast.success(`${label[0].toUpperCase()}${label.slice(1)} canceled.`);
+    } catch (error) {
+      const message = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
+      toast.error(message ?? `We couldn't cancel this ${label}.`);
+    }
+  };
 
   // Opening another item from the related list swaps the route id without
   // remounting the page; bring the new item's details into view.
@@ -216,6 +293,22 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
     foundReportStatus !== null
       ? simplifiedClaimStatusStyles[foundReportStatus]
       : "";
+
+  const mySubmissionsForItem = useMemo(() => {
+    if (!item || isOwnItem) return [];
+    const list =
+      item.type === "lost"
+        ? foundReports.filter(
+            (report) => report.kind === "return" && report.itemId === item.id,
+          )
+        : submittedClaims.filter((claim) => claim.itemId === item.id);
+    const seen = new Set<string>();
+    return list.filter((entry) => {
+      if (seen.has(entry.id)) return false;
+      seen.add(entry.id);
+      return true;
+    });
+  }, [foundReports, isOwnItem, item, submittedClaims]);
 
   if (isItemLoading && !item) {
     return (
@@ -559,6 +652,248 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
           </FadeIn>
           </div>
 
+          {/* Current user's submitted claim request or found report for this item */}
+          {!isOwnItem && mySubmissionsForItem.length > 0 && (
+            <FadeIn key={`my-submissions-${item.id}`} delay={0.12}>
+              <section aria-labelledby="my-submissions-heading">
+                <h2
+                  id="my-submissions-heading"
+                  className="text-sm font-extrabold text-neutral-900 dark:text-neutral-100 text-balance"
+                >
+                  {isLost ? "Your Found Report" : "Your Claim Request"}
+                </h2>
+                <ul className="mt-4 divide-y divide-neutral-100 overflow-hidden rounded-2xl bg-white dark:divide-neutral-800 dark:bg-neutral-900">
+                  {mySubmissionsForItem.map((submission) => {
+                    const isFoundSubmission = submission.kind === "return";
+                    const statusLabel = submissionStatusLabel(submission);
+                    const statusStyle =
+                      simplifiedClaimStatusStyles[statusLabel];
+                    const isPending = submission.status === "Pending";
+                    const canEditOrCancel =
+                      isPending &&
+                      !(isFoundSubmission && submission.receivedByOsa);
+                    const detailImages = (submission.evidence ?? []).filter(
+                      (src) => src !== item.image,
+                    );
+
+                    return (
+                      <li key={submission.id} className="p-4 sm:p-5">
+                        <div className="grid gap-5 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
+                          <PhotoCarousel
+                            key={submission.id}
+                            photos={detailImages.map((src, photoIdx) => ({
+                              src,
+                              alt: `${isFoundSubmission ? "Found item" : "Evidence"} photo ${photoIdx + 1} for ${submission.claimantTitle ?? submission.item}`,
+                            }))}
+                            emptySubtitle=""
+                          />
+                          <div className="flex min-w-0 flex-col">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <h3 className="truncate text-lg font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
+                                  {submission.claimantTitle?.trim() ||
+                                    submission.item ||
+                                    (isFoundSubmission
+                                      ? "Found item report"
+                                      : "Claim request")}
+                                </h3>
+                                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-neutral-400 dark:text-neutral-500">
+                                  <span className="font-semibold uppercase tracking-wider">
+                                    {isFoundSubmission
+                                      ? "Return Request"
+                                      : "Claim Request"}
+                                  </span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-medium text-neutral-500 dark:text-neutral-400">
+                                    Submitted{" "}
+                                    <span className="font-mono tabular-nums">
+                                      {submission.submitted}
+                                    </span>
+                                  </span>
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <span
+                                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-bold ${statusStyle}`}
+                                >
+                                  {statusLabel}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="mt-4">
+                              <h4 className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
+                                Description
+                              </h4>
+                              <p className="mt-1 text-sm leading-relaxed text-neutral-800 dark:text-neutral-200">
+                                {submission.details ||
+                                  "No additional description provided."}
+                              </p>
+                            </div>
+
+                            <dl className="mt-4 grid grid-cols-2 gap-px border-y border-neutral-200/80 bg-neutral-200/80 text-xs sm:grid-cols-3 dark:border-neutral-800 dark:bg-neutral-800">
+                              <div className="bg-white px-3 py-3 dark:bg-neutral-900">
+                                <dt className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                                  Primary color
+                                </dt>
+                                <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
+                                  <ColorValue value={submission.color} />
+                                </dd>
+                              </div>
+                              <div className="bg-white px-3 py-3 dark:bg-neutral-900">
+                                <dt className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                                  {isFoundSubmission
+                                    ? "Location found"
+                                    : "Location lost"}
+                                </dt>
+                                <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
+                                  {submission.location || "Not provided"}
+                                </dd>
+                              </div>
+                              <div className="bg-white px-3 py-3 dark:bg-neutral-900">
+                                <dt className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                                  Building
+                                </dt>
+                                <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
+                                  {submission.building?.trim() || "Not provided"}
+                                </dd>
+                              </div>
+                              <div className="bg-white px-3 py-3 dark:bg-neutral-900">
+                                <dt className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                                  {isFoundSubmission
+                                    ? "Date found"
+                                    : "Date lost"}
+                                </dt>
+                                <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
+                                  {submission.dateLost || "Not provided"}
+                                </dd>
+                              </div>
+                              <div className="bg-white px-3 py-3 dark:bg-neutral-900">
+                                <dt className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                                  {isFoundSubmission
+                                    ? "Time found"
+                                    : "Time lost"}
+                                </dt>
+                                <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
+                                  {submission.timeLost || "Not provided"}
+                                </dd>
+                              </div>
+                              <div className="bg-white px-3 py-3 dark:bg-neutral-900">
+                                <dt className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                                  Important details
+                                </dt>
+                                <dd className="mt-1 break-words font-semibold text-neutral-900 dark:text-neutral-100">
+                                  {submission.importantDetails?.trim() ||
+                                    "Not provided"}
+                                </dd>
+                              </div>
+                            </dl>
+
+                            {statusLabel === "Approved" &&
+                              !isFoundSubmission && (
+                                <div className="mt-3 flex items-center justify-between gap-4 rounded-xl bg-emerald-50/80 px-4 py-3 dark:bg-emerald-950/30">
+                                  <div className="min-w-0 flex-1 self-start">
+                                    <h4 className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                                      Pickup Instructions from OSA
+                                    </h4>
+                                    <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-emerald-950 dark:text-emerald-100">
+                                      {submission.approvalInstructions?.trim() ||
+                                        "Visit OSA with your school ID to claim."}
+                                    </p>
+                                  </div>
+                                  <PickupQrCard
+                                    kind="claim"
+                                    requestId={submission.id}
+                                    itemName={item.title}
+                                  />
+                                </div>
+                              )}
+
+                            {statusLabel === "Approved" &&
+                              isFoundSubmission && (
+                                <div className="mt-3 rounded-xl bg-emerald-50/80 px-4 py-3 dark:bg-emerald-950/30">
+                                  <h4 className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                                    Approved by OSA
+                                  </h4>
+                                  <p className="mt-1 text-sm leading-relaxed text-emerald-950 dark:text-emerald-100">
+                                    The lost-item owner has been notified to
+                                    claim the item at OSA.
+                                  </p>
+                                </div>
+                              )}
+
+                            {(statusLabel === "Claimed" ||
+                              statusLabel === "Returned") && (
+                              <div className="mt-3 rounded-xl bg-teal-50/80 px-4 py-3 dark:bg-teal-950/30">
+                                <h4 className="text-[11px] font-semibold text-teal-800 dark:text-teal-300">
+                                  {statusLabel === "Claimed"
+                                    ? "Item claimed"
+                                    : "Item returned"}
+                                </h4>
+                              </div>
+                            )}
+
+                            {statusLabel === "Rejected" &&
+                              submission.rejectionReason?.trim() && (
+                                <div className="mt-3 rounded-xl bg-rose-50/80 px-4 py-3 dark:bg-rose-950/30">
+                                  <h4 className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                                    Rejection Reason
+                                  </h4>
+                                  <p className="mt-1 break-words text-sm leading-relaxed text-rose-900 dark:text-rose-200">
+                                    {submission.rejectionReason}
+                                  </p>
+                                </div>
+                              )}
+
+                            {isPending &&
+                              isFoundSubmission &&
+                              submission.receivedByOsa && (
+                                <div className="mt-3 rounded-xl bg-emerald-50/80 px-4 py-3 dark:bg-emerald-950/30">
+                                  <p className="text-xs font-medium leading-relaxed text-emerald-900 dark:text-emerald-200">
+                                    Item received by OSA — this found report can
+                                    no longer be edited or canceled.
+                                  </p>
+                                </div>
+                              )}
+
+                            {canEditOrCancel && (
+                              <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-4">
+                                <button
+                                  type="button"
+                                  disabled={isSubmittingRequestChange}
+                                  onClick={() => setEditingRequest(submission)}
+                                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-4 text-xs font-bold text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                                >
+                                  <Pencil
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSubmittingRequestChange}
+                                  onClick={() => setCancelingRequest(submission)}
+                                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-red-200 bg-white px-4 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 dark:border-red-900/60 dark:bg-neutral-900 dark:text-red-400 dark:hover:bg-red-950/30"
+                                >
+                                  <Trash2
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  Cancel
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            </FadeIn>
+          )}
+
           {/* People holding this item (own lost reports only) */}
           {isOwnItem && isLost && finderReports.length > 0 && (
             <FadeIn key={`responses-${item.id}`} delay={0.12}>
@@ -767,24 +1102,34 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
         </div>
       </div>
 
-      {item && foundItemCameraOpen && (
-        <FoundItemCameraModal
-          lostItemId={item.id}
-          lostItemTitle={item.title}
-          lostItemColor={item.color}
-          onClose={() => setFoundItemCameraOpen(false)}
-        />
-      )}
-      {ownershipClaimOpen && (
-        <OwnershipClaimModal
-          itemId={item.id}
-          itemTitle={item.title}
-          itemColor={item.color}
-          claimant={user?.name ?? "Campus user"}
-          onClose={() => setOwnershipClaimOpen(false)}
-          onSubmitClaim={(claim) => onSubmitClaim?.(claim)}
-        />
-      )}
+      {item && foundItemCameraOpen && (() => {
+        const timing = extractItemDateAndTime(item.date, item.dateTime);
+        return (
+          <FoundItemCameraModal
+            lostItemId={item.id}
+            lostItemTitle={item.title}
+            lostItemColor={item.color}
+            lostItemDate={timing.date}
+            lostItemTime={timing.time}
+            onClose={() => setFoundItemCameraOpen(false)}
+          />
+        );
+      })()}
+      {ownershipClaimOpen && (() => {
+        const timing = extractItemDateAndTime(item.date, item.dateTime);
+        return (
+          <OwnershipClaimModal
+            itemId={item.id}
+            itemTitle={item.title}
+            itemColor={item.color}
+            foundItemDate={timing.date}
+            foundItemTime={timing.time}
+            claimant={user?.name ?? "Campus user"}
+            onClose={() => setOwnershipClaimOpen(false)}
+            onSubmitClaim={(claim) => onSubmitClaim?.(claim)}
+          />
+        );
+      })()}
       {deleteDialogOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/40"
@@ -838,6 +1183,74 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
         open={reportDialogOpen}
         onClose={() => setReportDialogOpen(false)}
       />
+
+      <RequestEditDialog
+        request={editingRequest}
+        isSaving={updateClaim.isPending || updateReturnRequest.isPending}
+        onClose={() => setEditingRequest(null)}
+        onSave={handleSaveRequest}
+      />
+
+      {cancelingRequest &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !isCancelingRequest) {
+                setCancelingRequest(null);
+              }
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cancel-request-title"
+              aria-describedby="cancel-request-description"
+              className="relative w-full max-w-sm rounded-2xl border border-neutral-100 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+            >
+              <h2
+                id="cancel-request-title"
+                className="text-base font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100"
+              >
+                Cancel this{" "}
+                {cancelingRequest.kind === "return"
+                  ? "found report"
+                  : "claim request"}
+                ?
+              </h2>
+              <p
+                id="cancel-request-description"
+                className="mt-2 break-words text-sm leading-relaxed text-neutral-600 dark:text-neutral-400"
+              >
+                Are you sure you want to cancel your{" "}
+                {cancelingRequest.kind === "return"
+                  ? "found report"
+                  : "claim request"}{" "}
+                for &ldquo;{cancelingRequest.item}&rdquo;? This action cannot be
+                undone.
+              </p>
+              <div className="mt-6 flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={isCancelingRequest}
+                  onClick={() => setCancelingRequest(null)}
+                  className="h-10 cursor-pointer rounded-xl border border-neutral-200 px-4 text-xs font-bold text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                >
+                  Keep request
+                </button>
+                <button
+                  type="button"
+                  disabled={isCancelingRequest}
+                  onClick={() => void handleConfirmCancelRequest()}
+                  className="h-10 cursor-pointer rounded-xl bg-[#E5192D] px-4 text-xs font-bold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isCancelingRequest ? "Canceling…" : "Confirm"}
+                </button>
+              </div>
+            </section>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

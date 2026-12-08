@@ -33,7 +33,11 @@ import {
 } from "@/hooks/useCategories";
 import { checkSchoolUserBySchoolId } from "@/services/claimService";
 import { uploadFoundImage, uploadImages } from "@/services/itemService";
-import { localTodayDate } from "@/lib/date";
+import {
+  getMaxTimeForDate,
+  isDateTimeInFuture,
+  localTodayDate,
+} from "@/lib/date";
 import toast from "react-hot-toast";
 
 export interface CreatePostDraft {
@@ -660,6 +664,8 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
       errors["report-time"] = "Choose the approximate time.";
     } else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(timeValue)) {
       errors["report-time"] = "Enter a valid time.";
+    } else if (dateValue && isDateTimeInFuture(dateValue, timeValue)) {
+      errors["report-time"] = "The time cannot be in the future.";
     }
 
     if (building.trim().length > 100) {
@@ -1482,7 +1488,18 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                 name="reportDate"
                 value={dateValue}
                 max={localTodayDate()}
-                onChange={setDateValue}
+                onChange={(nextDate) => {
+                  setDateValue(nextDate);
+                  setFieldErrors((current) => {
+                    if (!current["report-date"] && !current["report-time"]) {
+                      return current;
+                    }
+                    const next = { ...current };
+                    delete next["report-date"];
+                    delete next["report-time"];
+                    return next;
+                  });
+                }}
                 className={inputClass}
                 {...errorProps("report-date")}
               />
@@ -1503,7 +1520,16 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                 id="report-time"
                 name="reportTime"
                 value={timeValue}
-                onChange={setTimeValue}
+                maxTime={getMaxTimeForDate(dateValue)}
+                onChange={(nextTime) => {
+                  setTimeValue(nextTime);
+                  setFieldErrors((current) => {
+                    if (!current["report-time"]) return current;
+                    const next = { ...current };
+                    delete next["report-time"];
+                    return next;
+                  });
+                }}
                 className={inputClass}
                 {...errorProps("report-time")}
               />

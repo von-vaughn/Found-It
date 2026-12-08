@@ -15,7 +15,7 @@ import { useAdminReturnsWorkflow } from "./useAdminReturnsWorkflow";
 import { useFoundClaimsWorkflow } from "./useFoundClaimsWorkflow";
 
 type RequestsTab = "claims" | "returns";
-type ResolutionFilter = "all" | "active" | "completed";
+type ResolutionFilter = "active" | "completed";
 
 export function ClaimsPage() {
   const navigate = useNavigate();
@@ -24,7 +24,7 @@ export function ClaimsPage() {
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const [statusFilter, setStatusFilter] = useState<ResolutionFilter>(() => {
     const raw = searchParams.get("status");
-    return raw === "active" || raw === "completed" ? raw : "all";
+    return raw === "completed" ? "completed" : "active";
   });
   const [scannerOpen, setScannerOpen] = useState(false);
   const { selectedReport, setSelectedReport, dialogRef } = useSelectedReport();
@@ -37,7 +37,7 @@ export function ClaimsPage() {
     const next = new URLSearchParams(searchParams);
     if (query) next.set("q", query);
     else next.delete("q");
-    if (statusFilter !== "all") next.set("status", statusFilter);
+    if (statusFilter !== "active") next.set("status", statusFilter);
     else next.delete("status");
     if (next.toString() === searchParams.toString()) return;
     setSearchParams(next, { replace: true });
@@ -68,7 +68,7 @@ export function ClaimsPage() {
 
   const switchTab = (nextTab: RequestsTab) => {
     setQuery("");
-    setStatusFilter("all");
+    setStatusFilter("active");
     setSearchParams(nextTab === "returns" ? { tab: "returns" } : {}, {
       replace: true,
     });
@@ -126,10 +126,7 @@ export function ClaimsPage() {
         }
         className="h-9 rounded-md border border-neutral-200 bg-white px-2.5 text-xs text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
       >
-        <option value="all">All statuses</option>
-        <option value="active">
-          {activeTab === "claims" ? "Not yet claimed" : "Not yet returned"}
-        </option>
+        <option value="active">Request</option>
         <option value="completed">
           {activeTab === "claims" ? "Claimed" : "Returned to owner"}
         </option>
@@ -156,7 +153,7 @@ export function ClaimsPage() {
     <AdminLayout activeSection="claims">
       {isLoading ? (
         <Panel
-          title={activeTab === "claims" ? "Claim requests" : "Return requests"}
+          ariaLabel={activeTab === "claims" ? "Claim requests" : "Return requests"}
           action={scanQrButton}
         >
           <div className="flex flex-wrap items-center justify-end gap-2 border-b border-neutral-100 px-4 py-3 sm:px-5 dark:border-neutral-800">
@@ -172,7 +169,7 @@ export function ClaimsPage() {
         </Panel>
       ) : isError ? (
         <Panel
-          title={activeTab === "claims" ? "Claim requests" : "Return requests"}
+          ariaLabel={activeTab === "claims" ? "Claim requests" : "Return requests"}
           action={scanQrButton}
         >
           <div className="flex flex-wrap items-center justify-end gap-2 border-b border-neutral-100 px-4 py-3 sm:px-5 dark:border-neutral-800">

@@ -8,7 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Clock, X } from "lucide-react";
-import { formatTime12Hour } from "../lib/date";
+import { formatTime12Hour, normalizeTimeHHMM } from "../lib/date";
 
 const HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 const MINUTES = Array.from({ length: 60 }, (_, index) => index);
@@ -55,6 +55,8 @@ export interface TimePickerFieldProps {
   name?: string;
   value: string;
   onChange: (value: string) => void;
+  minTime?: string;
+  maxTime?: string;
   placeholder?: string;
   allowClear?: boolean;
   disabled?: boolean;
@@ -76,6 +78,8 @@ export function TimePickerField({
   name,
   value,
   onChange,
+  minTime,
+  maxTime,
   placeholder = "Select time",
   allowClear = false,
   disabled = false,
@@ -218,32 +222,101 @@ export function TimePickerField({
     };
   }, [open, updatePosition]);
 
-  const fallback = useMemo(() => {
-    const now = parseTime24(localCurrentTime24())!;
-    return {
-      hour12: parsedValue?.hour12 ?? now.hour12,
-      minute: parsedValue?.minute ?? 0,
-      period: parsedValue?.period ?? now.period,
-    };
-  }, [parsedValue]);
+  const normalizedMinTime = useMemo(
+    () => normalizeTimeHHMM(minTime),
+    [minTime],
+  );
+  const normalizedMaxTime = useMemo(
+    () => normalizeTimeHHMM(maxTime),
+    [maxTime],
+  );
 
+  const isTime24Disabled = useCallback(
+    (time24: string) => {
+      if (normalizedMinTime && time24 < normalizedMinTime) return true;
+      if (normalizedMaxTime && time24 > normalizedMaxTime) return true;
+      return false;
+    },
+    [normalizedMaxTime, normalizedMinTime],
+  );
+
+  const isPeriodDisabled = useCallback(
+    (period: Period) => {
+      const start = period === "AM" ? "00:00" : "12:00";
+      const end = period === "AM" ? "11:59" : "23:59";
+      if (normalizedMinTime && end < normalizedMinTime) return true;
+      if (normalizedMaxTime && start > normalizedMaxTime) return true;
+      return false;
+    },
+    [normalizedMaxTime, normalizedMinTime],
+  );
+
+  const isHourDisabled = useCallback(
+    (hour12: number, period: Period) => {
+      const start = toTime24(hour12, 0, period);
+      const end = toTime24(hour12, 59, period);
+      if (normalizedMinTime && end < normalizedMinTime) return true;
+      if (normalizedMaxTime && start > normalizedMaxTime) return true;
+      return false;
+    },
+    [normalizedMaxTime, normalizedMinTime],
+  );
+
+  const clampTime24 = useCallback(
+    (hour12: number, minute: number, period: Period): string => {
+      let candidate = toTime24(hour12, minute, period);
+      if (normalizedMinTime && candidate < normalizedMinTime) {
+        candidate = normalizedMinTime;
+      }
+      if (normalizedMaxTime && candidate > normalizedMaxTime) {
+        candidate = normalizedMaxTime;
+      }
+      return candidate;
+    },
+    [normalizedMaxTime, normalizedMinTime],
+  );
+
+  const fallback = useMemo(() => {
+    const now24 = localCurrentTime24();
+    const clampedNow =
+      normalizedMinTime && now24 < normalizedMinTime
+        ? normalizedMinTime
+        : normalizedMaxTime && now24 > normalizedMaxTime
+          ? normalizedMaxTime
+          : now24;
+    const base = parseTime24(clampedNow)!;
+    return {
+      hour12: parsedValue?.hour12 ?? base.hour12,
+      minute: parsedValue?.minute ?? base.minute,
+      period: parsedValue?.period ?? base.period,
+    };
+  }, [normalizedMaxTime, normalizedMinTime, parsedValue]);
+
+  const now24 = localCurrentTime24();
+  const isNowDisabled = isTime24Disabled(now24);
   const displayLabel = parsedValue ? formatTime12Hour(value) : "";
   const showClearButton = allowClear && Boolean(displayLabel) && !disabled;
 
   const handleSelectHour = (hour12: number) => {
-    onChange(toTime24(hour12, fallback.minute, fallback.period));
+    if (isHourDisabled(hour12, fallback.period)) return;
+    onChange(clampTime24(hour12, fallback.minute, fallback.period));
   };
 
   const handleSelectMinute = (minute: number) => {
-    onChange(toTime24(fallback.hour12, minute, fallback.period));
+    const candidate = toTime24(fallback.hour12, minute, fallback.period);
+    if (isTime24Disabled(candidate)) return;
+    onChange(candidate);
   };
 
   const handleSelectPeriod = (period: Period) => {
-    onChange(toTime24(fallback.hour12, fallback.minute, period));
+    if (isPeriodDisabled(period)) return;
+    onChange(clampTime24(fallback.hour12, fallback.minute, period));
   };
 
   const handleSelectNow = () => {
-    onChange(localCurrentTime24());
+    const current = localCurrentTime24();
+    if (isTime24Disabled(current)) return;
+    onChange(current);
     setOpen(false);
     triggerRef.current?.focus();
   };
@@ -350,18 +423,22 @@ export function TimePickerField({
               >
                 {HOURS_12.map((hour) => {
                   const isSelected = parsedValue?.hour12 === hour;
+                  const hourDisabled = isHourDisabled(hour, fallback.period);
                   return (
                     <button
                       key={hour}
                       type="button"
                       role="option"
+                      disabled={hourDisabled}
                       aria-selected={isSelected}
                       data-selected={isSelected ? "true" : undefined}
                       onClick={() => handleSelectHour(hour)}
-                      className={`flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-xs font-medium transition-colors ${
+                      className={`flex h-8 shrink-0 items-center justify-center rounded-lg text-xs font-medium transition-colors ${
                         isSelected
-                          ? "bg-[#E5192D] font-semibold text-white shadow-xs hover:bg-[#c91426]"
-                          : "text-neutral-800 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                          ? "cursor-pointer bg-[#E5192D] font-semibold text-white shadow-xs hover:bg-[#c91426]"
+                          : hourDisabled
+                            ? "cursor-not-allowed text-neutral-300 dark:text-neutral-700"
+                            : "cursor-pointer text-neutral-800 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
                       }`}
                     >
                       {String(hour).padStart(2, "0")}
@@ -379,18 +456,24 @@ export function TimePickerField({
               >
                 {MINUTES.map((minute) => {
                   const isSelected = parsedValue?.minute === minute;
+                  const minuteDisabled = isTime24Disabled(
+                    toTime24(fallback.hour12, minute, fallback.period),
+                  );
                   return (
                     <button
                       key={minute}
                       type="button"
                       role="option"
+                      disabled={minuteDisabled}
                       aria-selected={isSelected}
                       data-selected={isSelected ? "true" : undefined}
                       onClick={() => handleSelectMinute(minute)}
-                      className={`flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-xs font-medium transition-colors ${
+                      className={`flex h-8 shrink-0 items-center justify-center rounded-lg text-xs font-medium transition-colors ${
                         isSelected
-                          ? "bg-[#E5192D] font-semibold text-white shadow-xs hover:bg-[#c91426]"
-                          : "text-neutral-800 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                          ? "cursor-pointer bg-[#E5192D] font-semibold text-white shadow-xs hover:bg-[#c91426]"
+                          : minuteDisabled
+                            ? "cursor-not-allowed text-neutral-300 dark:text-neutral-700"
+                            : "cursor-pointer text-neutral-800 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
                       }`}
                     >
                       {String(minute).padStart(2, "0")}
@@ -407,17 +490,21 @@ export function TimePickerField({
               >
                 {PERIODS.map((period) => {
                   const isSelected = parsedValue?.period === period;
+                  const periodDisabled = isPeriodDisabled(period);
                   return (
                     <button
                       key={period}
                       type="button"
                       role="option"
+                      disabled={periodDisabled}
                       aria-selected={isSelected}
                       onClick={() => handleSelectPeriod(period)}
-                      className={`flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
+                      className={`flex h-9 shrink-0 items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
                         isSelected
-                          ? "bg-[#E5192D] text-white shadow-xs hover:bg-[#c91426]"
-                          : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                          ? "cursor-pointer bg-[#E5192D] text-white shadow-xs hover:bg-[#c91426]"
+                          : periodDisabled
+                            ? "cursor-not-allowed text-neutral-300 dark:text-neutral-700"
+                            : "cursor-pointer text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
                       }`}
                     >
                       {period}
@@ -431,8 +518,9 @@ export function TimePickerField({
             <div className="mt-2.5 flex items-center justify-between border-t border-neutral-100 pt-2 dark:border-neutral-800">
               <button
                 type="button"
+                disabled={isNowDisabled}
                 onClick={handleSelectNow}
-                className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-[#E5192D] transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-[#E5192D] transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-400 dark:hover:bg-red-950/40"
               >
                 Now
               </button>

@@ -5,6 +5,8 @@ interface FoundItemCameraModalProps {
   lostItemId: string;
   lostItemTitle: string;
   lostItemColor?: string;
+  lostItemDate?: string;
+  lostItemTime?: string;
   onClose: () => void;
 }
 
@@ -12,6 +14,8 @@ export const FoundItemCameraModal: React.FC<FoundItemCameraModalProps> = ({
   lostItemId,
   lostItemTitle,
   lostItemColor,
+  lostItemDate,
+  lostItemTime,
   onClose,
 }) => {
   const [step, setStep] = useState<FoundFlowStep>("camera");
@@ -49,6 +53,8 @@ export const FoundItemCameraModal: React.FC<FoundItemCameraModalProps> = ({
           lostItemId={lostItemId}
           lostItemTitle={lostItemTitle}
           lostItemColor={lostItemColor}
+          lostItemDate={lostItemDate}
+          lostItemTime={lostItemTime}
         />
       </div>
     </div>

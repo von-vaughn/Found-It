@@ -7,6 +7,8 @@ interface OwnershipClaimModalProps {
   itemId: string;
   itemTitle: string;
   itemColor?: string;
+  foundItemDate?: string;
+  foundItemTime?: string;
   claimant: string;
   onClose: () => void;
   onSubmitClaim: (claim: NewClaimRequest) => void;
@@ -16,6 +18,8 @@ export const OwnershipClaimModal: React.FC<OwnershipClaimModalProps> = ({
   itemId,
   itemTitle,
   itemColor,
+  foundItemDate,
+  foundItemTime,
   claimant,
   onClose,
   onSubmitClaim,
@@ -77,6 +81,8 @@ export const OwnershipClaimModal: React.FC<OwnershipClaimModalProps> = ({
           itemId={itemId}
           itemTitle={itemTitle}
           itemColor={itemColor}
+          foundItemDate={foundItemDate}
+          foundItemTime={foundItemTime}
           claimant={claimant}
           onSubmitClaim={onSubmitClaim}
           onSubmitted={onClose}

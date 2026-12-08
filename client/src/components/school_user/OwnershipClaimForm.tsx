@@ -8,23 +8,25 @@ import { SelectDropdown } from "@/components/SelectDropdown";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
 import { useBuildings } from "@/hooks/useBuildings";
 import { uploadImages } from "@/services/itemService";
+import {
+  getMaxTimeForDate,
+  isChronologicallyAfter,
+  isDateTimeInFuture,
+  localTodayDate,
+} from "@/lib/date";
 import type { NewClaimRequest } from "@/types/claim";
 
 interface OwnershipClaimFormProps {
   itemId: string;
   itemTitle: string;
   itemColor?: string;
+  foundItemDate?: string;
+  foundItemTime?: string;
   claimant: string;
   onSubmitClaim: (claim: NewClaimRequest) => Promise<void> | void;
   onSubmitted: () => void;
   onCancel: () => void;
 }
-
-const localDate = () => {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-};
 
 const labelClass =
   "mb-1.5 block text-[11px] font-bold capitalize text-neutral-500 dark:text-neutral-400";
@@ -38,6 +40,8 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
   itemId,
   itemTitle,
   itemColor,
+  foundItemDate = "",
+  foundItemTime = "",
   claimant,
   onSubmitClaim,
   onSubmitted,
@@ -163,11 +167,23 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
     }
     if (!dateLost) {
       nextErrors["claim-date-lost"] = "Choose the date you lost it.";
-    } else if (dateLost > localDate()) {
+    } else if (dateLost > localTodayDate()) {
       nextErrors["claim-date-lost"] = "Date lost cannot be in the future.";
+    } else if (foundItemDate && dateLost > foundItemDate) {
+      nextErrors["claim-date-lost"] =
+        "Date lost cannot be after when the item was found.";
     }
     if (!timeLost) {
       nextErrors["claim-time-lost"] = "Choose the approximate time.";
+    } else if (dateLost && isDateTimeInFuture(dateLost, timeLost)) {
+      nextErrors["claim-time-lost"] = "Time lost cannot be in the future.";
+    } else if (
+      dateLost &&
+      foundItemDate &&
+      isChronologicallyAfter(dateLost, timeLost, foundItemDate, foundItemTime)
+    ) {
+      nextErrors["claim-time-lost"] =
+        "Date and time lost cannot be after when the item was found.";
     }
     if (!locationLost.trim()) {
       nextErrors["claim-location-lost"] = "Enter where you lost the item.";
@@ -353,12 +369,17 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
             <DatePickerField
               id="claim-date-lost"
               name="dateLost"
-              max={localDate()}
+              max={
+                foundItemDate && foundItemDate < localTodayDate()
+                  ? foundItemDate
+                  : localTodayDate()
+              }
               value={dateLost}
               disabled={isSubmitting}
               onChange={(nextDate) => {
                 setDateLost(nextDate);
                 clearFieldError("claim-date-lost");
+                clearFieldError("claim-time-lost");
               }}
               aria-invalid={Boolean(fieldErrors["claim-date-lost"])}
               aria-describedby={
@@ -389,6 +410,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
               id="claim-time-lost"
               name="timeLost"
               value={timeLost}
+              maxTime={getMaxTimeForDate(dateLost, foundItemDate, foundItemTime)}
               disabled={isSubmitting}
               onChange={(nextTime) => {
                 setTimeLost(nextTime);
