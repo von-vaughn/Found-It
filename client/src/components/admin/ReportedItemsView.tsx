@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Check, Trash2 } from "lucide-react";
+import { motion } from "motion/react";
+import { Check, ChevronRight, Trash2 } from "lucide-react";
 import { FadeIn } from "@/components/FadeIn";
 import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
@@ -86,38 +86,25 @@ export function ReportedItemsSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading reported items"
-      className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] lg:items-start"
+      className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white dark:border-neutral-800 dark:bg-neutral-900 sm:h-[calc(100dvh-4rem)]"
     >
-      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white divide-y divide-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:divide-neutral-800">
-        <div className="h-14 border-b border-neutral-100 px-5 dark:border-neutral-800" />
-        {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className="flex items-start gap-3 p-4">
-            <div className="h-12 w-12 shrink-0 rounded-lg bg-neutral-100 dark:bg-neutral-800" />
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-neutral-100 px-5 py-3 dark:border-neutral-800">
+        <div className="h-9 w-72 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
+        <div className="h-9 w-36 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
+      </div>
+      <div className="min-h-0 flex-1 divide-y divide-neutral-100 dark:divide-neutral-800">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div key={index} className="flex items-center gap-3.5 px-5 py-3.5">
+            <div className="h-11 w-11 shrink-0 animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
             <div className="min-w-0 flex-1 space-y-2">
-              <div className="h-4 w-3/4 rounded bg-neutral-100 dark:bg-neutral-800" />
-              <div className="h-3 w-1/2 rounded bg-neutral-100 dark:bg-neutral-800/70" />
+              <div className="h-4 w-56 animate-pulse rounded bg-neutral-100 dark:bg-neutral-800" />
+              <div className="h-3 w-80 max-w-full animate-pulse rounded bg-neutral-100 dark:bg-neutral-800/70" />
             </div>
+            <div className="h-4 w-16 shrink-0 animate-pulse rounded bg-neutral-100 dark:bg-neutral-800" />
           </div>
         ))}
       </div>
-
-      <div className="rounded-xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-100 pb-4 dark:border-neutral-800">
-          <div className="h-5 w-40 rounded bg-neutral-100 dark:bg-neutral-800" />
-          <div className="flex gap-2">
-            <div className="h-9 w-28 rounded-lg bg-neutral-100 dark:bg-neutral-800" />
-            <div className="h-9 w-24 rounded-lg bg-neutral-100 dark:bg-neutral-800" />
-          </div>
-        </div>
-        <div className="mt-6 grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
-          <div className="aspect-[4/3] w-full rounded-lg bg-neutral-100 dark:bg-neutral-800" />
-          <div className="space-y-4">
-            <div className="h-6 w-2/3 rounded bg-neutral-100 dark:bg-neutral-800" />
-            <div className="h-4 w-1/2 rounded bg-neutral-100 dark:bg-neutral-800/70" />
-            <div className="h-16 w-full rounded bg-neutral-100 dark:bg-neutral-800/70" />
-          </div>
-        </div>
-      </div>
+      <div className="h-14 shrink-0 border-t border-neutral-100 px-5 dark:border-neutral-800" />
     </div>
   );
 }
@@ -172,7 +159,7 @@ function buildCanonicalFacts(report: AdminReport): ReviewFactRow[] {
   return rows;
 }
 
-function ReportedItemDossier({
+export function ReportedItemDossier({
   activeReport,
   onDismissFlags,
   isDismissingFlags,
@@ -517,14 +504,9 @@ export function ReportedItemsView({
   typeFilter,
   onTypeFilterChange,
   typeCounts,
-  selectedId,
   onSelectId,
   onResetFilters,
   onBrowseAllItems,
-  onDismissFlags,
-  isDismissingFlags,
-  onDeleteReport,
-  isDeletingReport,
 }: {
   reports: AdminReport[];
   allFlaggedCount: number;
@@ -533,30 +515,22 @@ export function ReportedItemsView({
   typeFilter: "All" | "Lost" | "Found";
   onTypeFilterChange: (next: "All" | "Lost" | "Found") => void;
   typeCounts: { All: number; Lost: number; Found: number };
-  selectedId: string;
   onSelectId: (id: string) => void;
   onResetFilters: () => void;
   onBrowseAllItems: () => void;
-  onDismissFlags: (id: string, onSuccess?: () => void) => void;
-  isDismissingFlags: boolean;
-  onDeleteReport: (id: string, reason: string, onSuccess: () => void) => void;
-  isDeletingReport: boolean;
 }) {
-  const [page, setPage] = useState(() => {
-    const idx = selectedId
-      ? reports.findIndex((entry) => entry.id === selectedId)
-      : -1;
-    return idx >= 0 ? Math.floor(idx / REPORTED_PAGE_SIZE) + 1 : 1;
-  });
+  const [page, setPage] = useState(1);
   const [prevFilterKey, setPrevFilterKey] = useState({
+    query,
     typeFilter,
     total: reports.length,
   });
   if (
+    query !== prevFilterKey.query ||
     typeFilter !== prevFilterKey.typeFilter ||
     reports.length !== prevFilterKey.total
   ) {
-    setPrevFilterKey({ typeFilter, total: reports.length });
+    setPrevFilterKey({ query, typeFilter, total: reports.length });
     setPage(1);
   }
 
@@ -573,180 +547,130 @@ export function ReportedItemsView({
     reports.length === 0 ? 0 : (safePage - 1) * REPORTED_PAGE_SIZE + 1;
   const rangeEnd = Math.min(safePage * REPORTED_PAGE_SIZE, reports.length);
 
-  const handlePageChange = (nextPage: number) => {
-    setPage(nextPage);
-    const nextStart = (nextPage - 1) * REPORTED_PAGE_SIZE;
-    const firstOnPage = reports[nextStart];
-    if (firstOnPage) {
-      onSelectId(firstOnPage.id);
-    }
-  };
-
-  const activeReport =
-    reports.find((entry) => entry.id === selectedId) ?? pagedReports[0] ?? reports[0] ?? null;
-
-  const typeSelect = (
-    <>
-      <label className="sr-only" htmlFor="reported-type-filter">
-        Filter reported items by post type
-      </label>
-      <select
-        id="reported-type-filter"
-        value={typeFilter}
-        onChange={(event) =>
-          onTypeFilterChange(event.target.value as "All" | "Lost" | "Found")
-        }
-        className="h-9 shrink-0 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
-      >
-        <option value="All">All reported ({typeCounts.All})</option>
-        <option value="Lost">Lost ({typeCounts.Lost})</option>
-        <option value="Found">Found ({typeCounts.Found})</option>
-      </select>
-    </>
-  );
-
   return (
-    <div className="space-y-4">
-      {reports.length === 0 ? (
-        <FadeIn delay={0.05}>
-          <Panel
-            ariaLabel="Flagged queue"
-            className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
-          >
-            <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
-              <PanelSearchInput
-                value={query}
-                onChange={onQueryChange}
-                placeholder="Search flagged posts, reasons, or flaggers…"
-                className="w-full sm:w-72 lg:w-80"
-              />
-              <div className="flex flex-wrap gap-2">{typeSelect}</div>
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-              <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                {allFlaggedCount === 0
-                  ? "No reported items right now"
-                  : "No reported items match your filters"}
-              </h2>
-              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
-                {allFlaggedCount === 0
-                  ? "When campus users flag a lost or found listing for review, it appears here with every submitted reason."
-                  : "Try clearing the search query or switching post type filters to inspect all flagged reports."}
-              </p>
-              <button
-                type="button"
-                onClick={allFlaggedCount === 0 ? onBrowseAllItems : onResetFilters}
-                className="mt-5 inline-flex h-9 items-center justify-center rounded-lg border border-neutral-200 bg-white px-4 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
-              >
-                {allFlaggedCount === 0 ? "View all item reports" : "Reset filters"}
-              </button>
-            </div>
-          </Panel>
-        </FadeIn>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)] lg:items-start">
-          <FadeIn delay={0.05} className="min-w-0">
-            <Panel
-              ariaLabel="Flagged queue"
-              className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
+    <FadeIn delay={0.05}>
+      <Panel
+        ariaLabel="Flagged queue"
+        className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
+      >
+        <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800">
+          <PanelSearchInput
+            value={query}
+            onChange={onQueryChange}
+            placeholder="Search flagged posts, reasons, or flaggers…"
+            className="w-full sm:w-72 lg:w-80"
+          />
+          <div className="flex flex-wrap gap-2">
+            <label className="sr-only" htmlFor="reported-type-filter">
+              Filter reported items by post type
+            </label>
+            <select
+              id="reported-type-filter"
+              value={typeFilter}
+              onChange={(event) =>
+                onTypeFilterChange(
+                  event.target.value as "All" | "Lost" | "Found",
+                )
+              }
+              className="h-9 shrink-0 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
             >
-              <div className="flex shrink-0 flex-col gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center sm:px-5 dark:border-neutral-800">
-                <PanelSearchInput
-                  value={query}
-                  onChange={onQueryChange}
-                  placeholder="Search flagged posts, reasons, or flaggers…"
-                  className="min-w-0 flex-1"
-                />
-                {typeSelect}
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
-                {pagedReports.map((report) => {
-                  const isSelected = activeReport?.id === report.id;
-                  const flagCount =
-                    report.flags?.length ?? report.flagCount ?? 0;
-                  const latestFlag = report.flags?.[0];
-                  return (
-                    <button
-                      key={report.id}
-                      type="button"
-                      aria-current={isSelected ? "true" : undefined}
-                      onClick={() => onSelectId(report.id)}
-                      className={`relative flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5192D] ${
-                        isSelected
-                          ? "bg-neutral-50 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[#E5192D] dark:bg-neutral-800/60"
-                          : "hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40"
-                      }`}
-                    >
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
-                        {report.image ? (
-                          <img
-                            src={report.image}
-                            alt=""
-                            loading="lazy"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <NoItemImage compact className="h-full w-full" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <p className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                            {report.title}
-                          </p>
-                          <span className="shrink-0 font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                            {flagCount} {flagCount === 1 ? "flag" : "flags"}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                          {report.type} · {report.reportedBy} ·{" "}
-                          {formatDateReported(report.reportedAt || report.date)}
-                        </p>
-                        {latestFlag?.reason && (
-                          <p className="mt-1 line-clamp-1 text-xs text-neutral-600 dark:text-neutral-300">
-                            {latestFlag.reason}
-                          </p>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="shrink-0 border-t border-neutral-100 px-4 py-3 dark:border-neutral-800">
-                <ReviewPager
-                  page={safePage}
-                  totalPages={totalPages}
-                  rangeStart={rangeStart}
-                  rangeEnd={rangeEnd}
-                  totalItems={reports.length}
-                  itemUnitLabel={reports.length === 1 ? "item" : "items"}
-                  showRange
-                  onPageChange={handlePageChange}
-                />
-              </div>
-            </Panel>
-          </FadeIn>
-
-          {activeReport && (
-            <section
-              aria-label="Selected reported item details"
-              className="min-w-0"
-            >
-              <AnimatePresence mode="wait">
-                <ReportedItemDossier
-                  key={activeReport.id}
-                  activeReport={activeReport}
-                  onDismissFlags={onDismissFlags}
-                  isDismissingFlags={isDismissingFlags}
-                  onDeleteReport={onDeleteReport}
-                  isDeletingReport={isDeletingReport}
-                />
-              </AnimatePresence>
-            </section>
-          )}
+              <option value="All">All reported ({typeCounts.All})</option>
+              <option value="Lost">Lost ({typeCounts.Lost})</option>
+              <option value="Found">Found ({typeCounts.Found})</option>
+            </select>
+          </div>
         </div>
-      )}
-    </div>
+
+        {reports.length === 0 ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+            <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              {allFlaggedCount === 0
+                ? "No reported items right now"
+                : "No reported items match your filters"}
+            </h2>
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+              {allFlaggedCount === 0
+                ? "When campus users flag a lost or found listing for review, it appears here with every submitted reason."
+                : "Try clearing the search query or switching post type filters to inspect all flagged reports."}
+            </p>
+            <button
+              type="button"
+              onClick={allFlaggedCount === 0 ? onBrowseAllItems : onResetFilters}
+              className="mt-5 inline-flex h-9 items-center justify-center rounded-lg border border-neutral-200 bg-white px-4 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            >
+              {allFlaggedCount === 0 ? "View all item reports" : "Reset filters"}
+            </button>
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
+            {pagedReports.map((report) => {
+              const flagCount = report.flags?.length ?? report.flagCount ?? 0;
+              const latestFlag = report.flags?.[0];
+              return (
+                <button
+                  key={report.id}
+                  type="button"
+                  onClick={() => onSelectId(report.id)}
+                  className="flex w-full cursor-pointer items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5192D] dark:hover:bg-neutral-800/40"
+                >
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
+                    {report.image ? (
+                      <img
+                        src={report.image}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <NoItemImage compact className="h-full w-full" />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                        {report.title}
+                      </span>
+                      <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                        {report.type} · {report.reportedBy} ·{" "}
+                        {formatDateReported(report.reportedAt || report.date)}
+                      </span>
+                    </div>
+                    {latestFlag?.reason && (
+                      <p className="mt-1 line-clamp-1 text-xs text-neutral-600 dark:text-neutral-300">
+                        {latestFlag.reason}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
+                      {flagCount} {flagCount === 1 ? "flag" : "flags"}
+                    </span>
+                    <ChevronRight
+                      className="h-4 w-4 text-neutral-400 dark:text-neutral-500"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+          <ReviewPager
+            page={safePage}
+            totalPages={totalPages}
+            rangeStart={rangeStart}
+            rangeEnd={rangeEnd}
+            totalItems={reports.length}
+            itemUnitLabel={reports.length === 1 ? "item" : "items"}
+            showRange
+            onPageChange={setPage}
+          />
+        </div>
+      </Panel>
+    </FadeIn>
   );
 }

@@ -70,6 +70,14 @@ export function getAuditEntityTarget(
   }
 }
 
+function isSignInEvent(log: AuditLogEntry): boolean {
+  return (
+    log.action === "viewed" &&
+    log.entityType === "user" &&
+    log.summary.trim().toLowerCase().startsWith("signed in")
+  );
+}
+
 export function filterAuditLogs(
   logs: AuditLogEntry[],
   options: AuditLogFilterOptions,
@@ -80,6 +88,9 @@ export function filterAuditLogs(
   const dateTo = options.dateTo?.trim() ?? "";
 
   return logs.filter((log) => {
+    if (isSignInEvent(log)) {
+      return false;
+    }
     if (options.action !== "All actions" && log.action !== options.action) {
       return false;
     }

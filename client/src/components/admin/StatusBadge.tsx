@@ -13,7 +13,7 @@ export function StatusBadge({ status }: { status: string }) {
     Flagged: "bg-amber-500 text-white",
     Active: "bg-lime-600 text-white",
     Inactive: "bg-stone-500 text-white",
-    Deactivated: "bg-stone-500 text-white",
+    Deactivated: "bg-red-600 text-white",
     Suspended: "bg-amber-600 text-white",
     school_user: "bg-neutral-600 text-white",
     staff: "bg-blue-600 text-white",

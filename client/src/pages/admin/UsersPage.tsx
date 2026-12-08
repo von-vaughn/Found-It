@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
-import { MoreVertical, Upload } from "lucide-react";
+import { MoreVertical, RotateCcw, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   useInfiniteQuery,
@@ -9,7 +9,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
-import { filterInfinitePages, mapInfinitePages } from "@/lib/queryCache";
+import { mapInfinitePages } from "@/lib/queryCache";
 import { Panel, PanelSearchInput } from "@/components/admin/Panel";
 import { ReviewPager } from "@/components/admin/ReviewLayout";
 import { StatusBadge } from "@/components/admin/StatusBadge";
@@ -17,7 +17,6 @@ import { SuspendUserModal } from "@/components/admin/SuspendUserModal";
 import type { AdminUser, AdminUserRole } from "@/components/admin/types";
 import { useAuth } from "@/context/useAuth";
 import {
-  deleteAdminUser,
   listAdminUsersPage,
   syncSchoolIdsCsv,
   updateAdminUserRole,
@@ -35,7 +34,7 @@ const PAGE_SIZE = 10;
 const FETCH_PAGE_SIZE = 200;
 const ADMIN_USERS_QUERY_KEY = ["admin-users"] as const;
 
-type RoleFilter = "school_user" | "staff" | "admin";
+type RoleFilter = "all" | "school_user" | "staff" | "admin";
 const STATUS_FILTERS = [
   "All statuses",
   "Active",
@@ -76,9 +75,10 @@ function formatShortDate(iso: string): string {
 
 function initialRoleFromParam(rawTab: string | null, isAdmin: boolean): RoleFilter {
   if (!isAdmin) return "school_user";
+  if (rawTab === "school_user") return "school_user";
   if (rawTab === "staff") return "staff";
   if (rawTab === "admin" || rawTab === "admins") return "admin";
-  return "school_user";
+  return "all";
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -226,26 +226,6 @@ export function UsersPage() {
     },
     onSettled: invalidateDeletedOrDeactivatedDependents,
   });
-  const deleteUserMutation = useMutation({
-    mutationFn: deleteAdminUser,
-    onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ADMIN_USERS_QUERY_KEY });
-      const previous = queryClient.getQueryData<InfiniteData<AdminUsersPage>>(
-        ADMIN_USERS_QUERY_KEY,
-      );
-      queryClient.setQueryData<InfiniteData<AdminUsersPage>>(
-        ADMIN_USERS_QUERY_KEY,
-        (current) => filterInfinitePages(current, "users", (user) => user.id !== id),
-      );
-      return { previous };
-    },
-    onError: (_error, _id, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(ADMIN_USERS_QUERY_KEY, context.previous);
-      }
-    },
-    onSettled: invalidateDeletedOrDeactivatedDependents,
-  });
 
   const [roleFilter, setRoleFilter] = useState<RoleFilter>(() =>
     initialRoleFromParam(searchParams.get("tab"), isAdmin),
@@ -261,7 +241,7 @@ export function UsersPage() {
 
   const [pendingUser, setPendingUser] = useState<AdminUser | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<AdminUser | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
+  const [liftSuspendTarget, setLiftSuspendTarget] = useState<AdminUser | null>(null);
   const [pendingCsvFile, setPendingCsvFile] = useState<File | null>(null);
   const [openMenu, setOpenMenu] = useState<{
     userId: string;
@@ -329,11 +309,13 @@ export function UsersPage() {
   );
 
   const roleUsers =
-    activeRole === "school_user"
-      ? schoolUsers
-      : activeRole === "staff"
-        ? staffUsers
-        : adminUsers;
+    activeRole === "all"
+      ? allUsers
+      : activeRole === "school_user"
+        ? schoolUsers
+        : activeRole === "staff"
+          ? staffUsers
+          : adminUsers;
 
   const filteredUsers = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -362,7 +344,7 @@ export function UsersPage() {
   useEffect(() => {
     const effectivePage = usersQuery.isPending ? currentPage : page;
     const next = new URLSearchParams(searchParams);
-    if (isAdmin && roleFilter !== "school_user") next.set("tab", roleFilter);
+    if (isAdmin && roleFilter !== "all") next.set("tab", roleFilter);
     else next.delete("tab");
     if (query) next.set("q", query);
     else next.delete("q");
@@ -421,7 +403,7 @@ export function UsersPage() {
     setOpenMenu(null);
     setPendingUser(null);
     setSuspendTarget(null);
-    setDeleteTarget(null);
+    setLiftSuspendTarget(null);
   };
 
   const handleConfirmSuspend = async (payload: {
@@ -442,13 +424,15 @@ export function UsersPage() {
     }
   };
 
-  const handleLiftSuspension = async (target: AdminUser) => {
+  const confirmLiftSuspension = async () => {
+    if (!liftSuspendTarget) return;
     try {
       await suspendUserMutation.mutateAsync({
-        id: target.id,
+        id: liftSuspendTarget.id,
         payload: { suspended: false },
       });
-      toast.success(`Suspension lifted for ${target.name}.`);
+      toast.success(`Suspension lifted for ${liftSuspendTarget.name}.`);
+      setLiftSuspendTarget(null);
     } catch (error) {
       toast.error(errorMessage(error, "We couldn't lift this suspension."));
     }
@@ -457,6 +441,19 @@ export function UsersPage() {
   const updateQuery = (value: string) => {
     setQuery(value);
     setCurrentPage(1);
+  };
+
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    (isAdmin && roleFilter !== "all") ||
+    statusFilter !== "All statuses";
+
+  const handleClearFilters = () => {
+    setQuery("");
+    if (isAdmin) setRoleFilter("all");
+    setStatusFilter("All statuses");
+    setCurrentPage(1);
+    setOpenMenu(null);
   };
 
   const confirmStatusChange = async () => {
@@ -485,26 +482,6 @@ export function UsersPage() {
       setPendingUser(null);
     } catch (error) {
       toast.error(errorMessage(error, "We couldn't update this account."));
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    if (
-      !usersQuery.hasNextPage &&
-      deleteTarget.role === "admin" &&
-      allUsers.filter((u) => u.role === "admin").length <= 1
-    ) {
-      toast.error("Cannot delete the last admin.");
-      setDeleteTarget(null);
-      return;
-    }
-    try {
-      await deleteUserMutation.mutateAsync(deleteTarget.id);
-      toast.success(`${deleteTarget.name} has been removed.`);
-      setDeleteTarget(null);
-    } catch (error) {
-      toast.error(errorMessage(error, "We couldn't remove this account."));
     }
   };
 
@@ -568,13 +545,13 @@ export function UsersPage() {
   };
 
   useEffect(() => {
-    if (!pendingUser && !deleteTarget && !pendingCsvFile) return;
+    if (!pendingUser && !pendingCsvFile && !liftSuspendTarget) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (pendingCsvFile && !syncCsvMutation.isPending) {
         setPendingCsvFile(null);
-      } else if (deleteTarget && !deleteUserMutation.isPending) {
-        setDeleteTarget(null);
+      } else if (liftSuspendTarget && !suspendUserMutation.isPending) {
+        setLiftSuspendTarget(null);
       } else if (pendingUser && !updateStatusMutation.isPending) {
         setPendingUser(null);
       }
@@ -584,10 +561,10 @@ export function UsersPage() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [
-    deleteTarget,
-    deleteUserMutation.isPending,
+    liftSuspendTarget,
     pendingCsvFile,
     pendingUser,
+    suspendUserMutation.isPending,
     syncCsvMutation.isPending,
     updateStatusMutation.isPending,
   ]);
@@ -692,6 +669,9 @@ export function UsersPage() {
                       }
                       className="h-9 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs font-medium text-neutral-700 dark:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
                     >
+                      <option value="all">
+                        All Users ({allUsers.length})
+                      </option>
                       <option value="school_user">
                         School Users ({schoolUsers.length})
                       </option>
@@ -722,6 +702,15 @@ export function UsersPage() {
                   <option>Suspended</option>
                   <option>Deactivated</option>
                 </select>
+                <button
+                  type="button"
+                  disabled={!hasActiveFilters}
+                  onClick={handleClearFilters}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-white disabled:hover:text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 dark:disabled:hover:bg-neutral-900 dark:disabled:hover:text-neutral-300"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Clear filters
+                </button>
               </div>
             </div>
 
@@ -841,7 +830,7 @@ export function UsersPage() {
                 rangeEnd={rangeEnd}
                 totalItems={filteredUsers.length}
                 itemUnitLabel={
-                  activeRole === "school_user"
+                  activeRole === "all" || activeRole === "school_user"
                     ? filteredUsers.length === 1
                       ? "user"
                       : "users"
@@ -874,6 +863,7 @@ export function UsersPage() {
           >
             {openMenuUser.id !== currentUser?.id &&
               openMenuUser.isActive &&
+              !isUserSuspended(openMenuUser) &&
               openMenuUser.role === "school_user" && (
                 <button
                   type="button"
@@ -891,7 +881,7 @@ export function UsersPage() {
             {openMenuUser.id !== currentUser?.id &&
               openMenuUser.role === "staff" && (
                 <>
-                  {openMenuUser.isActive && (
+                  {openMenuUser.isActive && !isUserSuspended(openMenuUser) && (
                     <button
                       type="button"
                       role="menuitem"
@@ -944,7 +934,7 @@ export function UsersPage() {
                   disabled={suspendUserMutation.isPending}
                   onClick={() => {
                     setOpenMenu(null);
-                    void handleLiftSuspension(openMenuUser);
+                    setLiftSuspendTarget(openMenuUser);
                   }}
                   className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-amber-700 transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-500/10"
                 >
@@ -975,18 +965,6 @@ export function UsersPage() {
               className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             >
               {openMenuUser.isActive ? "Deactivate" : "Activate"}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={deleteUserMutation.isPending}
-              onClick={() => {
-                setOpenMenu(null);
-                setDeleteTarget(openMenuUser);
-              }}
-              className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-500/10"
-            >
-              Remove
             </button>
           </div>,
           document.body,
@@ -1066,62 +1044,6 @@ export function UsersPage() {
         </div>
       )}
 
-      {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-950/50 p-4"
-          onMouseDown={(event) => {
-            if (
-              event.target === event.currentTarget &&
-              !deleteUserMutation.isPending
-            ) {
-              setDeleteTarget(null);
-            }
-          }}
-        >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="user-delete-title"
-            aria-describedby="user-delete-description"
-            className="w-full max-w-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-xl"
-          >
-            <h2
-              id="user-delete-title"
-              className="text-base font-bold text-neutral-900 dark:text-neutral-100"
-            >
-              Remove this account?
-            </h2>
-            <p
-              id="user-delete-description"
-              className="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400"
-            >
-              This permanently removes{" "}
-              <span className="font-semibold text-neutral-900 dark:text-neutral-100">
-                {deleteTarget.email}
-              </span>{" "}
-              from FoundIt. This action cannot be undone.
-            </p>
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                disabled={deleteUserMutation.isPending}
-                className="h-9 rounded-lg border border-neutral-200 dark:border-neutral-800 px-3.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void confirmDelete()}
-                disabled={deleteUserMutation.isPending}
-                className="h-9 rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50"
-              >
-                {deleteUserMutation.isPending ? "Removing…" : "Remove account"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {pendingCsvFile && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-950/50 p-4"
@@ -1180,6 +1102,62 @@ export function UsersPage() {
           </div>
         </div>
       )}
+      {liftSuspendTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-950/50 p-4"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !suspendUserMutation.isPending
+            ) {
+              setLiftSuspendTarget(null);
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="user-lift-suspension-title"
+            aria-describedby="user-lift-suspension-description"
+            className="w-full max-w-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-xl"
+          >
+            <h2
+              id="user-lift-suspension-title"
+              className="text-base font-bold text-neutral-900 dark:text-neutral-100"
+            >
+              Lift suspension?
+            </h2>
+            <p
+              id="user-lift-suspension-description"
+              className="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400"
+            >
+              <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                {liftSuspendTarget.name}
+              </span>{" "}
+              will regain access to FoundIt immediately.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setLiftSuspendTarget(null)}
+                disabled={suspendUserMutation.isPending}
+                className="h-9 rounded-lg border border-neutral-200 dark:border-neutral-800 px-3.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmLiftSuspension()}
+                disabled={suspendUserMutation.isPending}
+                className="h-9 rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50"
+              >
+                {suspendUserMutation.isPending ? "Lifting…" : "Lift suspension"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <SuspendUserModal
         key={suspendTarget?.id ?? "closed"}
         user={suspendTarget}

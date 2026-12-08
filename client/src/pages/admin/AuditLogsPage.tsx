@@ -36,13 +36,16 @@ function formatFullTimestamp(iso: string): string {
   }).format(date);
 }
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+const UUID_PATTERN =
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+
+function formatSummary(summary: string): string {
+  const cleaned = summary
+    .replace(UUID_PATTERN, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([.,;:])/g, "$1")
+    .trim();
+  return cleaned || "—";
 }
 
 export function AuditLogsPage() {
@@ -69,6 +72,8 @@ export function AuditLogsPage() {
   });
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null);
   const detailDialogRef = useRef<HTMLDialogElement>(null);
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState<number | null>(null);
 
   useEffect(() => {
     const dialog = detailDialogRef.current;
@@ -130,6 +135,24 @@ export function AuditLogsPage() {
   const pageLogs = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const rangeStart = filtered.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(page * PAGE_SIZE, filtered.length);
+
+  useEffect(() => {
+    const container = tableContainerRef.current;
+    if (!container) return;
+
+    const updateRowHeight = () => {
+      const headerHeight =
+        container.querySelector("thead")?.getBoundingClientRect().height ?? 38;
+      const available = container.clientHeight - headerHeight;
+      if (available <= 0) return;
+      setRowHeight(Math.max(48, Math.floor(available / PAGE_SIZE)));
+    };
+
+    updateRowHeight();
+    const observer = new ResizeObserver(updateRowHeight);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [pageLogs.length]);
 
   const updateDateFrom = (value: string) => {
     setDateFrom(value);
@@ -370,12 +393,15 @@ export function AuditLogsPage() {
             </p>
           </div>
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div ref={tableContainerRef} className="min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[880px] text-left text-xs">
               <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-800 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                 <tr>
                   <th scope="col" className="px-5 py-3">
-                    Staff / Admin
+                    User
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Role
                   </th>
                   <th scope="col" className="px-4 py-3">
                     Action
@@ -398,6 +424,7 @@ export function AuditLogsPage() {
                     tabIndex={0}
                     role="button"
                     aria-label={`View audit event details: ${actionLabel(log.action)} ${entityTypeLabel(log.entityType)} by ${log.actorName}`}
+                    style={rowHeight ? { height: `${rowHeight}px` } : undefined}
                     onClick={() => setSelectedLog(log)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
@@ -407,40 +434,32 @@ export function AuditLogsPage() {
                     }}
                     className="cursor-pointer text-neutral-700 transition-colors hover:bg-neutral-50/90 focus-visible:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5192D] dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:focus-visible:bg-neutral-800/60"
                   >
-                    <td className="px-5 py-3.5">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white"
-                        >
-                          {initials(log.actorName)}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-semibold text-neutral-900 dark:text-neutral-100">
-                            {log.actorName}
-                          </span>
-                          <span className="block truncate text-[11px] text-neutral-500 dark:text-neutral-400">
-                            {roleLabel(log.actorRole)}
-                          </span>
-                        </span>
-                      </div>
+                    <td className="px-5 py-2">
+                      <span className="block truncate font-semibold text-neutral-900 dark:text-neutral-100">
+                        {log.actorName}
+                      </span>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-2">
+                      <span className="whitespace-nowrap">
+                        {roleLabel(log.actorRole)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2">
                       <span className="whitespace-nowrap font-medium text-neutral-900 dark:text-neutral-100">
                         {actionLabel(log.action)}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-2">
                       <span className="whitespace-nowrap text-neutral-600 dark:text-neutral-400">
                         {entityTypeLabel(log.entityType)}
                       </span>
                     </td>
-                    <td className="max-w-md px-4 py-3.5">
+                    <td className="max-w-md px-4 py-2">
                       <span className="line-clamp-2 leading-relaxed">
-                        {log.summary || "—"}
+                        {formatSummary(log.summary)}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5">
+                    <td className="whitespace-nowrap px-5 py-2">
                       {formatTimestamp(log.createdAt)}
                     </td>
                   </tr>
@@ -497,21 +516,13 @@ export function AuditLogsPage() {
           </div>
 
           <div className="max-h-[calc(90dvh-8.5rem)] space-y-5 overflow-y-auto px-5 py-4 text-xs">
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs font-bold text-white"
-              >
-                {initials(selectedLog.actorName)}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                  {selectedLog.actorName}
-                </p>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                  {roleLabel(selectedLog.actorRole)}
-                </p>
-              </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                {selectedLog.actorName}
+              </p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                {roleLabel(selectedLog.actorRole)}
+              </p>
             </div>
 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-neutral-100 bg-neutral-50/70 p-3.5 dark:border-neutral-800 dark:bg-neutral-800/40">
@@ -539,14 +550,6 @@ export function AuditLogsPage() {
                   {formatFullTimestamp(selectedLog.createdAt)}
                 </dd>
               </div>
-              <div className="col-span-2">
-                <dt className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                  Record ID
-                </dt>
-                <dd className="mt-0.5 break-all font-mono text-[11px] text-neutral-700 dark:text-neutral-300">
-                  {selectedLog.entityId}
-                </dd>
-              </div>
             </dl>
 
             <div>
@@ -554,7 +557,7 @@ export function AuditLogsPage() {
                 Summary
               </p>
               <p className="whitespace-pre-wrap break-words rounded-xl border border-neutral-100 bg-white p-3.5 leading-relaxed text-neutral-800 dark:border-neutral-800 dark:bg-neutral-950/40 dark:text-neutral-200">
-                {selectedLog.summary || "—"}
+                {formatSummary(selectedLog.summary)}
               </p>
             </div>
           </div>

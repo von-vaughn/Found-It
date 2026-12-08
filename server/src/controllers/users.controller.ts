@@ -6,6 +6,7 @@ import {
   deleteUser,
   findUserByEmail,
   findUserById,
+  isUserSuspended,
   listUsersPage,
   normalizeSchoolId,
   runWithActiveAdminGuard,
@@ -201,6 +202,12 @@ export async function changeUserRole(req: Request, res: Response): Promise<void>
   if (!target.isActive && ROLE_RANK[parsed.data.role] > ROLE_RANK[target.role]) {
     res.status(400).json({
       message: 'Deactivated accounts cannot be promoted. Activate the account first.',
+    });
+    return;
+  }
+  if (isUserSuspended(target) && ROLE_RANK[parsed.data.role] > ROLE_RANK[target.role]) {
+    res.status(400).json({
+      message: 'Suspended accounts cannot be promoted. Lift the suspension first.',
     });
     return;
   }
