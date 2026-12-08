@@ -58,7 +58,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
   const [timeLost, setTimeLost] = useState("");
   const [locationLost, setLocationLost] = useState("");
   const [evidenceFiles, setEvidenceFiles] = useState<
-    { file: File; preview: string }[]
+    { file: File; preview: string; uploadedUrl?: string }[]
   >([]);
   const [step, setStep] = useState<"evidence" | "details">("evidence");
   const [formError, setFormError] = useState("");
@@ -205,10 +205,33 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const evidence =
-        evidenceFiles.length > 0
-          ? await uploadImages(evidenceFiles.map(({ file }) => file))
-          : [];
+      const pendingIndices: number[] = [];
+      const filesToUpload: File[] = [];
+      evidenceFiles.forEach((entry, index) => {
+        if (!entry.uploadedUrl) {
+          pendingIndices.push(index);
+          filesToUpload.push(entry.file);
+        }
+      });
+
+      let updatedEntries = evidenceFiles;
+      if (filesToUpload.length > 0) {
+        const uploadedUrls = await uploadImages(filesToUpload);
+        const urlByIndex = new Map<number, string>();
+        pendingIndices.forEach((entryIndex, i) => {
+          urlByIndex.set(entryIndex, uploadedUrls[i]);
+        });
+        updatedEntries = evidenceFiles.map((entry, index) =>
+          urlByIndex.has(index)
+            ? { ...entry, uploadedUrl: urlByIndex.get(index) }
+            : entry,
+        );
+        setEvidenceFiles(updatedEntries);
+      }
+
+      const evidence = updatedEntries
+        .map((entry) => entry.uploadedUrl)
+        .filter((url): url is string => Boolean(url));
       await onSubmitClaim({
         item: itemTitle,
         itemId,
@@ -324,6 +347,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
             name="claimTitle"
             type="text"
             required
+            maxLength={100}
             value={claimTitle}
             onChange={(event) => {
               setClaimTitle(event.target.value);
@@ -443,6 +467,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
               name="locationLost"
               type="text"
               required
+              maxLength={500}
               value={locationLost}
               onChange={(event) => {
                 setLocationLost(event.target.value);
@@ -496,6 +521,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
             id="claim-additional-info"
             name="additionalInfo"
             rows={3}
+            maxLength={2000}
             value={additionalInfo}
             onChange={(event) => setAdditionalInfo(event.target.value)}
             placeholder="Describe marks, contents, or other details not shown in the post."
@@ -512,6 +538,7 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
             name="importantDetails"
             required
             rows={3}
+            maxLength={2000}
             value={importantDetails}
             onChange={(event) => {
               setImportantDetails(event.target.value);

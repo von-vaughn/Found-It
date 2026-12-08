@@ -8,18 +8,30 @@ const returnTimeSchema = z
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must be HH:MM");
 
 const walkInReturnItemFields = {
-  claimantTitle: z.string().trim().min(1, "What is it? is required").max(100),
+  claimantTitle: z
+    .string()
+    .trim()
+    .min(1, "What is it? is required")
+    .max(100, "What is it? must be at most 100 characters"),
   color: z.string().trim().min(1).max(50).optional(),
   building: z.string().trim().min(1).max(100).optional(),
   dateLost: pastOrTodayDateSchema,
   timeLost: returnTimeSchema,
-  location: z.string().trim().min(1, "Location found is required").max(500),
-  details: z.string().trim().max(2000).default(""),
+  location: z
+    .string()
+    .trim()
+    .min(1, "Location found is required")
+    .max(500, "Location found must be at most 500 characters"),
+  details: z
+    .string()
+    .trim()
+    .max(2000, "Description must be at most 2000 characters")
+    .default(""),
   importantDetails: z
     .string()
     .trim()
     .min(1, "Important details are required")
-    .max(2000),
+    .max(2000, "Important details must be at most 2000 characters"),
   evidence: z
     .array(z.string().url("Evidence must be an image URL").max(2048))
     .max(4)
@@ -45,7 +57,7 @@ export const createWalkInReturnSchema = z.discriminatedUnion("mode", [
     schoolId: z
       .string()
       .trim()
-      .min(2, "School ID is required")
+      .min(5, "School ID must be at least 5 characters")
       .max(30, "School ID must be at most 30 characters"),
     email: z
       .string()

@@ -121,7 +121,8 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
-              ) : activeReturn || maxAttemptsReached ? (
+              ) : flowStep !== "confirmation" &&
+                (activeReturn || maxAttemptsReached) ? (
                 <div className="py-10 text-center">
                   <h1 className="text-xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
                     {activeReturn

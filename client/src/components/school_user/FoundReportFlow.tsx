@@ -43,6 +43,7 @@ const MAX_FOUND_PHOTOS = 4;
 interface CapturedPhotoEntry {
   url: string;
   file: Blob;
+  uploadedUrl?: string;
 }
 
 const inputClass =
@@ -302,14 +303,23 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const evidence =
-        capturedPhotos.length > 0
-          ? await Promise.all(
-              capturedPhotos.map((entry, index) =>
-                uploadImage(entry.file, `found-item-${index + 1}.jpg`),
-              ),
-            )
-          : [];
+      const uploadedUrls = await Promise.all(
+        capturedPhotos.map((entry, index) =>
+          entry.uploadedUrl
+            ? Promise.resolve(entry.uploadedUrl)
+            : uploadImage(entry.file, `found-item-${index + 1}.jpg`),
+        ),
+      );
+      if (capturedPhotos.some((entry, index) => entry.uploadedUrl !== uploadedUrls[index])) {
+        setCapturedPhotos((prev) =>
+          prev.map((entry, index) =>
+            uploadedUrls[index] && !entry.uploadedUrl
+              ? { ...entry, uploadedUrl: uploadedUrls[index] }
+              : entry,
+          ),
+        );
+      }
+      const evidence = uploadedUrls;
       await createReturnRequest.mutateAsync({
         itemId: lostItemId,
         claimantTitle: itemTitle.trim(),
@@ -411,7 +421,7 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                 capture="environment"
                 onChange={handleNativeFileChange}
                 className="sr-only"
-                aria-label="Take a photo with your camera"
+                aria-hidden="true"
                 tabIndex={-1}
               />
               {capturedPhotos.length === 0 ? (
@@ -615,6 +625,7 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
               name="title"
               type="text"
               required
+              maxLength={100}
               value={itemTitle}
               onChange={(event) => {
                 setItemTitle(event.target.value);
@@ -691,6 +702,7 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
                 name="location"
                 type="text"
                 required
+                maxLength={500}
                 value={location}
                 onChange={(event) => {
                   setLocation(event.target.value);
@@ -728,6 +740,7 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
               id="found-item-description"
               name="description"
               rows={3}
+              maxLength={2000}
               value={description}
               onChange={(event) => {
                 setDescription(event.target.value);
@@ -747,6 +760,7 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
               name="importantDetails"
               required
               rows={3}
+              maxLength={2000}
               value={importantDetails}
               onChange={(event) => {
                 setImportantDetails(event.target.value);

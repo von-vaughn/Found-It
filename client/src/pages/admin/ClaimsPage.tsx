@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ScanLine } from "lucide-react";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
@@ -21,27 +21,29 @@ export function ClaimsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
-  const [statusFilter, setStatusFilter] = useState<ResolutionFilter>(() => {
-    const raw = searchParams.get("status");
-    return raw === "completed" ? "completed" : "active";
-  });
   const [scannerOpen, setScannerOpen] = useState(false);
   const { selectedReport, setSelectedReport, dialogRef } = useSelectedReport();
   const isMobileView = useIsMobileView();
 
   const activeTab: RequestsTab =
     searchParams.get("tab") === "returns" ? "returns" : "claims";
+  const query = searchParams.get("q") ?? "";
+  const statusFilter: ResolutionFilter =
+    searchParams.get("status") === "completed" ? "completed" : "active";
 
-  useEffect(() => {
-    const next = new URLSearchParams(searchParams);
-    if (query) next.set("q", query);
+  const setQuery = (nextQuery: string) => {
+    const next = new URLSearchParams(window.location.search);
+    if (nextQuery) next.set("q", nextQuery);
     else next.delete("q");
-    if (statusFilter !== "active") next.set("status", statusFilter);
-    else next.delete("status");
-    if (next.toString() === searchParams.toString()) return;
     setSearchParams(next, { replace: true });
-  }, [query, statusFilter, searchParams, setSearchParams]);
+  };
+
+  const setStatusFilter = (nextStatus: ResolutionFilter) => {
+    const next = new URLSearchParams(window.location.search);
+    if (nextStatus !== "active") next.set("status", nextStatus);
+    else next.delete("status");
+    setSearchParams(next, { replace: true });
+  };
 
   const claimsWorkflow = useFoundClaimsWorkflow();
   const returnsWorkflow = useAdminReturnsWorkflow();
@@ -67,8 +69,6 @@ export function ClaimsPage() {
   }
 
   const switchTab = (nextTab: RequestsTab) => {
-    setQuery("");
-    setStatusFilter("active");
     setSearchParams(nextTab === "returns" ? { tab: "returns" } : {}, {
       replace: true,
     });

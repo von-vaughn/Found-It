@@ -665,7 +665,8 @@ function RequestEditForm({
                       capture="environment"
                       className="sr-only"
                       disabled={isBusy}
-                      aria-label="Take a photo with your camera"
+                      aria-hidden="true"
+                      tabIndex={-1}
                       onChange={handleMobileCaptureChange}
                     />
                     <button
@@ -732,6 +733,7 @@ function RequestEditForm({
             <input
               id="edit-request-title-field"
               required
+              maxLength={100}
               className={inputClass}
               value={claimantTitle}
               onChange={(event) => setClaimantTitle(event.target.value)}
@@ -806,6 +808,7 @@ function RequestEditForm({
             <input
               id="edit-request-location"
               required
+              maxLength={500}
               className={inputClass}
               value={location}
               onChange={(event) => setLocation(event.target.value)}
@@ -846,6 +849,7 @@ function RequestEditForm({
           <textarea
             id="edit-request-description"
             rows={4}
+            maxLength={2000}
             className={textareaClass}
             value={details}
             onChange={(event) => setDetails(event.target.value)}
@@ -861,6 +865,7 @@ function RequestEditForm({
             id="edit-request-important-details"
             required
             rows={3}
+            maxLength={2000}
             className={textareaClass}
             value={importantDetails}
             onChange={(event) => setImportantDetails(event.target.value)}

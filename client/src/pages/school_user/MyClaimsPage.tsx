@@ -408,14 +408,16 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
                                     </div>
                                   </div>
 
-                                  <div className="mt-4">
-                                    <h4 className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
-                                      Description
-                                    </h4>
-                                    <p className="mt-1 text-sm leading-relaxed text-neutral-800 dark:text-neutral-200">
-                                      {claim.details}
-                                    </p>
-                                  </div>
+                                  {claim.details?.trim() && (
+                                    <div className="mt-4">
+                                      <h4 className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
+                                        Description
+                                      </h4>
+                                      <p className="mt-1 text-sm leading-relaxed text-neutral-800 dark:text-neutral-200">
+                                        {claim.details}
+                                      </p>
+                                    </div>
+                                  )}
 
                                   <dl className="mt-4 grid grid-cols-2 gap-px border-y border-neutral-200/80 bg-neutral-200/80 text-xs sm:grid-cols-3 dark:border-neutral-800 dark:bg-neutral-800">
                                     <div className="bg-white px-3 py-3 dark:bg-neutral-900">

@@ -36,7 +36,8 @@ interface WalkInReturnModalProps {
 
 type WalkInStep = "camera" | "details" | "confirmation";
 type CameraState = "starting" | "ready" | "error";
-type LookupState = "idle" | "checking" | "found" | "not_found";
+type LookupState = "idle" | "checking" | "found" | "not_found" | "error";
+const MIN_SCHOOL_ID_LENGTH = 5;
 
 const inputClass =
   "w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-100 px-3.5 py-3 text-sm transition-colors focus:border-neutral-400 focus:bg-white dark:focus:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 dark:focus-visible:ring-neutral-700";
@@ -85,11 +86,13 @@ export function WalkInReturnModal({
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [capturedFile, setCapturedFile] = useState<Blob | null>(null);
+  const [uploadedPhotoUrl, setUploadedPhotoUrl] = useState<string | null>(null);
   const [captureError, setCaptureError] = useState<string | null>(null);
 
   // Walk-in finder identity state (unified School ID lookup)
   const [schoolId, setSchoolId] = useState("");
   const [lookupState, setLookupState] = useState<LookupState>("idle");
+  const [lookupRetryKey, setLookupRetryKey] = useState(0);
   const [matchedUser, setMatchedUser] = useState<SchoolUserLookupMatch | null>(
     null,
   );
@@ -190,7 +193,7 @@ export function WalkInReturnModal({
   useEffect(() => {
     if (!open || step !== "details") return;
     const trimmed = schoolId.trim();
-    if (!trimmed) return;
+    if (trimmed.length < MIN_SCHOOL_ID_LENGTH) return;
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -217,7 +220,7 @@ export function WalkInReturnModal({
         })
         .catch(() => {
           if (!cancelled) {
-            setLookupState("not_found");
+            setLookupState("error");
             setMatchedUser(null);
           }
         });
@@ -227,7 +230,7 @@ export function WalkInReturnModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, step, schoolId]);
+  }, [open, step, schoolId, lookupRetryKey]);
 
   if (!open) return null;
 
@@ -257,6 +260,7 @@ export function WalkInReturnModal({
           return;
         }
         setCaptureError(null);
+        setUploadedPhotoUrl(null);
         setCapturedFile(blob);
         setCapturedPhoto(URL.createObjectURL(blob));
       },
@@ -276,6 +280,7 @@ export function WalkInReturnModal({
     }
     if (capturedPhoto) URL.revokeObjectURL(capturedPhoto);
     setCaptureError(null);
+    setUploadedPhotoUrl(null);
     setCapturedFile(file);
     setCapturedPhoto(URL.createObjectURL(file));
     event.target.value = "";
@@ -285,6 +290,7 @@ export function WalkInReturnModal({
     if (capturedPhoto) URL.revokeObjectURL(capturedPhoto);
     setCameraState("starting");
     setCameraError(null);
+    setUploadedPhotoUrl(null);
     setCapturedFile(null);
     setCapturedPhoto(null);
     setCaptureError(null);
@@ -301,8 +307,10 @@ export function WalkInReturnModal({
     const trimmedFirstName = firstName.trim();
     const trimmedLastName = lastName.trim();
 
-    if (trimmedSchoolId.length < 2) {
-      setFormError("Enter the finder's School ID.");
+    if (trimmedSchoolId.length < MIN_SCHOOL_ID_LENGTH) {
+      setFormError(
+        `School ID must be at least ${MIN_SCHOOL_ID_LENGTH} characters.`,
+      );
       return;
     }
     if (lookupState === "not_found") {
@@ -336,9 +344,12 @@ export function WalkInReturnModal({
 
     setIsSubmitting(true);
     try {
-      const evidence = capturedFile
-        ? [await uploadImage(capturedFile, "found-item.jpg")]
-        : [];
+      let photoUrl = uploadedPhotoUrl;
+      if (!photoUrl && capturedFile) {
+        photoUrl = await uploadImage(capturedFile, "found-item.jpg");
+        setUploadedPhotoUrl(photoUrl);
+      }
+      const evidence = photoUrl ? [photoUrl] : [];
 
       const commonPayload = {
         itemId,
@@ -388,8 +399,9 @@ export function WalkInReturnModal({
     }
   };
 
+  const trimmedSchoolId = schoolId.trim();
   const canSubmitDetails = Boolean(
-    schoolId.trim().length >= 2 &&
+    trimmedSchoolId.length >= MIN_SCHOOL_ID_LENGTH &&
       ((lookupState === "found" && matchedUser) ||
         (lookupState === "not_found" &&
           firstName.trim().length > 0 &&
@@ -485,7 +497,7 @@ export function WalkInReturnModal({
                 capture="environment"
                 onChange={handleNativeFileChange}
                 className="sr-only"
-                aria-label="Take a photo with your camera"
+                aria-hidden="true"
                 tabIndex={-1}
               />
               {capturedPhoto ? (
@@ -554,7 +566,7 @@ export function WalkInReturnModal({
                 accept="image/*"
                 onChange={handleNativeFileChange}
                 className="sr-only"
-                aria-label="Upload a photo of the found item"
+                aria-hidden="true"
                 tabIndex={-1}
               />
               <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-neutral-950">
@@ -679,13 +691,25 @@ export function WalkInReturnModal({
                     setSchoolId(value);
                     setFormError(null);
                     setMatchedUser(null);
-                    setLookupState(value.trim() ? "checking" : "idle");
+                    setFirstName("");
+                    setLastName("");
+                    setLookupState(
+                      value.trim().length >= MIN_SCHOOL_ID_LENGTH
+                        ? "checking"
+                        : "idle",
+                    );
                   }}
                   placeholder="e.g. 2021-00318"
                   autoComplete="off"
                   maxLength={30}
                   className={inputClass}
                 />
+                {trimmedSchoolId.length > 0 &&
+                  trimmedSchoolId.length < MIN_SCHOOL_ID_LENGTH && (
+                    <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                      School ID must be at least {MIN_SCHOOL_ID_LENGTH} characters.
+                    </p>
+                  )}
               </div>
 
               {lookupState === "checking" && (
@@ -696,6 +720,31 @@ export function WalkInReturnModal({
                   />
                   Checking School ID…
                 </p>
+              )}
+
+              {lookupState === "error" && (
+                <div
+                  role="alert"
+                  className="space-y-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+                >
+                  <span className="flex items-start gap-1.5">
+                    <AlertCircle
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    Could not verify School ID. Please check your connection and try again.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLookupState("checking");
+                      setLookupRetryKey((k) => k + 1);
+                    }}
+                    className="rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 dark:border-red-500/40 dark:bg-neutral-900 dark:text-red-300 dark:hover:bg-red-500/20"
+                  >
+                    Retry
+                  </button>
+                </div>
               )}
 
               {lookupState === "found" && matchedUser && (
@@ -809,6 +858,7 @@ export function WalkInReturnModal({
                 name="title"
                 type="text"
                 required
+                maxLength={100}
                 value={claimantTitle}
                 onChange={(event) => {
                   setClaimantTitle(event.target.value);
@@ -884,6 +934,7 @@ export function WalkInReturnModal({
                   name="location"
                   type="text"
                   required
+                  maxLength={500}
                   value={location}
                   onChange={(event) => {
                     setLocation(event.target.value);
@@ -921,6 +972,7 @@ export function WalkInReturnModal({
                 id="walkin-found-item-description"
                 name="description"
                 rows={3}
+                maxLength={2000}
                 value={description}
                 onChange={(event) => {
                   setDescription(event.target.value);
@@ -944,6 +996,7 @@ export function WalkInReturnModal({
                 name="importantDetails"
                 required
                 rows={3}
+                maxLength={2000}
                 value={importantDetails}
                 onChange={(event) => {
                   setImportantDetails(event.target.value);

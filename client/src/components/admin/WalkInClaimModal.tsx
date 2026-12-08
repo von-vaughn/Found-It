@@ -20,7 +20,8 @@ interface WalkInClaimModalProps {
   onSuccess: () => void;
 }
 
-type LookupState = "idle" | "checking" | "found" | "not_found";
+type LookupState = "idle" | "checking" | "found" | "not_found" | "error";
+const MIN_SCHOOL_ID_LENGTH = 5;
 
 export function WalkInClaimModal({
   open,
@@ -31,6 +32,7 @@ export function WalkInClaimModal({
 }: WalkInClaimModalProps) {
   const [schoolId, setSchoolId] = useState("");
   const [lookupState, setLookupState] = useState<LookupState>("idle");
+  const [lookupRetryKey, setLookupRetryKey] = useState(0);
   const [matchedUser, setMatchedUser] = useState<SchoolUserLookupMatch | null>(
     null,
   );
@@ -54,7 +56,7 @@ export function WalkInClaimModal({
   useEffect(() => {
     if (!open) return;
     const trimmed = schoolId.trim();
-    if (!trimmed) return;
+    if (trimmed.length < MIN_SCHOOL_ID_LENGTH) return;
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -81,7 +83,7 @@ export function WalkInClaimModal({
         })
         .catch(() => {
           if (!cancelled) {
-            setLookupState("not_found");
+            setLookupState("error");
             setMatchedUser(null);
           }
         });
@@ -91,7 +93,7 @@ export function WalkInClaimModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, schoolId]);
+  }, [open, schoolId, lookupRetryKey]);
 
   if (!open) return null;
 
@@ -100,7 +102,7 @@ export function WalkInClaimModal({
   const trimmedLastName = lastName.trim();
   const canSubmit =
     !createWalkInClaim.isPending &&
-    trimmedSchoolId.length >= 2 &&
+    trimmedSchoolId.length >= MIN_SCHOOL_ID_LENGTH &&
     ((lookupState === "found" && Boolean(matchedUser)) ||
       (lookupState === "not_found" &&
         trimmedFirstName.length > 0 &&
@@ -110,8 +112,8 @@ export function WalkInClaimModal({
     event.preventDefault();
     setError("");
 
-    if (trimmedSchoolId.length < 2) {
-      setError("Enter the claimant's School ID.");
+    if (trimmedSchoolId.length < MIN_SCHOOL_ID_LENGTH) {
+      setError(`School ID must be at least ${MIN_SCHOOL_ID_LENGTH} characters.`);
       return;
     }
 
@@ -225,12 +227,24 @@ export function WalkInClaimModal({
                   const next = event.target.value;
                   setSchoolId(next);
                   setMatchedUser(null);
-                  setLookupState(next.trim() ? "checking" : "idle");
+                  setFirstName("");
+                  setLastName("");
+                  setLookupState(
+                    next.trim().length >= MIN_SCHOOL_ID_LENGTH
+                      ? "checking"
+                      : "idle",
+                  );
                   setError("");
                 }}
                 placeholder="Enter student School ID (e.g., 2022-00412)"
                 className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-800"
               />
+              {trimmedSchoolId.length > 0 &&
+                trimmedSchoolId.length < MIN_SCHOOL_ID_LENGTH && (
+                  <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                    School ID must be at least {MIN_SCHOOL_ID_LENGTH} characters.
+                  </p>
+                )}
             </div>
 
             {lookupState === "checking" && (
@@ -241,6 +255,31 @@ export function WalkInClaimModal({
                 />
                 Checking School ID…
               </p>
+            )}
+
+            {lookupState === "error" && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+              >
+                <span className="flex items-start gap-1.5">
+                  <AlertCircle
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  Could not verify School ID. Please check your connection and try again.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLookupState("checking");
+                    setLookupRetryKey((k) => k + 1);
+                  }}
+                  className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 dark:border-red-500/40 dark:bg-neutral-900 dark:text-red-300 dark:hover:bg-red-500/20"
+                >
+                  Retry
+                </button>
+              </div>
             )}
 
             {lookupState === "found" && matchedUser && (
