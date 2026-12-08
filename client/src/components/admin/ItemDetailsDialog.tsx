@@ -147,7 +147,7 @@ export function ItemDetailsDialog({
       <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-start">
         <div className="min-w-0">
           {report.image && !imageFailed ? (
-            <div className="flex h-72 w-full items-center justify-center overflow-hidden rounded-lg bg-neutral-50 dark:bg-neutral-800">
+            <div className="flex h-80 sm:h-96 w-full items-center justify-center overflow-hidden rounded-lg bg-neutral-50 dark:bg-neutral-800">
               <img
                 src={report.image}
                 alt={report.title}
@@ -157,9 +157,9 @@ export function ItemDetailsDialog({
             </div>
           ) : (
             <NoItemImage
-              title="No item photo provided"
-              subtitle="This report did not include any photos of the item."
-              className="h-72 w-full"
+              title="No image attached"
+              subtitle="No photos were included with this report"
+              className="h-80 sm:h-96 w-full border-neutral-300/80 bg-neutral-200/70 dark:border-neutral-700 dark:bg-neutral-800"
             />
           )}
         </div>

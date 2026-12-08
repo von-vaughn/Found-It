@@ -120,6 +120,7 @@ export function ReturnsListPanel({
   toolbarFilter,
   headerAction,
   onSelectReturn,
+  onPreviewItem,
 }: {
   visibleRequests: ClaimRequest[];
   reports: AdminReport[];
@@ -129,6 +130,7 @@ export function ReturnsListPanel({
   toolbarFilter?: ReactNode;
   headerAction?: ReactNode;
   onSelectReturn: (id: string) => void;
+  onPreviewItem?: (report: AdminReport) => void;
 }) {
   const [page, setPage] = useState(1);
 
@@ -248,51 +250,70 @@ export function ReturnsListPanel({
                   .map((entry) => entry.claimant)
                   .filter((name, index, names) => names.indexOf(name) === index);
                 return (
-                  <div key={request.itemId}>
-                    <button
-                      type="button"
-                      onClick={() => onSelectReturn(request.id)}
-                      className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5192D] dark:hover:bg-neutral-800/40"
-                    >
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
-                        {preview ? (
-                          <img
-                            src={preview}
-                            alt={`${request.item} evidence`}
-                            loading="lazy"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <NoItemImage compact className="h-full w-full" />
-                        )}
-                      </div>
-                      <span className="min-w-0 flex-1">
+                  <div
+                    key={request.itemId}
+                    onClick={() => onSelectReturn(request.id)}
+                    className="flex w-full cursor-pointer items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800/40"
+                  >
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
+                      {preview ? (
+                        <img
+                          src={preview}
+                          alt={`${request.item} evidence`}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <NoItemImage compact className="h-full w-full" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      {lostReport && onPreviewItem ? (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onPreviewItem(lostReport);
+                          }}
+                          className="block max-w-full cursor-pointer truncate rounded text-left text-sm font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-100"
+                        >
+                          {request.item}
+                        </button>
+                      ) : (
                         <span className="block truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                           {request.item}
                         </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                          <span className="truncate">{finderNames.join(", ")}</span>
-                          {group.requests.length > 1 && (
-                            <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                              · {group.requests.length} requests
-                            </span>
-                          )}
-                          {group.isReturned && (
-                            <span className="font-medium text-teal-700 dark:text-teal-400">
-                              · Returned to owner
-                            </span>
-                          )}
-                        </span>
+                      )}
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                        <span className="truncate">{finderNames.join(", ")}</span>
+                        {group.requests.length > 1 && (
+                          <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                            · {group.requests.length} requests
+                          </span>
+                        )}
+                        {group.isReturned && (
+                          <span className="font-medium text-teal-700 dark:text-teal-400">
+                            · Returned to owner
+                          </span>
+                        )}
                       </span>
-                      <span className="flex shrink-0 items-center gap-3">
-                        <span className="hidden font-mono text-xs tabular-nums text-neutral-500 sm:block dark:text-neutral-400">
-                          {request.submitted}
-                        </span>
-                        <ChevronRight
-                          className="h-4 w-4 text-neutral-400 dark:text-neutral-500"
-                          aria-hidden="true"
-                        />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelectReturn(request.id);
+                      }}
+                      aria-label={`Review return requests for ${request.item}`}
+                      className="flex shrink-0 cursor-pointer items-center gap-3 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                    >
+                      <span className="hidden font-mono text-xs tabular-nums text-neutral-500 sm:block dark:text-neutral-400">
+                        {request.submitted}
                       </span>
+                      <ChevronRight
+                        className="h-4 w-4 text-neutral-400 dark:text-neutral-500"
+                        aria-hidden="true"
+                      />
                     </button>
                   </div>
                 );

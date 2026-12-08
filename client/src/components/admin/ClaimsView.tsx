@@ -106,6 +106,7 @@ export function ClaimsListPanel({
   toolbarFilter,
   headerAction,
   onSelectClaim,
+  onPreviewItem,
 }: {
   claims: ClaimRequest[];
   reports: AdminReport[];
@@ -115,6 +116,7 @@ export function ClaimsListPanel({
   toolbarFilter?: ReactNode;
   headerAction?: ReactNode;
   onSelectClaim: (id: string) => void;
+  onPreviewItem?: (report: AdminReport) => void;
 }) {
   const [page, setPage] = useState(1);
 
@@ -219,59 +221,79 @@ export function ClaimsListPanel({
             <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
               {pagedClaims.map((group) => {
                 const claim = group.representative;
-                const itemImage =
-                  reports.find((report) => report.id === claim.itemId)?.image ??
-                  "";
+                const itemReport = reports.find(
+                  (report) => report.id === claim.itemId,
+                );
+                const itemImage = itemReport?.image ?? "";
                 const claimantNames = group.claims
                   .map((request) => request.claimant)
                   .filter((name, index, names) => names.indexOf(name) === index);
 
                 return (
-                  <div key={claim.itemId}>
-                    <button
-                      type="button"
-                      onClick={() => onSelectClaim(claim.id)}
-                      className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5192D] dark:hover:bg-neutral-800/40"
-                    >
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
-                        {itemImage ? (
-                          <img
-                            src={itemImage}
-                            alt={`${claim.item} item`}
-                            loading="lazy"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <NoItemImage compact className="h-full w-full" />
-                        )}
-                      </div>
-                      <span className="min-w-0 flex-1">
+                  <div
+                    key={claim.itemId}
+                    onClick={() => onSelectClaim(claim.id)}
+                    className="flex w-full cursor-pointer items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800/40"
+                  >
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
+                      {itemImage ? (
+                        <img
+                          src={itemImage}
+                          alt={`${claim.item} item`}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <NoItemImage compact className="h-full w-full" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      {itemReport && onPreviewItem ? (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onPreviewItem(itemReport);
+                          }}
+                          className="block max-w-full cursor-pointer truncate rounded text-left text-sm font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-100"
+                        >
+                          {claim.item}
+                        </button>
+                      ) : (
                         <span className="block truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                           {claim.item}
                         </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                          <span className="truncate">{claimantNames.join(", ")}</span>
-                          {group.claims.length > 1 && (
-                            <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                              · {group.claims.length} requests
-                            </span>
-                          )}
-                          {group.isClaimed && (
-                            <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                              · Claimed
-                            </span>
-                          )}
-                        </span>
+                      )}
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                        <span className="truncate">{claimantNames.join(", ")}</span>
+                        {group.claims.length > 1 && (
+                          <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                            · {group.claims.length} requests
+                          </span>
+                        )}
+                        {group.isClaimed && (
+                          <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                            · Claimed
+                          </span>
+                        )}
                       </span>
-                      <span className="flex shrink-0 items-center gap-3">
-                        <span className="hidden font-mono text-xs tabular-nums text-neutral-500 sm:block dark:text-neutral-400">
-                          {claim.submitted}
-                        </span>
-                        <ChevronRight
-                          className="h-4 w-4 text-neutral-400 dark:text-neutral-500"
-                          aria-hidden="true"
-                        />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelectClaim(claim.id);
+                      }}
+                      aria-label={`Review claims for ${claim.item}`}
+                      className="flex shrink-0 cursor-pointer items-center gap-3 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                    >
+                      <span className="hidden font-mono text-xs tabular-nums text-neutral-500 sm:block dark:text-neutral-400">
+                        {claim.submitted}
                       </span>
+                      <ChevronRight
+                        className="h-4 w-4 text-neutral-400 dark:text-neutral-500"
+                        aria-hidden="true"
+                      />
                     </button>
                   </div>
                 );

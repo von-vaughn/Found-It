@@ -4,8 +4,10 @@ import { ScanLine } from "lucide-react";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { AdminQrScannerModal } from "@/components/admin/AdminQrScannerModal";
 import { ClaimsListPanel } from "@/components/admin/ClaimsView";
+import { ItemDetailsDialog } from "@/components/admin/ItemDetailsDialog";
 import { Panel } from "@/components/admin/Panel";
 import { ReturnsListPanel } from "@/components/admin/ReturnsView";
+import { useSelectedReport } from "@/components/admin/useSelectedReport";
 import { useIsMobileView } from "@/hooks/useIsMobileView";
 import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
@@ -25,6 +27,7 @@ export function ClaimsPage() {
     return raw === "active" || raw === "completed" ? raw : "all";
   });
   const [scannerOpen, setScannerOpen] = useState(false);
+  const { selectedReport, setSelectedReport, dialogRef } = useSelectedReport();
   const isMobileView = useIsMobileView();
 
   const activeTab: RequestsTab =
@@ -201,6 +204,7 @@ export function ClaimsPage() {
             toolbarFilter={typeSelect}
             headerAction={scanQrButton}
             onSelectClaim={handleSelectClaim}
+            onPreviewItem={setSelectedReport}
           />
           <LoadMoreButton
             hasMore={claimsWorkflow.hasMore}
@@ -220,6 +224,7 @@ export function ClaimsPage() {
             toolbarFilter={typeSelect}
             headerAction={scanQrButton}
             onSelectReturn={handleSelectReturn}
+            onPreviewItem={setSelectedReport}
           />
           <LoadMoreButton
             hasMore={returnsWorkflow.hasMore}
@@ -239,6 +244,11 @@ export function ClaimsPage() {
           }}
         />
       )}
+      <ItemDetailsDialog
+        report={selectedReport}
+        dialogRef={dialogRef}
+        onClose={() => setSelectedReport(null)}
+      />
     </AdminLayout>
   );
 }
