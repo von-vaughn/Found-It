@@ -5,7 +5,6 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Eye, EyeOff, KeyRound, RotateCcw, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
@@ -22,7 +21,6 @@ import { resolveSafeRedirect } from "./schoolUserGuard";
 type AuthMode = "signin" | "signup" | "forgot";
 type SignupScreen = "email" | "profile" | "verify";
 type ForgotScreen = "email" | "reset";
-type ScreenTransition = { direction: number; immediate: boolean };
 
 interface AuthModalProps {
   initialMode: AuthMode;
@@ -58,9 +56,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const [isResending, setIsResending] = useState(false);
   const [resetCode, setResetCode] = useState("");
   const [resetCountdown, setResetCountdown] = useState(0);
-  const [transitionDirection, setTransitionDirection] = useState<1 | -1>(1);
-  const [isSwitchingAuthMode, setIsSwitchingAuthMode] = useState(false);
-  const [skipScreenAnimation, setSkipScreenAnimation] = useState(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const firstNameInputRef = useRef<HTMLInputElement>(null);
   const schoolIdInputRef = useRef<HTMLInputElement>(null);
@@ -69,7 +64,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const reduceMotion = useReducedMotion();
   const {
     login,
     signup,
@@ -79,36 +73,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     pendingEmail,
     hasPendingRegistration,
   } = useAuth();
-
-  const screenKey =
-    mode === "signin"
-      ? "signin"
-      : mode === "forgot"
-        ? `forgot-${forgotScreen}`
-        : `signup-${signupScreen}`;
-  const screenOrder: Record<string, number> = {
-    signin: 0,
-    "forgot-email": 1,
-    "forgot-reset": 2,
-    "signup-email": 1,
-    "signup-profile": 2,
-    "signup-verify": 3,
-  };
-  const screenVariants = {
-    enter: ({ direction, immediate }: ScreenTransition) => ({
-      opacity: reduceMotion || immediate ? 1 : 0,
-      x: reduceMotion || immediate ? 0 : direction * 14,
-    }),
-    center: { opacity: 1, x: 0 },
-    exit: ({ direction, immediate }: ScreenTransition) => ({
-      opacity: reduceMotion || immediate ? 1 : 0,
-      x: reduceMotion || immediate ? 0 : direction * -14,
-    }),
-  };
-  const screenTransition = {
-    direction: transitionDirection,
-    immediate: isSwitchingAuthMode || skipScreenAnimation,
-  };
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -153,29 +117,13 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     ) {
       emailInputRef.current?.focus();
     } else if (mode === "signup" && signupScreen === "profile") {
-      firstNameInputRef.current?.focus();
+      schoolIdInputRef.current?.focus();
     } else if (mode === "signup" && signupScreen === "verify") {
       verificationInputRef.current?.focus();
     } else if (mode === "forgot" && forgotScreen === "reset") {
       resetCodeInputRef.current?.focus();
     }
   }, [mode, signupScreen, forgotScreen]);
-
-  const focusActiveField = () => {
-    if (
-      mode === "signin" ||
-      (mode === "signup" && signupScreen === "email") ||
-      (mode === "forgot" && forgotScreen === "email")
-    ) {
-      emailInputRef.current?.focus();
-    } else if (mode === "signup" && signupScreen === "profile") {
-      firstNameInputRef.current?.focus();
-    } else if (mode === "signup" && signupScreen === "verify") {
-      verificationInputRef.current?.focus();
-    } else {
-      resetCodeInputRef.current?.focus();
-    }
-  };
 
   useEffect(() => {
     if (signupScreen !== "verify" || verificationCountdown <= 0) return;
@@ -222,17 +170,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
   };
 
   const switchMode = (nextMode: AuthMode) => {
-    const nextKey =
-      nextMode === "signin"
-        ? "signin"
-        : nextMode === "forgot"
-          ? "forgot-email"
-          : "signup-email";
-    setIsSwitchingAuthMode(true);
-    setSkipScreenAnimation(false);
-    setTransitionDirection(
-      screenOrder[nextKey] > screenOrder[screenKey] ? 1 : -1,
-    );
     setMode(nextMode);
     setSignupScreen("email");
     setForgotScreen("email");
@@ -246,25 +183,10 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
   };
 
   const changeSignupScreen = (nextScreen: SignupScreen) => {
-    const nextKey = `signup-${nextScreen}`;
-    const shouldSkip =
-      (signupScreen === "email" && nextScreen === "profile") ||
-      (signupScreen === "profile" && nextScreen === "email");
-    setIsSwitchingAuthMode(false);
-    setSkipScreenAnimation(shouldSkip);
-    setTransitionDirection(
-      screenOrder[nextKey] > screenOrder[screenKey] ? 1 : -1,
-    );
     setSignupScreen(nextScreen);
   };
 
   const changeForgotScreen = (nextScreen: ForgotScreen) => {
-    const nextKey = `forgot-${nextScreen}`;
-    setIsSwitchingAuthMode(false);
-    setSkipScreenAnimation(false);
-    setTransitionDirection(
-      screenOrder[nextKey] > screenOrder[screenKey] ? 1 : -1,
-    );
     setForgotScreen(nextScreen);
   };
 
@@ -365,6 +287,21 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     if (isLoading) return;
     setError("");
 
+    const trimmedSchoolId = schoolId.trim();
+    if (!trimmedSchoolId) {
+      setError("Enter your school ID.");
+      schoolIdInputRef.current?.focus();
+      return;
+    }
+    if (
+      trimmedSchoolId.length < 3 ||
+      trimmedSchoolId.length > 30 ||
+      !/^[A-Za-z0-9-]+$/.test(trimmedSchoolId)
+    ) {
+      setError("Enter a valid school ID (3–30 letters, numbers, or hyphens).");
+      schoolIdInputRef.current?.focus();
+      return;
+    }
     const trimmedFirst = firstName.trim();
     const trimmedMiddle = middleInitial.trim().toUpperCase();
     const trimmedLast = lastName.trim();
@@ -380,21 +317,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     }
     if (!trimmedLast) {
       setError("Enter your last name.");
-      return;
-    }
-    const trimmedSchoolId = schoolId.trim();
-    if (!trimmedSchoolId) {
-      setError("Enter your school ID.");
-      schoolIdInputRef.current?.focus();
-      return;
-    }
-    if (
-      trimmedSchoolId.length < 3 ||
-      trimmedSchoolId.length > 30 ||
-      !/^[A-Za-z0-9-]+$/.test(trimmedSchoolId)
-    ) {
-      setError("Enter a valid school ID (3–30 letters, numbers, or hyphens).");
-      schoolIdInputRef.current?.focus();
       return;
     }
     if (password.length < 8 || new TextEncoder().encode(password).length > 72) {
@@ -543,9 +465,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
         otp: resetCode,
         newPassword: password,
       });
-      setIsSwitchingAuthMode(true);
-      setSkipScreenAnimation(false);
-      setTransitionDirection(-1);
       setMode("signin");
       setForgotScreen("email");
       setResetCode("");
@@ -604,34 +523,18 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
             : "Verify your email";
 
   return (
-    <motion.div
+    <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-neutral-950/50 backdrop-blur-[2px] sm:items-center sm:bg-neutral-950/45 sm:px-4 sm:py-6 sm:dark:bg-black/65"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: reduceMotion ? 0 : 0.18 }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <motion.div
+      <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        layout={!isSwitchingAuthMode && !skipScreenAnimation}
         className="relative flex max-h-[92dvh] w-full flex-col overflow-y-auto overscroll-contain rounded-t-3xl border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl dark:border-neutral-800 dark:bg-neutral-900 sm:my-auto sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:max-w-md sm:rounded-3xl sm:border sm:p-8 sm:pb-8"
-        initial={reduceMotion ? false : { opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={reduceMotion ? undefined : { opacity: 0, y: 40 }}
-        transition={{
-          duration: reduceMotion ? 0 : 0.22,
-          ease: "easeOut",
-          layout:
-            reduceMotion || isSwitchingAuthMode || skipScreenAnimation
-              ? { duration: 0 }
-              : { duration: 0.32, ease: [0.16, 1, 0.3, 1] },
-        }}
         onKeyDown={handleDialogKeyDown}
       >
         <div
@@ -684,31 +587,12 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
         </header>
 
         <div className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-0 sm:pb-0">
-          <AnimatePresence
-            mode={
-              isSwitchingAuthMode || skipScreenAnimation
-                ? undefined
-                : "popLayout"
-            }
-            initial={false}
-            custom={screenTransition}
-            onExitComplete={focusActiveField}
-          >
-            {mode === "signin" ? (
-              <motion.form
+          {mode === "signin" ? (
+              <form
                 key="signin"
                 className="mt-6 flex flex-col gap-4"
                 noValidate
                 onSubmit={handleSignIn}
-                custom={screenTransition}
-                variants={screenVariants}
-                initial={isSwitchingAuthMode ? false : "enter"}
-                animate="center"
-                exit="exit"
-                transition={{
-                  duration: reduceMotion || isSwitchingAuthMode ? 0 : 0.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
               >
                 {notice && (
                   <p
@@ -838,22 +722,13 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     Sign Up
                   </button>
                 </p>
-              </motion.form>
+              </form>
             ) : mode === "forgot" && forgotScreen === "email" ? (
-              <motion.form
+              <form
                 key="forgot-email"
                 className="mt-6 flex flex-col gap-4"
                 noValidate
                 onSubmit={handleForgotEmailSubmit}
-                custom={screenTransition}
-                variants={screenVariants}
-                initial={isSwitchingAuthMode ? false : "enter"}
-                animate="center"
-                exit="exit"
-                transition={{
-                  duration: reduceMotion || isSwitchingAuthMode ? 0 : 0.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
               >
                 <label
                   className="block text-sm font-semibold text-neutral-800 dark:text-neutral-200"
@@ -907,22 +782,13 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     Sign In
                   </button>
                 </p>
-              </motion.form>
+              </form>
             ) : mode === "forgot" ? (
-              <motion.form
+              <form
                 key="forgot-reset"
                 className="mt-6 flex flex-col gap-4"
                 noValidate
                 onSubmit={handleResetPassword}
-                custom={screenTransition}
-                variants={screenVariants}
-                initial={isSwitchingAuthMode ? false : "enter"}
-                animate="center"
-                exit="exit"
-                transition={{
-                  duration: reduceMotion || isSwitchingAuthMode ? 0 : 0.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
               >
                 <input
                   type="email"
@@ -1067,27 +933,13 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                         : "Resend code"}
                   </button>
                 </div>
-              </motion.form>
+              </form>
             ) : signupScreen === "email" ? (
-              <motion.form
+              <form
                 key="signup-email"
                 className="mt-6 flex flex-col gap-4"
                 noValidate
                 onSubmit={handleContinue}
-                custom={screenTransition}
-                variants={screenVariants}
-                initial={
-                  isSwitchingAuthMode || skipScreenAnimation ? false : "enter"
-                }
-                animate="center"
-                exit="exit"
-                transition={{
-                  duration:
-                    reduceMotion || isSwitchingAuthMode || skipScreenAnimation
-                      ? 0
-                      : 0.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
               >
                 {hasPendingRegistration && pendingEmail && (
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/70 px-3.5 py-2.5 text-xs">
@@ -1162,27 +1014,13 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     Sign In
                   </button>
                 </p>
-              </motion.form>
+              </form>
             ) : signupScreen === "profile" ? (
-              <motion.form
+              <form
                 key="signup-profile"
                 className="mt-6 flex flex-col gap-4"
                 noValidate
                 onSubmit={handleCreateAccount}
-                custom={screenTransition}
-                variants={screenVariants}
-                initial={
-                  isSwitchingAuthMode || skipScreenAnimation ? false : "enter"
-                }
-                animate="center"
-                exit="exit"
-                transition={{
-                  duration:
-                    reduceMotion || isSwitchingAuthMode || skipScreenAnimation
-                      ? 0
-                      : 0.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
               >
                 <input
                   type="email"
@@ -1211,6 +1049,38 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   >
                     Change
                   </button>
+                </div>
+
+                <div>
+                  <label
+                    className="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-neutral-200"
+                    htmlFor="modal-school-id"
+                  >
+                    School ID <span className="text-[#E5192D]">*</span>
+                  </label>
+                  <input
+                    ref={schoolIdInputRef}
+                    id="modal-school-id"
+                    type="text"
+                    placeholder="e.g. 2021-00318"
+                    value={schoolId}
+                    onChange={(event) => {
+                      setSchoolId(event.target.value);
+                      setError("");
+                    }}
+                    required
+                    maxLength={30}
+                    aria-invalid={error.toLowerCase().includes("school id")}
+                    className="h-12 w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-4 text-base text-neutral-900 dark:text-neutral-100 outline-none transition placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:border-[#E5192D] focus:ring-2 focus:ring-red-100 dark:focus:ring-red-500/25"
+                  />
+                  {error.toLowerCase().includes("school id") && (
+                    <p
+                      role="alert"
+                      className="mt-1.5 text-sm font-medium text-red-700 dark:text-red-400"
+                    >
+                      {error}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
@@ -1304,38 +1174,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                 <div>
                   <label
                     className="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-neutral-200"
-                    htmlFor="modal-school-id"
-                  >
-                    School ID <span className="text-[#E5192D]">*</span>
-                  </label>
-                  <input
-                    ref={schoolIdInputRef}
-                    id="modal-school-id"
-                    type="text"
-                    placeholder="e.g. 2021-00318"
-                    value={schoolId}
-                    onChange={(event) => {
-                      setSchoolId(event.target.value);
-                      setError("");
-                    }}
-                    required
-                    maxLength={30}
-                    aria-invalid={error.toLowerCase().includes("school id")}
-                    className="h-12 w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-4 text-base text-neutral-900 dark:text-neutral-100 outline-none transition placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:border-[#E5192D] focus:ring-2 focus:ring-red-100 dark:focus:ring-red-500/25"
-                  />
-                  {error.toLowerCase().includes("school id") && (
-                    <p
-                      role="alert"
-                      className="mt-1.5 text-sm font-medium text-red-700 dark:text-red-400"
-                    >
-                      {error}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    className="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-neutral-200"
                     htmlFor="modal-signup-password"
                   >
                     Password
@@ -1410,22 +1248,13 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     Sign In
                   </button>
                 </p>
-              </motion.form>
+              </form>
             ) : (
-              <motion.form
+              <form
                 key="signup-verify"
                 className="mt-6 flex flex-col gap-5"
                 noValidate
                 onSubmit={handleVerifyEmail}
-                custom={screenTransition}
-                variants={screenVariants}
-                initial={isSwitchingAuthMode ? false : "enter"}
-                animate="center"
-                exit="exit"
-                transition={{
-                  duration: reduceMotion || isSwitchingAuthMode ? 0 : 0.2,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
               >
                 <div className="flex items-center justify-between rounded-xl bg-neutral-50 dark:bg-neutral-800/70 px-4 py-3">
                   <div className="min-w-0">
@@ -1519,12 +1348,11 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                         : "Resend code"}
                   </button>
                 </div>
-              </motion.form>
-            )}
-          </AnimatePresence>
+              </form>
+          )}
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 }
 

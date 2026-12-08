@@ -224,7 +224,7 @@ export function ItemDetailsDialog({
               Building
             </dt>
             <dd className="mt-1 font-semibold text-neutral-800 dark:text-neutral-200">
-              {report.building}
+              {report.buildingName || "Not specified"}
             </dd>
           </div>
           <div>
@@ -287,11 +287,6 @@ export function ItemDetailsDialog({
                 }
               />
             </dd>
-            {!isUnlocked("item", report.id) && (
-              <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-                Viewing this detail is recorded in the admin audit logs.
-              </p>
-            )}
           </div>
           {report.resolvedBy &&
             (report.status === "Claimed" || report.status === "Returned") && (
@@ -445,9 +440,11 @@ export function ItemDetailsDialog({
               </button>
               <button
                 type="button"
-                disabled={isDeleting}
+                disabled={isDeleting || !deleteReason.trim()}
                 onClick={handleConfirmDelete}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+                className={`inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-60 ${
+                  isDeleting ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
+                }`}
               >
                 {isDeleting ? (
                   <>

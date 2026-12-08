@@ -372,15 +372,13 @@ export const Navbar: React.FC = () => {
         )}
       </AnimatePresence>
     </header>
-    <AnimatePresence>
-      {authModalMode && (
-        <AuthModal
-          key={authModalMode}
-          initialMode={authModalMode}
-          onClose={() => setAuthModalMode(null)}
-        />
-      )}
-    </AnimatePresence>
+    {authModalMode && (
+      <AuthModal
+        key={authModalMode}
+        initialMode={authModalMode}
+        onClose={() => setAuthModalMode(null)}
+      />
+    )}
     </>
   );
 };

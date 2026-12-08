@@ -427,24 +427,54 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
           </button>
           <div className="flex items-center gap-2">
             {isOwnItem ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/dashboard/items/${item.id}/edit`)}
-                  aria-label="Edit this report"
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 cursor-pointer"
-                >
-                  <Pencil className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteClick}
-                  aria-label="Delete this report"
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-[#B42332] transition-colors hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-[#9F1424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </>
+              (() => {
+                const isResolvedItem = Boolean(
+                  serverItem?.isClaimed ||
+                    serverItem?.isReturned ||
+                    serverItem?.hasApprovedRequest ||
+                    item.isClaimed ||
+                    item.isReturned,
+                );
+                const isPendingLocked = Boolean(serverItem?.hasPendingRequest);
+                const isEditLocked =
+                  isResolvedItem ||
+                  (user?.role === "school_user" && isPendingLocked);
+                const isDeleteLocked = isResolvedItem || isPendingLocked;
+                const editLockTitle = isResolvedItem
+                  ? "This report can no longer be edited because it already has an approved or completed request."
+                  : isEditLocked
+                    ? "Cannot edit a report while there are pending requests on it."
+                    : "Edit this report";
+                const deleteLockTitle = isResolvedItem
+                  ? "This report can no longer be deleted because it already has an approved or completed request."
+                  : isDeleteLocked
+                    ? "Cannot delete a report while there are pending requests on it."
+                    : "Delete this report";
+                return (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isEditLocked}
+                      title={editLockTitle}
+                      onClick={() => navigate(`/dashboard/items/${item.id}/edit`)}
+                      aria-label="Edit this report"
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeleteLocked}
+                      title={deleteLockTitle}
+                      onClick={handleDeleteClick}
+                      aria-label="Delete this report"
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-[#B42332] transition-colors hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-[#9F1424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </>
+                );
+              })()
             ) : item.hasReported ? (
               <button
                 type="button"

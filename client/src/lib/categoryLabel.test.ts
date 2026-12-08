@@ -18,3 +18,9 @@ test("formatCategoryLabel appends trimmed customCategory only for Other categori
   assert.equal(formatCategoryLabel("electronics", "Ignored"), "Electronics");
   assert.equal(formatCategoryLabel("wallets-purses"), "Wallet");
 });
+
+test("formatCategoryLabel preserves hyphens and casing on custom display names while formatting slugs", () => {
+  assert.equal(formatCategoryLabel("E-Books"), "E-Books");
+  assert.equal(formatCategoryLabel("[AUDIT-E2E] Temp Cat"), "[AUDIT-E2E] Temp Cat");
+  assert.equal(formatCategoryLabel("lab-equipment"), "Lab Equipment");
+});

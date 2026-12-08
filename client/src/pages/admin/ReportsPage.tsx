@@ -107,6 +107,19 @@ export function ReportsPage() {
     [categories],
   );
   const reports = useMemo(() => items.map(serverItemToAdminReport), [items]);
+
+  const linkedItemId = searchParams.get("item");
+  useEffect(() => {
+    if (!linkedItemId || reports.length === 0) return;
+    const match = reports.find((report) => report.id === linkedItemId);
+    if (match) {
+      setSelectedReport(match);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("item");
+    setSearchParams(next, { replace: true });
+  }, [linkedItemId, reports, searchParams, setSearchParams, setSelectedReport]);
+
   const deleteItem = useDeleteItem();
   const updateOsaReceipt = useUpdateOsaReceipt();
 

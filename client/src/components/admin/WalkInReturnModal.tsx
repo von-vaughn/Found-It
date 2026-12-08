@@ -453,7 +453,7 @@ export function WalkInReturnModal({
           }
         }
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-0 text-left text-neutral-900 dark:text-neutral-100 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-xs"
+      className="m-auto w-[calc(100%-2rem)] max-w-4xl overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-0 text-left text-neutral-900 dark:text-neutral-100 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-xs"
     >
       <header
         className={`flex items-center justify-between gap-4 px-5 sm:px-6 ${

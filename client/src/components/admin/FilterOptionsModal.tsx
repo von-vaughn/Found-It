@@ -424,6 +424,7 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
           <div className="min-w-0">
             {activeKind === "category" ? (
             <div
+              key="category"
               role="tabpanel"
               id="filter-options-category-panel"
               aria-labelledby="filter-options-category-tab"
@@ -478,6 +479,7 @@ export function FilterOptionsModal({ open, onClose }: FilterOptionsModalProps) {
             </div>
             ) : (
             <div
+              key="building"
               role="tabpanel"
               id="filter-options-building-panel"
               aria-labelledby="filter-options-building-tab"

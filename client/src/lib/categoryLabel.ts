@@ -26,9 +26,12 @@ export function formatCategoryLabel(
   name: string,
   customCategory?: string | null,
 ): string {
+  const isSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);
   const base =
     ITEM_CATEGORY_LABELS[name] ??
-    name.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+    (isSlug
+      ? name.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : name);
   const trimmedCustom = customCategory?.trim();
   if (trimmedCustom && isOtherCategory(name)) {
     return `${base} (${trimmedCustom})`;

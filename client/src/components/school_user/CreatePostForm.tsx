@@ -143,16 +143,16 @@ function stopCameraStream(stream: MediaStream | null): void {
 function getCameraErrorMessage(error: unknown): string {
   if (error instanceof DOMException) {
     if (error.name === "NotAllowedError" || error.name === "SecurityError") {
-      return "Camera access was denied. Allow camera access in your browser settings, then try again.";
+      return "Camera access was denied. Allow camera access in your browser settings, use a device with a camera, or surrender the item directly at the OSA office.";
     }
     if (error.name === "NotFoundError" || error.name === "OverconstrainedError") {
-      return "No camera was found on this device.";
+      return "No camera was found on this device. Use a device with a camera or surrender the item directly at the OSA office.";
     }
     if (error.name === "NotReadableError") {
       return "The camera is already in use by another app. Close it and try again.";
     }
   }
-  return "The camera could not be started. Check your camera connection and try again.";
+  return "The camera could not be started. Check your camera connection, use another device with a camera, or surrender the item directly at the OSA office.";
 }
 
 function getPublishErrorMessage(error: unknown): string {
@@ -1623,7 +1623,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                       maxLength={150}
                       value={walkInOwnerContact}
                       onChange={(e) => setWalkInOwnerContact(e.target.value)}
-                      placeholder="name@wmsu.edu.ph or 0917 123 4567"
+                      placeholder="Enter your email or phone number"
                       className={inputClass}
                       {...errorProps("report-walkin-owner-contact")}
                     />
