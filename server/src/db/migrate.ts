@@ -216,6 +216,11 @@ export async function migrate(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_request_item_id ON request(item_id);
     CREATE INDEX IF NOT EXISTS idx_request_user_id ON request(user_id);
     CREATE INDEX IF NOT EXISTS idx_notification_user_id ON notification(user_id);
+    CREATE INDEX IF NOT EXISTS idx_notification_user_created_id
+      ON notification(user_id, created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_notification_user_unread
+      ON notification(user_id)
+      WHERE is_read = FALSE;
     CREATE INDEX IF NOT EXISTS idx_item_flag_item_id ON item_flag(item_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_item_flag_open_unique
       ON item_flag(item_id, reporter_id)

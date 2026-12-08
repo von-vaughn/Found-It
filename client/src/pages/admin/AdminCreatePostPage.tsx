@@ -4,7 +4,6 @@ import { UnsavedChangesDialog } from "@/components/UnsavedChangesGuard";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { CreatePostForm } from "@/components/school_user/CreatePostForm";
 import { paths } from "@/routes/paths";
-import { AdminLayout } from "./AdminLayout";
 
 export function AdminCreatePostPage() {
   const navigate = useNavigate();
@@ -13,7 +12,7 @@ export function AdminCreatePostPage() {
     useUnsavedChangesGuard(hasUnsavedChanges);
 
   return (
-    <AdminLayout activeSection="post">
+    <>
       <CreatePostForm
         active
         onAddItem={() => {}}
@@ -27,6 +26,6 @@ export function AdminCreatePostPage() {
         postedAsStaff
       />
       <UnsavedChangesDialog blocker={blocker} />
-    </AdminLayout>
+    </>
   );
 }

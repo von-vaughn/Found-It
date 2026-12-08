@@ -4,7 +4,6 @@ import { ClaimDetailPanel } from "@/components/admin/ClaimsView";
 import { useAdminClaimById } from "@/hooks/useClaims";
 import { toClaimRequest } from "@/lib/claimAdapter";
 import { paths } from "@/routes/paths";
-import { AdminLayout } from "./AdminLayout";
 import { useFoundClaimsWorkflow } from "./useFoundClaimsWorkflow";
 
 export function ClaimDetailPage() {
@@ -70,18 +69,18 @@ export function ClaimDetailPage() {
 
   if (isLoading || (!listClaim && singleClaimQuery.isLoading)) {
     return (
-      <AdminLayout activeSection="claims">
+      <>
         {backButton}
         <p className="px-5 py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
           Loading claim request…
         </p>
-      </AdminLayout>
+      </>
     );
   }
 
   if (isError || (!listClaim && singleClaimQuery.isError && !isSingleNotFound)) {
     return (
-      <AdminLayout activeSection="claims">
+      <>
         {backButton}
         <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-5 py-10">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -98,25 +97,25 @@ export function ClaimDetailPage() {
             Retry
           </button>
         </div>
-      </AdminLayout>
+      </>
     );
   }
 
   if (!selectedClaim) {
     return (
-      <AdminLayout activeSection="claims">
+      <>
         {backButton}
         <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-5 py-10 text-center">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             Claim request not found.
           </p>
         </div>
-      </AdminLayout>
+      </>
     );
   }
 
   return (
-    <AdminLayout activeSection="claims">
+    <>
       {backButton}
       <ClaimDetailPanel
         claim={selectedClaim}
@@ -130,6 +129,6 @@ export function ClaimDetailPage() {
         isRemindingFinder={isRemindingFinder}
         plainDetails
       />
-    </AdminLayout>
+    </>
   );
 }

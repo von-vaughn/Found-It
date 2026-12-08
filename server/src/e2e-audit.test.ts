@@ -1153,7 +1153,8 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
     );
     assert.equal(cancelToPending.status, 400);
 
-    // Rejecting an approved return (without reason) succeeds and auto-publishes it
+    // Rejecting an approved return (without reason) succeeds without auto-publishing;
+    // staff can explicitly publish the rejected return as a public found item.
     const rejectApproved = await api<{
       returnRequest: {
         status: string;
@@ -1167,8 +1168,16 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
     assert.equal(rejectApproved.status, 200);
     assert.equal(rejectApproved.data.returnRequest.status, 'rejected');
     assert.equal(rejectApproved.data.returnRequest.approvalInstructions, null);
-    const rejectedAutoPubId = rejectApproved.data.returnRequest.publishedItemId;
-    assert.ok(rejectedAutoPubId, 'Expected rejecting an approved return to auto-publish a found item');
+    assert.equal(rejectApproved.data.returnRequest.publishedItemId, null);
+
+    const manualPublishApprovedReject = await api<{ itemId: string }>(
+      'POST',
+      `/api/returns/admin/${approvedRejectReturnId}/publish`,
+      { token: adminAuth.token },
+    );
+    assert.equal(manualPublishApprovedReject.status, 201);
+    const rejectedAutoPubId = manualPublishApprovedReject.data.itemId;
+    assert.ok(rejectedAutoPubId, 'Expected publishing a rejected return to create a found item');
     createdItemIds.push(rejectedAutoPubId);
 
     const rejectedAutoPubDetail = await api<{
@@ -2041,7 +2050,15 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
     });
     assert.equal(rejectGuestReturn.status, 200);
     assert.equal(rejectGuestReturn.data.returnRequest.status, 'rejected');
-    const publishedFoundId = rejectGuestReturn.data.returnRequest.publishedItemId;
+    assert.equal(rejectGuestReturn.data.returnRequest.publishedItemId, null);
+
+    const publishGuestReturn = await api<{ itemId: string }>(
+      'POST',
+      `/api/returns/admin/${guestReturn3.data.returnRequest.id}/publish`,
+      { token: superAuth.token },
+    );
+    assert.equal(publishGuestReturn.status, 201);
+    const publishedFoundId = publishGuestReturn.data.itemId;
     assert.ok(publishedFoundId);
     createdItemIds.push(publishedFoundId);
 

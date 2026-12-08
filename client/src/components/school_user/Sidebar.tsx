@@ -33,6 +33,7 @@ import {
   useInfiniteNotifications,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
+  useNotificationSummary,
 } from "@/hooks/useNotifications";
 import {
   formatNotificationTime,
@@ -252,7 +253,16 @@ export const Sidebar: FC<SidebarProps> = ({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationsPanelRef = useRef<HTMLElement>(null);
   const notificationsButtonRef = useRef<HTMLButtonElement>(null);
-  const { notifications, unreadCount } = useInfiniteNotifications(100);
+  const { unreadCount: summaryUnreadCount } = useNotificationSummary();
+  const {
+    notifications,
+    unreadCount: listUnreadCount,
+    isLoading: isLoadingNotifications,
+  } = useInfiniteNotifications(100, { enabled: notificationsOpen });
+  const unreadCount =
+    notificationsOpen && !isLoadingNotifications
+      ? listUnreadCount
+      : summaryUnreadCount;
   const deleteReadNotifications = useDeleteReadNotifications();
   const deleteNotification = useDeleteNotification();
   const markAllNotificationsRead = useMarkAllNotificationsRead();
@@ -707,11 +717,15 @@ export const Sidebar: FC<SidebarProps> = ({
                     </button>
                   </div>
                 ))}
-                {notifications.length === 0 && (
+                {isLoadingNotifications && notifications.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
+                    Loading notifications…
+                  </p>
+                ) : notifications.length === 0 ? (
                   <p className="px-5 py-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                     You’re all caught up.
                   </p>
-                )}
+                ) : null}
               </div>
           </aside>
         </>

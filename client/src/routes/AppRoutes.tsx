@@ -6,7 +6,6 @@ import { getPublicRoutes } from "./publicRoutes";
 import { getDashboardRoutes } from "./dashboardRoutes";
 import { getAdminRoutes } from "./adminRoutes";
 import type { ItemFilters } from "@/components/school_user/itemFilters";
-import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useCreateClaim, useMyClaims } from "@/hooks/useClaims";
 import { useMyReturns } from "@/hooks/useReturns";
 import { toClaimRequests, toFoundReportClaims } from "@/lib/claimAdapter";
@@ -64,23 +63,9 @@ export function AppRoutes({
     onSubmitClaim: handleSubmitClaim,
     filters,
     onFiltersChange,
-  }).map((route) => ({
-    ...route,
-    element: (
-      <ProtectedRoute allowedRoles={["school_user", "staff", "admin"]}>
-        {route.element}
-      </ProtectedRoute>
-    ),
-  }));
+  });
 
-  const adminRoutes = getAdminRoutes().map((route) => ({
-    ...route,
-    element: (
-      <ProtectedRoute allowedRoles={["staff", "admin"]}>
-        {route.element}
-      </ProtectedRoute>
-    ),
-  }));
+  const adminRoutes = getAdminRoutes();
 
   return useRoutes([
     ...publicRoutes,

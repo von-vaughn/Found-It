@@ -282,7 +282,7 @@ describe('Audit Fixes Regression Suite', () => {
     assert.equal(missingEntity.status, 404);
   });
 
-  it('clears suspension when promoting suspended staff to admin (#30)', async () => {
+  it('blocks promoting suspended staff until suspension is lifted (#30)', async () => {
     const admin1 = await login(ADMIN1_EMAIL);
     const staffId = createdUserIds[2];
 
@@ -291,6 +291,23 @@ describe('Audit Fixes Regression Suite', () => {
       body: { suspended: true, durationDays: 7, reason: 'Audit test suspension' },
     });
     assert.equal(suspend.status, 200);
+
+    const promoteWhileSuspended = await api<{ message: string }>(
+      'PATCH',
+      `/api/users/${staffId}/role`,
+      {
+        token: admin1.token,
+        body: { role: 'admin' },
+      },
+    );
+    assert.equal(promoteWhileSuspended.status, 400);
+    assert.match(promoteWhileSuspended.data.message, /suspended accounts cannot be promoted/i);
+
+    const lift = await api('PATCH', `/api/users/${staffId}/suspend`, {
+      token: admin1.token,
+      body: { suspended: false },
+    });
+    assert.equal(lift.status, 200);
 
     const promote = await api<{ user: { suspendedUntil: string | null } }>(
       'PATCH',

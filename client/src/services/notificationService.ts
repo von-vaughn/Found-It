@@ -57,6 +57,22 @@ export interface ListNotificationsPageResult {
   hasMore: boolean;
 }
 
+export interface NotificationSummary {
+  unreadCount: number;
+  latestNotificationId: string | null;
+}
+
+/** GET /api/notifications/unread-count — lightweight unread count + latest ID for the signed-in user. */
+export async function getNotificationSummary(): Promise<NotificationSummary> {
+  const { data } = await api.get<NotificationSummary>(
+    "/notifications/unread-count",
+  );
+  return {
+    unreadCount: data.unreadCount,
+    latestNotificationId: data.latestNotificationId ?? null,
+  };
+}
+
 /** GET /api/notifications — paginated notifications for the signed-in user. */
 export async function listNotificationsPage(params?: {
   limit?: number;

@@ -1,5 +1,6 @@
 import type { RouteObject } from "react-router-dom";
 import { Navigate } from "react-router-dom";
+import { AdminLayout } from "@/pages/admin/AdminLayout";
 import { OverviewPage } from "@/pages/admin/OverviewPage";
 import { ReportsPage } from "@/pages/admin/ReportsPage";
 import { ReportedItemsPage } from "@/pages/admin/ReportedItemsPage";
@@ -15,66 +16,52 @@ import { paths } from "./paths";
 
 export function getAdminRoutes(): RouteObject[] {
   return [
-    { path: paths.admin, element: <OverviewPage /> },
     {
-      path: paths.adminItems,
-      element: <ReportsPage />,
-    },
-    {
-      path: paths.adminItemsNew,
-      element: <AdminCreatePostPage />,
-    },
-    {
-      path: paths.adminReported,
-      element: <ReportedItemsPage />,
-    },
-    {
-      path: paths.adminReportedDetail,
-      element: <ReportedItemsPage />,
-    },
-    { path: paths.adminLost, element: <Navigate to={paths.adminItems} replace /> },
-    { path: paths.adminFound, element: <Navigate to={paths.adminItems} replace /> },
-    {
-      path: paths.adminClaims,
-      element: <ClaimsPage />,
-    },
-    {
-      path: paths.adminClaimDetail,
-      element: <ClaimDetailPage />,
-    },
-    {
-      path: paths.adminReturns,
-      element: <Navigate to={`${paths.adminClaims}?tab=returns`} replace />,
-    },
-    {
-      path: paths.adminReturnDetail,
-      element: <ReturnItemDetailPage />,
-    },
-    {
-      path: paths.adminWalkIn,
-      element: <WalkInPage />,
-    },
-    {
-      // User management is admin only; staff bounce back to the dashboard.
-      path: paths.adminUsers,
+      path: paths.admin,
       element: (
-        <ProtectedRoute allowedRoles={["admin"]}>
-          <UsersPage />
+        <ProtectedRoute allowedRoles={["staff", "admin"]}>
+          <AdminLayout />
         </ProtectedRoute>
       ),
-    },
-    {
-      path: paths.adminFilterOptions,
-      element: <Navigate to={paths.adminItems} replace />,
-    },
-    {
-      // Audit logs are admin only; staff bounce back to the dashboard.
-      path: paths.adminAudit,
-      element: (
-        <ProtectedRoute allowedRoles={["admin"]}>
-          <AuditLogsPage />
-        </ProtectedRoute>
-      ),
+      children: [
+        { index: true, element: <OverviewPage /> },
+        { path: "items", element: <ReportsPage /> },
+        { path: "items/new", element: <AdminCreatePostPage /> },
+        { path: "reported", element: <ReportedItemsPage /> },
+        { path: "reported/:itemId", element: <ReportedItemsPage /> },
+        { path: "lost", element: <Navigate to={paths.adminItems} replace /> },
+        { path: "found", element: <Navigate to={paths.adminItems} replace /> },
+        { path: "claims", element: <ClaimsPage /> },
+        { path: "claims/:claimId", element: <ClaimDetailPage /> },
+        {
+          path: "returns",
+          element: <Navigate to={`${paths.adminClaims}?tab=returns`} replace />,
+        },
+        { path: "returns/:returnId", element: <ReturnItemDetailPage /> },
+        { path: "walk-in", element: <WalkInPage /> },
+        {
+          // User management is admin only; staff bounce back to the dashboard.
+          path: "users",
+          element: (
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <UsersPage />
+            </ProtectedRoute>
+          ),
+        },
+        {
+          path: "filter-options",
+          element: <Navigate to={paths.adminItems} replace />,
+        },
+        {
+          // Audit logs are admin only; staff bounce back to the dashboard.
+          path: "audit",
+          element: (
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AuditLogsPage />
+            </ProtectedRoute>
+          ),
+        },
+      ],
     },
   ];
 }

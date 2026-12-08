@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import toast from "react-hot-toast";
 import { Header } from "@/components/school_user/Header";
-import { Sidebar } from "@/components/school_user/Sidebar";
 import {
   useDeleteNotification,
   useDeleteReadNotifications,
@@ -89,16 +88,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
-      <Sidebar
-        activeTab="notifications"
-        onTabChange={(tab) => {
-          if (tab === "home") navigate("/dashboard");
-          if (tab === "claims") navigate("/dashboard/claims");
-        }}
-        onOpenCreateModal={() => navigate("/dashboard/create")}
-      />
-
+    <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="hidden md:block">
           <Header

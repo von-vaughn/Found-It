@@ -1,4 +1,6 @@
 import type { RouteObject } from "react-router-dom";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { DashboardLayout } from "@/pages/school_user/DashboardLayout";
 import { DashboardPage } from "@/pages/school_user/DashboardPage";
 import { CreatePostPage } from "@/pages/school_user/CreatePostPage";
 import { NotificationsPage } from "@/pages/school_user/NotificationsPage";
@@ -34,99 +36,109 @@ export function getDashboardRoutes({
     {
       path: paths.dashboard,
       element: (
-        <DashboardPage
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
+        <ProtectedRoute allowedRoles={["school_user", "staff", "admin"]}>
+          <DashboardLayout />
+        </ProtectedRoute>
       ),
-    },
-    {
-      path: paths.dashboardFilters,
-      element: (
-        <FiltersPage
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ),
-    },
-    {
-      path: paths.dashboardCreate,
-      element: (
-        <CreatePostPage
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ),
-    },
-    {
-      path: paths.dashboardNotifications,
-      element: (
-        <NotificationsPage
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ),
-    },
-    {
-      path: paths.dashboardItem,
-      element: (
-        <ItemDetailPage
-          onSubmitClaim={onSubmitClaim}
-          submittedClaims={submittedClaims}
-          foundReports={foundReports}
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ),
-    },
-    {
-      path: paths.dashboardItemEdit,
-      element: (
-        <CreatePostPage
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ),
-    },
-    {
-      path: paths.dashboardFoundReport,
-      element: (
-        <FoundReportPage
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ),
-    },
-    {
-      path: paths.dashboardClaim,
-      element: (
-        <ClaimPage
-          submittedClaims={submittedClaims}
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-          onSubmitClaim={onSubmitClaim}
-        />
-      ),
-    },
-    {
-      path: paths.dashboardProfile,
-      element: (
-        <ProfilePage
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ),
-    },
-    {
-      path: paths.dashboardClaims,
-      element: (
-        <MyClaimsPage
-          submittedClaims={submittedClaims}
-          foundReports={foundReports}
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ),
+      children: [
+        {
+          index: true,
+          element: (
+            <DashboardPage
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+        {
+          path: "filters",
+          element: (
+            <FiltersPage
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+        {
+          path: "create",
+          element: (
+            <CreatePostPage
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+        {
+          path: "notifications",
+          element: (
+            <NotificationsPage
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+        {
+          path: "items/:id",
+          element: (
+            <ItemDetailPage
+              onSubmitClaim={onSubmitClaim}
+              submittedClaims={submittedClaims}
+              foundReports={foundReports}
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+        {
+          path: "items/:id/edit",
+          element: (
+            <CreatePostPage
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+        {
+          path: "items/:id/found-report",
+          element: (
+            <FoundReportPage
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+        {
+          path: "items/:id/claim",
+          element: (
+            <ClaimPage
+              submittedClaims={submittedClaims}
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+              onSubmitClaim={onSubmitClaim}
+            />
+          ),
+        },
+        {
+          path: "profile",
+          element: (
+            <ProfilePage
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+        {
+          path: "claims",
+          element: (
+            <MyClaimsPage
+              submittedClaims={submittedClaims}
+              foundReports={foundReports}
+              filters={filters}
+              onFiltersChange={onFiltersChange}
+            />
+          ),
+        },
+      ],
     },
   ];
 }

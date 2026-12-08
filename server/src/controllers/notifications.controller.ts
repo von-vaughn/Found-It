@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import {
+  getNotificationSummaryForUser,
   listNotificationsPageForUser,
   markAllNotificationsRead,
   markNotificationRead,
@@ -10,6 +11,14 @@ import {
 import { parsePagination } from "../validation/pagination";
 
 const notificationIdSchema = z.string().uuid();
+
+export async function getMyUnreadNotificationCount(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const summary = await getNotificationSummaryForUser(req.user!.sub);
+  res.json(summary);
+}
 
 export async function getMyNotifications(
   req: Request,

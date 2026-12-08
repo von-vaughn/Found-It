@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getMyNotifications,
+  getMyUnreadNotificationCount,
   markAllMyNotificationsRead,
   markMyNotificationRead,
   deleteMyNotification,
@@ -12,6 +13,7 @@ const router = Router();
 
 router.use(authenticate);
 router.get("/", getMyNotifications);
+router.get("/unread-count", getMyUnreadNotificationCount);
 router.patch("/read-all", markAllMyNotificationsRead);
 router.patch("/:id/read", markMyNotificationRead);
 router.delete("/read", deleteMyReadNotifications);

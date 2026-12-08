@@ -14,7 +14,6 @@ import { useAdminClaims } from "@/hooks/useClaims";
 import { useAdminReturns } from "@/hooks/useReturns";
 import { useItems } from "@/hooks/useItems";
 import { paths } from "@/routes/paths";
-import { AdminLayout } from "./AdminLayout";
 
 type WalkInTab = "claims" | "returns";
 const WALKIN_PAGE_SIZE = 12;
@@ -178,7 +177,7 @@ export function WalkInPage() {
   const rangeEnd = Math.min(safePage * WALKIN_PAGE_SIZE, filteredList.length);
 
   return (
-    <AdminLayout activeSection="walkin">
+    <>
       <div className="space-y-4">
         <FadeIn key={activeTab} y={6} duration={0.25}>
           <Panel
@@ -456,6 +455,6 @@ export function WalkInPage() {
           onClose={() => setSelectedReport(null)}
         />
       )}
-    </AdminLayout>
+    </>
   );
 }

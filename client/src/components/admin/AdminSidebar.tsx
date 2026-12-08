@@ -54,6 +54,8 @@ interface AdminSidebarProps<TSection extends string> {
   onMarkAllRead: () => void;
   isMarkingAllRead?: boolean;
   isClearingAllRead?: boolean;
+  isLoadingNotifications?: boolean;
+  onNotificationsOpenChange?: (open: boolean) => void;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
 }
@@ -227,6 +229,8 @@ export function AdminSidebar<TSection extends string>({
   onMarkAllRead,
   isMarkingAllRead = false,
   isClearingAllRead = false,
+  isLoadingNotifications = false,
+  onNotificationsOpenChange,
   mobileOpen = false,
   onMobileClose = () => {},
 }: AdminSidebarProps<TSection>) {
@@ -281,6 +285,10 @@ export function AdminSidebar<TSection extends string>({
     document.body.classList.toggle("notifications-open", notificationsOpen);
     return () => document.body.classList.remove("notifications-open");
   }, [notificationsOpen]);
+
+  useEffect(() => {
+    onNotificationsOpenChange?.(notificationsOpen);
+  }, [notificationsOpen, onNotificationsOpenChange]);
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -788,11 +796,15 @@ export function AdminSidebar<TSection extends string>({
                   </button>
                 </div>
               ))}
-              {notifications.length === 0 && (
+              {isLoadingNotifications && notifications.length === 0 ? (
+                <p className="px-5 py-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
+                  Loading notifications…
+                </p>
+              ) : notifications.length === 0 ? (
                 <p className="px-5 py-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                   You’re all caught up.
                 </p>
-              )}
+              ) : null}
             </div>
           </motion.aside>
         )}

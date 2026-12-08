@@ -5,7 +5,6 @@ import { DatePickerField } from "@/components/DatePickerField";
 import { Panel, PanelSearchInput } from "@/components/admin/Panel";
 import { ReviewPager } from "@/components/admin/ReviewLayout";
 import { localTodayDate } from "@/lib/date";
-import { AdminLayout } from "./AdminLayout";
 import { roleLabel } from "./AdminAccountsManager";
 import {
   actionLabel,
@@ -228,7 +227,7 @@ export function AuditLogsPage() {
     : null;
 
   return (
-    <AdminLayout activeSection="audit">
+    <>
       <Panel
         ariaLabel="Audit trail"
         className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
@@ -587,6 +586,6 @@ export function AuditLogsPage() {
           </div>
         </dialog>
       )}
-    </AdminLayout>
+    </>
   );
 }

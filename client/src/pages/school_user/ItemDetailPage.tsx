@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Flag,
@@ -8,7 +8,6 @@ import {
   Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { Sidebar } from "@/components/school_user/Sidebar";
 import { ItemCard } from "@/components/school_user/ItemCard";
 import { FadeIn } from "@/components/FadeIn";
 import { StaggerGrid, StaggerItem } from "@/components/StaggerGridItem";
@@ -71,14 +70,6 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
 }) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
-  const locationState = location.state as { from?: string } | null;
-  const sidebarActiveTab =
-    locationState?.from === "/dashboard/profile"
-      ? "profile"
-      : locationState?.from === "/dashboard/claims"
-        ? "claims"
-        : "home";
   const { user } = useAuth();
   const items = EMPTY_ITEMS;
 
@@ -312,15 +303,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
 
   if (isItemLoading && !item) {
     return (
-      <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex flex-col font-open-sans text-neutral-900 dark:text-neutral-100">
-        <Sidebar
-          activeTab={sidebarActiveTab}
-          onTabChange={(tab) => {
-            if (tab === "claims") navigate("/dashboard/claims");
-            else navigate("/dashboard");
-          }}
-          onOpenCreateModal={() => navigate("/dashboard/create")}
-        />
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex-1 flex items-center justify-center p-8">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 border-t-[#E5192D]" />
@@ -332,15 +315,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
 
   if (!item) {
     return (
-      <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex flex-col font-open-sans text-neutral-900 dark:text-neutral-100">
-        <Sidebar
-          activeTab={sidebarActiveTab}
-          onTabChange={(tab) => {
-            if (tab === "claims") navigate("/dashboard/claims");
-            else navigate("/dashboard");
-          }}
-          onOpenCreateModal={() => navigate("/dashboard/create")}
-        />
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-w-0 flex-1 flex-col">
           <div
             className="min-w-0 w-full flex-1"
@@ -395,21 +370,13 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
     galleryImages[selectedImageIndex] ?? galleryImages[0] ?? "";
 
   return (
-    <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex flex-col font-open-sans text-neutral-900 dark:text-neutral-100 selection:bg-[#E5192D] selection:text-white">
+    <div className="flex min-w-0 flex-1 flex-col">
       <a
         href="#item-detail-main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-20 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-neutral-900 focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-white"
       >
         Skip to item details
       </a>
-      <Sidebar
-        activeTab={sidebarActiveTab}
-        onTabChange={(tab) => {
-            if (tab === "claims") navigate("/dashboard/claims");
-            else navigate("/dashboard");
-          }}
-        onOpenCreateModal={() => navigate("/dashboard/create")}
-      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex-1 min-w-0 w-full max-w-7xl mx-auto bg-[#f7f7f8] dark:bg-neutral-950 px-4 sm:px-6 lg:px-8">

@@ -12,7 +12,6 @@ import {
 import toast from "react-hot-toast";
 import { Header } from "@/components/school_user/Header";
 import { PickupQrCard } from "@/components/school_user/PickupQrCard";
-import { Sidebar } from "@/components/school_user/Sidebar";
 import {
   RequestEditDialog,
   type EditableRequestPayload,
@@ -243,16 +242,7 @@ export const MyClaimsPage: React.FC<MyClaimsPageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] dark:bg-neutral-950 font-open-sans text-neutral-900 dark:text-neutral-100 selection:bg-[#E5192D] selection:text-white">
-      <Sidebar
-        activeTab="claims"
-        onTabChange={(tab) => {
-          if (tab === "home") navigate("/dashboard");
-          if (tab === "claims") navigate("/dashboard/claims");
-        }}
-        onOpenCreateModal={() => navigate("/dashboard/create")}
-      />
-
+    <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
           searchQuery={searchQuery}

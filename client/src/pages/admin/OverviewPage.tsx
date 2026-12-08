@@ -8,7 +8,6 @@ import { useAdminClaims } from "@/hooks/useClaims";
 import { useAdminReturns } from "@/hooks/useReturns";
 import { toClaimRequests, toFoundReportClaims } from "@/lib/claimAdapter";
 import { paths } from "@/routes/paths";
-import { AdminLayout } from "./AdminLayout";
 import { adminSectionPaths } from "./sectionPaths";
 
 export function OverviewPage() {
@@ -63,7 +62,7 @@ export function OverviewPage() {
   };
 
   return (
-    <AdminLayout activeSection="overview">
+    <>
       {isLoading ? (
         <div className="flex min-h-[320px] items-center justify-center rounded-xl border border-neutral-200 bg-white px-6 py-12 dark:border-neutral-800 dark:bg-neutral-900">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -91,6 +90,6 @@ export function OverviewPage() {
           onNavigate={handleNavigate}
         />
       )}
-    </AdminLayout>
+    </>
   );
 }

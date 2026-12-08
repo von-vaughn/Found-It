@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { FoundReportFlow, type FoundFlowStep } from "@/components/school_user/FoundReportFlow";
 import { Header } from "@/components/school_user/Header";
-import { Sidebar } from "@/components/school_user/Sidebar";
 import {
   countActiveFilters,
   defaultFilters,
@@ -62,17 +61,7 @@ export const FoundReportPage: React.FC<FoundReportPageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
-      <Sidebar
-        activeTab="home"
-        hideMobileNav
-        onTabChange={(tab) => {
-          if (tab === "home") navigate("/dashboard");
-          if (tab === "claims") navigate("/dashboard/claims");
-        }}
-        onOpenCreateModal={() => navigate("/dashboard/create")}
-      />
-
+    <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="hidden md:block">
           <Header

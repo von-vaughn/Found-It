@@ -14,7 +14,6 @@ import {
   useFlaggedItems,
 } from "@/hooks/useItems";
 import { paths } from "@/routes/paths";
-import { AdminLayout } from "./AdminLayout";
 
 export function ReportedItemsPage() {
   const navigate = useNavigate();
@@ -157,7 +156,7 @@ export function ReportedItemsPage() {
     );
 
     return (
-      <AdminLayout activeSection="reported">
+      <>
         {backButton}
         {isLoading ? (
           <p className="px-5 py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
@@ -202,12 +201,12 @@ export function ReportedItemsPage() {
             isDeletingReport={deleteItem.isPending}
           />
         )}
-      </AdminLayout>
+      </>
     );
   }
 
   return (
-    <AdminLayout activeSection="reported">
+    <>
       {isLoading ? (
         <ReportedItemsSkeleton />
       ) : isError ? (
@@ -242,6 +241,6 @@ export function ReportedItemsPage() {
           onBrowseAllItems={() => navigate(paths.adminItems)}
         />
       )}
-    </AdminLayout>
+    </>
   );
 }

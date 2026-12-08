@@ -27,7 +27,6 @@ import {
 import { itemKeys } from "@/hooks/useItems";
 import { claimKeys } from "@/hooks/useClaims";
 import { returnKeys } from "@/hooks/useReturns";
-import { AdminLayout } from "./AdminLayout";
 import { roleLabel } from "./AdminAccountsManager";
 
 const PAGE_SIZE = 10;
@@ -570,7 +569,7 @@ export function UsersPage() {
   ]);
 
   return (
-    <AdminLayout activeSection="users">
+    <>
       {usersQuery.isPending ? (
         <Panel
           ariaLabel="User Management"
@@ -1165,6 +1164,6 @@ export function UsersPage() {
         onCancel={() => setSuspendTarget(null)}
         onConfirm={handleConfirmSuspend}
       />
-    </AdminLayout>
+    </>
   );
 }

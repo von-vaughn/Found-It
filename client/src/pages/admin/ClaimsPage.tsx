@@ -9,7 +9,6 @@ import { ReturnsListPanel } from "@/components/admin/ReturnsView";
 import { useSelectedReport } from "@/components/admin/useSelectedReport";
 import { useIsMobileView } from "@/hooks/useIsMobileView";
 import { paths } from "@/routes/paths";
-import { AdminLayout } from "./AdminLayout";
 import { useAdminReturnsWorkflow } from "./useAdminReturnsWorkflow";
 import { useFoundClaimsWorkflow } from "./useFoundClaimsWorkflow";
 
@@ -150,7 +149,7 @@ export function ClaimsPage() {
   );
 
   return (
-    <AdminLayout activeSection="claims">
+    <>
       {isLoading ? (
         <Panel
           ariaLabel={activeTab === "claims" ? "Claim requests" : "Return requests"}
@@ -228,6 +227,6 @@ export function ClaimsPage() {
         dialogRef={dialogRef}
         onClose={() => setSelectedReport(null)}
       />
-    </AdminLayout>
+    </>
   );
 }

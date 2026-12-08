@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import type React from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Menu } from "lucide-react";
 import toast from "react-hot-toast";
 import { FadeIn } from "@/components/FadeIn";
@@ -17,6 +16,7 @@ import {
   useInfiniteNotifications,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
+  useNotificationSummary,
 } from "@/hooks/useNotifications";
 import {
   formatNotificationTime,
@@ -25,17 +25,26 @@ import {
 import { paths } from "@/routes/paths";
 import { adminSectionPaths } from "./sectionPaths";
 
-interface AdminLayoutProps {
-  activeSection: AdminSection;
-  children: React.ReactNode;
+function resolveAdminSection(pathname: string): AdminSection {
+  if (pathname === paths.adminItemsNew) return "post";
+  if (pathname.startsWith(paths.adminItems)) return "items";
+  if (pathname.startsWith(paths.adminReported)) return "reported";
+  if (
+    pathname.startsWith(paths.adminClaims) ||
+    pathname.startsWith(paths.adminReturns)
+  ) {
+    return "claims";
+  }
+  if (pathname.startsWith(paths.adminWalkIn)) return "walkin";
+  if (pathname.startsWith(paths.adminUsers)) return "users";
+  if (pathname.startsWith(paths.adminAudit)) return "audit";
+  return "overview";
 }
 
-export function AdminLayout({
-  activeSection,
-  children,
-}: AdminLayoutProps) {
+export function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const activeSection = resolveAdminSection(location.pathname);
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   // Store the path the drawer was opened on so any navigation closes it
@@ -47,8 +56,17 @@ export function AdminLayout({
     [location.pathname],
   );
   const closeMobileNav = useCallback(() => setMobileNavPath(null), []);
-  const { notifications: serverNotifications, unreadCount } =
-    useInfiniteNotifications(100);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const { unreadCount: summaryUnreadCount } = useNotificationSummary();
+  const {
+    notifications: serverNotifications,
+    unreadCount: listUnreadCount,
+    isLoading: isLoadingNotifications,
+  } = useInfiniteNotifications(100, { enabled: notificationsOpen });
+  const unreadCount =
+    notificationsOpen && !isLoadingNotifications
+      ? listUnreadCount
+      : summaryUnreadCount;
   const deleteReadNotifications = useDeleteReadNotifications();
   const deleteNotification = useDeleteNotification();
   const markNotificationRead = useMarkNotificationRead();
@@ -138,6 +156,8 @@ export function AdminLayout({
         }
         isMarkingAllRead={markAllNotificationsRead.isPending}
         isClearingAllRead={deleteReadNotifications.isPending}
+        isLoadingNotifications={isLoadingNotifications}
+        onNotificationsOpenChange={setNotificationsOpen}
       />
 
       <div
@@ -191,7 +211,7 @@ export function AdminLayout({
           </a>
 
           <FadeIn key={activeSection} y={8} duration={0.3} delay={0}>
-            {children}
+            <Outlet />
           </FadeIn>
         </main>
       </div>

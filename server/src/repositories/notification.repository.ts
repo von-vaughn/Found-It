@@ -357,27 +357,63 @@ export async function createClaimedNotifications(
   );
 }
 
+export interface NotificationSummary {
+  unreadCount: number;
+  latestNotificationId: string | null;
+}
+
+export async function getNotificationSummaryForUser(
+  userId: string,
+): Promise<NotificationSummary> {
+  const { rows } = await pool.query<{
+    unread_count: number;
+    latest_id: string | null;
+  }>(
+    `SELECT
+       (SELECT COUNT(*)::int
+        FROM notification
+        WHERE user_id = $1 AND is_read = FALSE) AS unread_count,
+       (SELECT id
+        FROM notification
+        WHERE user_id = $1
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1) AS latest_id`,
+    [userId],
+  );
+  return {
+    unreadCount: rows[0]?.unread_count ?? 0,
+    latestNotificationId: rows[0]?.latest_id ?? null,
+  };
+}
+
 export async function listNotificationsPageForUser(
   userId: string,
   pagination: { limit: number; offset: number } = { limit: 100, offset: 0 },
 ): Promise<{ notifications: Notification[]; hasMore: boolean; unreadCount: number }> {
-  const [listResult, unreadResult] = await Promise.all([
-    pool.query<NotificationRow>(
-      `SELECT id, item_id, request_id, kind, event, title, message,
-              is_read, created_at
-       FROM notification
-       WHERE user_id = $1
-       ORDER BY created_at DESC, id DESC
-       LIMIT $2 OFFSET $3`,
-      [userId, pagination.limit + 1, pagination.offset],
-    ),
-    pool.query<{ count: number }>(
-      `SELECT COUNT(*)::int AS count
-       FROM notification
-       WHERE user_id = $1 AND is_read = FALSE`,
-      [userId],
-    ),
-  ]);
+  const listResult = await pool.query<NotificationRow>(
+    `SELECT id, item_id, request_id, kind, event, title, message,
+            is_read, created_at
+     FROM notification
+     WHERE user_id = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2 OFFSET $3`,
+    [userId, pagination.limit + 1, pagination.offset],
+  );
+
+  if (pagination.offset === 0 && listResult.rows.length === 0) {
+    return {
+      notifications: [],
+      hasMore: false,
+      unreadCount: 0,
+    };
+  }
+
+  const unreadResult = await pool.query<{ count: number }>(
+    `SELECT COUNT(*)::int AS count
+     FROM notification
+     WHERE user_id = $1 AND is_read = FALSE`,
+    [userId],
+  );
   const hasMore = listResult.rows.length > pagination.limit;
   const pageRows = hasMore
     ? listResult.rows.slice(0, pagination.limit)

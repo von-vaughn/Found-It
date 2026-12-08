@@ -9,7 +9,6 @@ import { FadeIn } from "@/components/FadeIn";
 import { SwitchViewConfirmModal } from "@/components/SwitchViewConfirmModal";
 import { Header } from "@/components/school_user/Header";
 import { ItemCard } from "@/components/school_user/ItemCard";
-import { Sidebar } from "@/components/school_user/Sidebar";
 import { StaggerGrid, StaggerItem } from "@/components/StaggerGridItem";
 import { useAuth } from "@/context/useAuth";
 import { EMPTY_ITEMS } from "@/data/mockItems";
@@ -175,16 +174,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
-      <Sidebar
-        activeTab="profile"
-        onTabChange={(tab) => {
-          if (tab === "home") navigate("/dashboard");
-          if (tab === "claims") navigate("/dashboard/claims");
-        }}
-        onOpenCreateModal={() => navigate("/dashboard/create")}
-      />
-
+    <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="hidden md:block sticky top-20 z-30">
           <Header

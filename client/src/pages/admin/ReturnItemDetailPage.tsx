@@ -4,7 +4,6 @@ import { ReturnDetailPanel } from "@/components/admin/ReturnsView";
 import { useAdminReturnById } from "@/hooks/useReturns";
 import { toFoundReportClaim } from "@/lib/claimAdapter";
 import { paths } from "@/routes/paths";
-import { AdminLayout } from "./AdminLayout";
 import { useAdminReturnsWorkflow } from "./useAdminReturnsWorkflow";
 
 export function ReturnItemDetailPage() {
@@ -79,18 +78,18 @@ export function ReturnItemDetailPage() {
 
   if (isLoading || (!listRequest && singleReturnQuery.isLoading)) {
     return (
-      <AdminLayout activeSection="claims">
+      <>
         {backButton}
         <p className="px-5 py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
           Loading return request…
         </p>
-      </AdminLayout>
+      </>
     );
   }
 
   if (isError || (!listRequest && singleReturnQuery.isError && !isSingleNotFound)) {
     return (
-      <AdminLayout activeSection="claims">
+      <>
         {backButton}
         <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-5 py-10">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -107,25 +106,25 @@ export function ReturnItemDetailPage() {
             Retry
           </button>
         </div>
-      </AdminLayout>
+      </>
     );
   }
 
   if (!selectedRequest) {
     return (
-      <AdminLayout activeSection="claims">
+      <>
         {backButton}
         <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-5 py-10 text-center">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             Return request not found.
           </p>
         </div>
-      </AdminLayout>
+      </>
     );
   }
 
   return (
-    <AdminLayout activeSection="claims">
+    <>
       {backButton}
       <ReturnDetailPanel
         request={selectedRequest}
@@ -154,6 +153,6 @@ export function ReturnItemDetailPage() {
         isRemindingFinder={isRemindingFinder}
         remindingReturnId={remindingReturnId}
       />
-    </AdminLayout>
+    </>
   );
 }

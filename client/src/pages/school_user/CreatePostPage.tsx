@@ -13,7 +13,6 @@ import {
 import { FadeIn } from "@/components/FadeIn";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesGuard";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
-import { Sidebar } from "@/components/school_user/Sidebar";
 import type { ItemFilters } from "@/components/school_user/itemFilters";
 import { useAuth } from "@/context/useAuth";
 import { useItemDetail } from "@/hooks/useItems";
@@ -95,16 +94,7 @@ export const CreatePostPage: React.FC<CreatePostPageProps> = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
-      <Sidebar
-        activeTab="create"
-        onTabChange={(tab) => {
-          if (tab === "home") navigate("/dashboard");
-          if (tab === "claims") navigate("/dashboard/claims");
-        }}
-        onOpenCreateModal={() => navigate("/dashboard/create")}
-      />
-
+    <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
         <main
           className={`mx-auto w-full max-w-7xl flex-1 bg-[#f7f7f8] px-4 sm:px-6 lg:px-8 dark:bg-neutral-950 ${

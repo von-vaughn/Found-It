@@ -11,7 +11,6 @@ import React, {
 } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { Driver } from "driver.js";
-import { Sidebar } from "@/components/school_user/Sidebar";
 import { Header } from "@/components/school_user/Header";
 import { startSchoolUserTour } from "@/components/school_user/schoolUserTour";
 import { ItemCard } from "@/components/school_user/ItemCard";
@@ -50,7 +49,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       : EMPTY_ITEMS;
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeNavTab, setActiveNavTab] = useState<string>("home");
+  const activeNavTab = "home";
   const [selectedCategory, setSelectedCategory] = useState<string>(
     () => searchParams.get("category") ?? "all",
   );
@@ -261,20 +260,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const activeFilterCount = countActiveFilters(filters);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f8] dark:bg-neutral-950 flex flex-col selection:bg-[#E5192D] selection:text-white font-open-sans text-neutral-900 dark:text-neutral-100">
-      {/* Top navigation */}
-      <Sidebar
-        activeTab={activeNavTab}
-        onTabChange={(tab) => {
-          if (tab === "claims") {
-            navigate("/dashboard/claims");
-            return;
-          }
-          setActiveNavTab(tab);
-        }}
-        onOpenCreateModal={() => navigate("/dashboard/create")}
-      />
-
+    <div className="flex min-w-0 flex-1 flex-col">
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Header */}

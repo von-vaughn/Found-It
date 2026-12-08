@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { FilterPaletteBody } from "@/components/FilterPaletteBody";
 import { Header } from "@/components/school_user/Header";
-import { Sidebar } from "@/components/school_user/Sidebar";
 import {
   applyAdvancedFilters,
   countActiveFilters,
@@ -53,16 +52,7 @@ export const FiltersPage: React.FC<FiltersPageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] font-open-sans text-neutral-900 selection:bg-[#E5192D] selection:text-white dark:bg-neutral-950 dark:text-neutral-100">
-      <Sidebar
-        activeTab="home"
-        onTabChange={(tab) => {
-          if (tab === "home") navigate("/dashboard");
-          if (tab === "claims") navigate("/dashboard/claims");
-        }}
-        onOpenCreateModal={() => navigate("/dashboard/create")}
-      />
-
+    <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="hidden md:block">
           <Header

@@ -15,7 +15,6 @@ import { useBuildings } from "@/hooks/useBuildings";
 import { formatCategoryLabel, useCategories } from "@/hooks/useCategories";
 import { localTodayDate } from "@/lib/date";
 import { paths } from "@/routes/paths";
-import { AdminLayout } from "./AdminLayout";
 import { useSelectedReport } from "@/components/admin/useSelectedReport";
 import {
   useDeleteItem,
@@ -296,7 +295,7 @@ export function ReportsPage() {
   };
 
   return (
-    <AdminLayout activeSection="items">
+    <>
       <Panel
         ariaLabel="Item reports"
         className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col overflow-hidden sm:h-[calc(100dvh-4rem)]"
@@ -502,6 +501,6 @@ export function ReportsPage() {
         open={filterOptionsOpen}
         onClose={() => setFilterOptionsOpen(false)}
       />
-    </AdminLayout>
+    </>
   );
 }

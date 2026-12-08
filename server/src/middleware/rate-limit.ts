@@ -1,6 +1,28 @@
 import type { Request } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { env } from '../config/env';
+import { verifyAccessToken } from '../utils/jwt';
+
+/**
+ * Keys authenticated API traffic by verified user ID so students sharing a
+ * campus Wi-Fi NAT IP do not exhaust each other's rate-limit quota. Falls back
+ * to client IP for unauthenticated or invalid-token requests.
+ */
+export function keyByUserOrIp(req: Request): string {
+  const header = req.headers.authorization;
+  if (header?.startsWith('Bearer ')) {
+    const token = header.slice(7);
+    try {
+      const payload = verifyAccessToken(token);
+      if (payload.sub) {
+        return `user:${payload.sub}`;
+      }
+    } catch {
+      // Invalid or expired token — fall back to IP-based limiting.
+    }
+  }
+  return `ip:${ipKeyGenerator(req.ip ?? '')}`;
+}
 
 /**
  * Keys auth rate limits by IP + normalized email when an email is in the body,
@@ -17,6 +39,7 @@ function keyByIpAndEmail(req: Request): string {
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: env.NODE_ENV === 'production' ? 2000 : 10000,
+  keyGenerator: keyByUserOrIp,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip: (req: Request) =>
@@ -65,6 +88,7 @@ export const registerLimiter = rateLimit({
 export const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: env.NODE_ENV === 'production' ? 60 : 1000,
+  keyGenerator: keyByUserOrIp,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { message: 'Too many image uploads. Please try again later.' },
