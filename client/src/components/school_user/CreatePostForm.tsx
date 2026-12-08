@@ -69,6 +69,7 @@ interface CreatePostFormProps {
 }
 
 const DEFAULT_DESCRIPTION_PLACEHOLDER = "No additional description provided.";
+const MIN_SCHOOL_ID_LENGTH = 5;
 
 function isValidEmailOrPhone(value: string): boolean {
   const trimmed = value.trim();
@@ -222,12 +223,16 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
   const lostUrlsRef = useRef<string[]>([]);
   const [photoRequiredError, setPhotoRequiredError] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [touchedFields, setTouchedFields] = useState<
+    Partial<Record<FieldId, boolean>>
+  >({});
 
   // Staff/Admin Lost item owner attribution (auto-detected by School ID)
   const [ownerSchoolIdInput, setOwnerSchoolIdInput] = useState("");
   const [ownerLookupState, setOwnerLookupState] = useState<
-    "idle" | "checking" | "found" | "not_found"
+    "idle" | "checking" | "found" | "not_found" | "error"
   >("idle");
+  const [ownerLookupRetryKey, setOwnerLookupRetryKey] = useState(0);
   const [matchedOwnerUserId, setMatchedOwnerUserId] = useState<string | null>(
     null,
   );
@@ -239,7 +244,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
       return;
     }
     const trimmed = ownerSchoolIdInput.trim();
-    if (!trimmed) {
+    if (trimmed.length < MIN_SCHOOL_ID_LENGTH) {
       return;
     }
     let cancelled = false;
@@ -258,7 +263,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
         })
         .catch(() => {
           if (!cancelled) {
-            setOwnerLookupState("not_found");
+            setOwnerLookupState("error");
             setMatchedOwnerUserId(null);
           }
         });
@@ -267,7 +272,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [postedAsStaff, isEditing, type, ownerSchoolIdInput]);
+  }, [postedAsStaff, isEditing, type, ownerSchoolIdInput, ownerLookupRetryKey]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileCameraInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -299,6 +304,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     });
     setPhotoRequiredError(false);
     setFieldErrors({});
+    setTouchedFields({});
     if (active) {
       // Reset the camera preview state for a fresh capture session.
       setCameraState("starting");
@@ -610,21 +616,27 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     });
   };
 
-  const errorProps = (fieldId: FieldId) => ({
-    "aria-invalid": fieldErrors[fieldId] ? true : undefined,
-    "aria-describedby": fieldErrors[fieldId]
-      ? `${fieldId}-error`
-      : undefined,
-  });
-
   const handleFieldChange = (e: React.ChangeEvent<HTMLFormElement>) => {
     const fieldId = (e.target as HTMLElement).id as FieldId;
+    if (fieldId) {
+      setTouchedFields((current) =>
+        current[fieldId] ? current : { ...current, [fieldId]: true },
+      );
+    }
     setFieldErrors((current) => {
       if (!current[fieldId]) return current;
       const next = { ...current };
       delete next[fieldId];
       return next;
     });
+  };
+
+  const handleFieldBlur = (e: React.FocusEvent<HTMLFormElement>) => {
+    const fieldId = (e.target as HTMLElement).id as FieldId;
+    if (!fieldId) return;
+    setTouchedFields((current) =>
+      current[fieldId] ? current : { ...current, [fieldId]: true },
+    );
   };
 
   const validateFields = (): FieldErrors => {
@@ -710,11 +722,14 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     }
 
     if (postedAsStaff && !isEditing && type === "lost") {
-      if (ownerSchoolIdInput.trim().length < 2) {
-        errors["report-owner-school-id"] = "Enter the owner's School ID.";
+      if (ownerSchoolIdInput.trim().length < MIN_SCHOOL_ID_LENGTH) {
+        errors["report-owner-school-id"] = `School ID must be at least ${MIN_SCHOOL_ID_LENGTH} characters.`;
       } else if (ownerLookupState === "checking") {
         errors["report-owner-school-id"] =
           "Checking School ID. Please wait a moment.";
+      } else if (ownerLookupState === "error") {
+        errors["report-owner-school-id"] =
+          "Could not verify School ID. Please try again.";
       } else if (ownerLookupState === "not_found" || !matchedOwnerUserId) {
         if (walkInOwnerName.trim().length < 2) {
           errors["report-walkin-owner-name"] =
@@ -730,8 +745,22 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     return errors;
   };
 
+  const liveFieldErrors = validateFields();
+
+  const visibleFieldError = (fieldId: FieldId): string | undefined =>
+    fieldErrors[fieldId] ??
+    (touchedFields[fieldId] ? liveFieldErrors[fieldId] : undefined);
+
+  const errorProps = (fieldId: FieldId) => {
+    const message = visibleFieldError(fieldId);
+    return {
+      "aria-invalid": message ? true : undefined,
+      "aria-describedby": message ? `${fieldId}-error` : undefined,
+    };
+  };
+
   const isFormComplete =
-    Object.keys(validateFields()).length === 0 &&
+    Object.keys(liveFieldErrors).length === 0 &&
     (type !== "found" || foundImages.length > 0);
 
   const hasEditChanges = (() => {
@@ -1057,6 +1086,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
       <form
         onSubmit={handleSubmit}
         onChange={handleFieldChange}
+        onBlur={handleFieldBlur}
         noValidate
         className="mt-6 grid grid-cols-1 items-start gap-8 md:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-10"
       >
@@ -1081,7 +1111,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                   capture="environment"
                   onChange={handleFileChange}
                   className="sr-only"
-                  aria-label="Take a photo with your camera (up to 4)"
+                  aria-hidden="true"
                   tabIndex={-1}
                 />
                 {foundImages.length === 0 ? (
@@ -1196,19 +1226,42 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                       </div>
                     )}
                   </div>
-                  <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                       {foundImages.length}/{MAX_POST_IMAGES} photos taken
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleTakePhoto}
-                      disabled={cameraState !== "ready"}
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-neutral-900 px-3.5 text-xs font-bold text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300 cursor-pointer"
-                    >
-                      <Camera className="h-4 w-4" aria-hidden="true" />
-                      {foundImages.length === 0 ? "Take photo" : "Take another"}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {postedAsStaff && (
+                        <>
+                          <input
+                            ref={mobileCameraInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleFileChange}
+                            className="sr-only"
+                            aria-hidden="true"
+                            tabIndex={-1}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => mobileCameraInputRef.current?.click()}
+                            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 cursor-pointer"
+                          >
+                            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                            Upload photo
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleTakePhoto}
+                        disabled={cameraState !== "ready"}
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-neutral-900 px-3.5 text-xs font-bold text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300 cursor-pointer"
+                      >
+                        <Camera className="h-4 w-4" aria-hidden="true" />
+                        {foundImages.length === 0 ? "Take photo" : "Take another"}
+                      </button>
+                    </div>
                   </div>
                   {foundImages.length > 0 && (
                     <div className="mt-3 grid grid-cols-4 gap-2">
@@ -1275,7 +1328,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
             multiple
             onChange={handleLostFileChange}
             className="sr-only"
-            aria-label="Upload photos of the item (up to 4)"
+            aria-hidden="true"
             tabIndex={-1}
           />
           <div className="rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-3">
@@ -1356,12 +1409,27 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                   id="report-owner-school-id"
                   name="ownerSchoolId"
                   type="text"
+                  maxLength={30}
                   value={ownerSchoolIdInput}
                   onChange={(e) => {
                     const next = e.target.value;
                     setOwnerSchoolIdInput(next);
                     setMatchedOwnerUserId(null);
-                    if (!next.trim()) {
+                    setWalkInOwnerName("");
+                    setWalkInOwnerContact("");
+                    setTouchedFields((prev) => {
+                      if (
+                        !prev["report-walkin-owner-name"] &&
+                        !prev["report-walkin-owner-contact"]
+                      ) {
+                        return prev;
+                      }
+                      const copy = { ...prev };
+                      delete copy["report-walkin-owner-name"];
+                      delete copy["report-walkin-owner-contact"];
+                      return copy;
+                    });
+                    if (next.trim().length < MIN_SCHOOL_ID_LENGTH) {
                       setOwnerLookupState("idle");
                     } else {
                       setOwnerLookupState("checking");
@@ -1383,7 +1451,14 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                   }}
                   placeholder="e.g. 2025-00492"
                   className={inputClass}
+                  {...errorProps("report-owner-school-id")}
                 />
+                {ownerSchoolIdInput.trim().length > 0 &&
+                  ownerSchoolIdInput.trim().length < MIN_SCHOOL_ID_LENGTH && (
+                    <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                      School ID must be at least {MIN_SCHOOL_ID_LENGTH} characters.
+                    </p>
+                  )}
                 {ownerLookupState === "checking" && (
                   <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
                     <Loader2
@@ -1392,6 +1467,30 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                     />
                     Checking School ID…
                   </p>
+                )}
+                {ownerLookupState === "error" && (
+                  <div
+                    role="alert"
+                    className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+                  >
+                    <span className="flex items-start gap-1.5">
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      Could not verify School ID. Please check your connection and try again.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOwnerLookupState("checking");
+                        setOwnerLookupRetryKey((k) => k + 1);
+                      }}
+                      className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 dark:border-red-500/40 dark:bg-neutral-900 dark:text-red-300 dark:hover:bg-red-500/20"
+                    >
+                      Retry
+                    </button>
+                  </div>
                 )}
                 {ownerLookupState === "found" && (
                   <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
@@ -1413,14 +1512,13 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                     below
                   </p>
                 )}
-                {fieldErrors["report-owner-school-id"] && (
-                  <p
-                    role="alert"
-                    className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
-                  >
-                    {fieldErrors["report-owner-school-id"]}
-                  </p>
-                )}
+                {ownerLookupState !== "error" &&
+                  ownerSchoolIdInput.trim().length === 0 && (
+                    <FieldError
+                      fieldId="report-owner-school-id"
+                      message={visibleFieldError("report-owner-school-id")}
+                    />
+                  )}
               </div>
 
               {ownerLookupState === "not_found" && (
@@ -1439,19 +1537,17 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                       id="report-walkin-owner-name"
                       name="walkInOwnerName"
                       type="text"
+                      maxLength={100}
                       value={walkInOwnerName}
                       onChange={(e) => setWalkInOwnerName(e.target.value)}
                       placeholder="e.g. Juan Dela Cruz"
                       className={inputClass}
+                      {...errorProps("report-walkin-owner-name")}
                     />
-                    {fieldErrors["report-walkin-owner-name"] && (
-                      <p
-                        role="alert"
-                        className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
-                      >
-                        {fieldErrors["report-walkin-owner-name"]}
-                      </p>
-                    )}
+                    <FieldError
+                      fieldId="report-walkin-owner-name"
+                      message={visibleFieldError("report-walkin-owner-name")}
+                    />
                   </div>
                   <div>
                     <label
@@ -1467,19 +1563,17 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                       id="report-walkin-owner-contact"
                       name="walkInOwnerContact"
                       type="text"
+                      maxLength={150}
                       value={walkInOwnerContact}
                       onChange={(e) => setWalkInOwnerContact(e.target.value)}
                       placeholder="name@wmsu.edu.ph or 0917 123 4567"
                       className={inputClass}
+                      {...errorProps("report-walkin-owner-contact")}
                     />
-                    {fieldErrors["report-walkin-owner-contact"] && (
-                      <p
-                        role="alert"
-                        className="mt-1 text-[11px] font-medium text-[#E5192D] dark:text-red-400"
-                      >
-                        {fieldErrors["report-walkin-owner-contact"]}
-                      </p>
-                    )}
+                    <FieldError
+                      fieldId="report-walkin-owner-contact"
+                      message={visibleFieldError("report-walkin-owner-contact")}
+                    />
                   </div>
                 </div>
               )}
@@ -1494,6 +1588,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               name="title"
               type="text"
               required
+              maxLength={100}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Black backpack, iPhone 13…"
@@ -1504,7 +1599,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
             />
             <FieldError
               fieldId="report-title"
-              message={fieldErrors["report-title"]}
+              message={visibleFieldError("report-title")}
             />
           </div>
 
@@ -1530,7 +1625,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               />
               <FieldError
                 fieldId="report-color"
-                message={fieldErrors["report-color"]}
+                message={visibleFieldError("report-color")}
               />
             </div>
             <div className="min-w-0">
@@ -1560,7 +1655,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               />
               <FieldError
                 fieldId="report-date"
-                message={fieldErrors["report-date"]}
+                message={visibleFieldError("report-date")}
               />
             </div>
           </div>
@@ -1590,7 +1685,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               />
               <FieldError
                 fieldId="report-time"
-                message={fieldErrors["report-time"]}
+                message={visibleFieldError("report-time")}
               />
             </div>
             <div className="min-w-0">
@@ -1612,7 +1707,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                 />
                 <FieldError
                   fieldId="report-building"
-                  message={fieldErrors["report-building"]}
+                  message={visibleFieldError("report-building")}
                 />
             </div>
           </div>
@@ -1628,6 +1723,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                   name="location"
                   type="text"
                   required
+                  maxLength={500}
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder={
@@ -1642,7 +1738,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                 />
                 <FieldError
                   fieldId="report-location"
-                  message={fieldErrors["report-location"]}
+                  message={visibleFieldError("report-location")}
                 />
               </div>
             <div className="min-w-0">
@@ -1674,7 +1770,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               />
               <FieldError
                 fieldId="report-category"
-                message={fieldErrors["report-category"]}
+                message={visibleFieldError("report-category")}
               />
             </div>
           </div>
@@ -1700,7 +1796,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               />
               <FieldError
                 fieldId="report-custom-category"
-                message={fieldErrors["report-custom-category"]}
+                message={visibleFieldError("report-custom-category")}
               />
             </div>
           )}
@@ -1713,6 +1809,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               id="report-description"
               name="description"
               rows={3}
+              maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe the item's appearance"
@@ -1721,7 +1818,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
             />
             <FieldError
               fieldId="report-description"
-              message={fieldErrors["report-description"]}
+              message={visibleFieldError("report-description")}
             />
           </div>
 
@@ -1734,6 +1831,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               name="importantDetails"
               rows={3}
               required
+              maxLength={2000}
               value={importantDetails}
               onChange={(e) => setImportantDetails(e.target.value)}
               placeholder="Unique mark only the owner would know…"
@@ -1742,7 +1840,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
             />
             <FieldError
               fieldId="report-important-details"
-              message={fieldErrors["report-important-details"]}
+              message={visibleFieldError("report-important-details")}
             />
             <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
               <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />

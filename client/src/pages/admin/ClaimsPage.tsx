@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ScanLine } from "lucide-react";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { AdminQrScannerModal } from "@/components/admin/AdminQrScannerModal";
 import { ClaimsListPanel } from "@/components/admin/ClaimsView";
 import { ItemDetailsDialog } from "@/components/admin/ItemDetailsDialog";
@@ -192,43 +191,27 @@ export function ClaimsPage() {
           </div>
         </Panel>
       ) : activeTab === "claims" ? (
-        <>
-          <ClaimsListPanel
-            claims={claimsWorkflow.foundItemClaims}
-            reports={claimsWorkflow.reports}
-            query={query}
-            onQueryChange={setQuery}
-            statusFilter={statusFilter}
-            toolbarFilter={typeSelect}
-            onSelectClaim={handleSelectClaim}
-            onPreviewItem={setSelectedReport}
-          />
-          <LoadMoreButton
-            hasMore={claimsWorkflow.hasMore}
-            isLoading={claimsWorkflow.isFetchingMore}
-            onLoadMore={claimsWorkflow.fetchMore}
-            label="Load more claims"
-          />
-        </>
+        <ClaimsListPanel
+          claims={claimsWorkflow.foundItemClaims}
+          reports={claimsWorkflow.reports}
+          query={query}
+          onQueryChange={setQuery}
+          statusFilter={statusFilter}
+          toolbarFilter={typeSelect}
+          onSelectClaim={handleSelectClaim}
+          onPreviewItem={setSelectedReport}
+        />
       ) : (
-        <>
-          <ReturnsListPanel
-            visibleRequests={returnsWorkflow.visibleRequests}
-            reports={returnsWorkflow.reports}
-            query={query}
-            onQueryChange={setQuery}
-            statusFilter={statusFilter}
-            toolbarFilter={typeSelect}
-            onSelectReturn={handleSelectReturn}
-            onPreviewItem={setSelectedReport}
-          />
-          <LoadMoreButton
-            hasMore={returnsWorkflow.hasMore}
-            isLoading={returnsWorkflow.isFetchingMore}
-            onLoadMore={returnsWorkflow.fetchMore}
-            label="Load more returns"
-          />
-        </>
+        <ReturnsListPanel
+          visibleRequests={returnsWorkflow.visibleRequests}
+          reports={returnsWorkflow.reports}
+          query={query}
+          onQueryChange={setQuery}
+          statusFilter={statusFilter}
+          toolbarFilter={typeSelect}
+          onSelectReturn={handleSelectReturn}
+          onPreviewItem={setSelectedReport}
+        />
       )}
       {!isMobileView && (
         <AdminQrScannerModal

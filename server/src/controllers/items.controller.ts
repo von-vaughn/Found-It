@@ -81,7 +81,7 @@ const createItemSchema = z.object({
   walkInOwner: z
     .object({
       fullName: z.string().trim().min(2, 'Owner full name must be at least 2 characters').max(100),
-      schoolId: z.string().trim().min(2, 'Owner School ID must be at least 2 characters').max(30),
+      schoolId: z.string().trim().min(5, 'Owner School ID must be at least 5 characters').max(30),
       contact: z
         .string()
         .trim()

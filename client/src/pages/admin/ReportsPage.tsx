@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  ChevronLeft,
-  ChevronRight,
-  ListFilter,
-  Plus,
-  RotateCcw,
-} from "lucide-react";
+import { ListFilter, Plus, RotateCcw } from "lucide-react";
 import toast from "react-hot-toast";
 import { DatePickerField } from "@/components/DatePickerField";
 import { FilterOptionsModal } from "@/components/admin/FilterOptionsModal";
 import { ItemTable } from "@/components/admin/ItemTable";
 import { Panel, PanelSearchInput } from "@/components/admin/Panel";
+import { ReviewPager } from "@/components/admin/ReviewLayout";
 import { ItemDetailsDialog } from "@/components/admin/ItemDetailsDialog";
 import { serverItemToAdminReport } from "@/components/admin/adminData";
 import { ITEM_BUILDINGS } from "@/data/itemBuildings";
@@ -24,10 +19,9 @@ import { AdminLayout } from "./AdminLayout";
 import { useSelectedReport } from "@/components/admin/useSelectedReport";
 import {
   useDeleteItem,
-  useInfiniteItems,
+  useItems,
   useUpdateOsaReceipt,
 } from "@/hooks/useItems";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
 
 export function ReportsPage() {
   const navigate = useNavigate();
@@ -93,14 +87,11 @@ export function ReportsPage() {
   const { selectedReport, setSelectedReport, dialogRef } =
     useSelectedReport();
   const {
-    items,
+    data: items = [],
     isLoading,
     isError,
     refetch,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteItems(undefined, 50);
+  } = useItems();
   const { data: buildings } = useBuildings();
   const { data: categories } = useCategories();
   const buildingOptions = buildings?.map((entry) => entry.name) ?? ITEM_BUILDINGS;
@@ -469,61 +460,17 @@ export function ReportsPage() {
           />
         )}
 
-        <div className="flex shrink-0 flex-col gap-3 border-t border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <p className="text-xs text-neutral-500 dark:text-neutral-400" aria-live="polite">
-            Showing {rangeStart}–{rangeEnd} of {filteredRows.length}
-            {hasNextPage ? "+" : ""}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <LoadMoreButton
-              hasMore={Boolean(hasNextPage)}
-              isLoading={isFetchingNextPage}
-              onLoadMore={() => void fetchNextPage()}
-              label="Load more items"
-              compact
-              className="py-0"
-            />
-          {pageCount > 1 && (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="Previous page"
-                disabled={page <= 1}
-                onClick={() => setCurrentPage((value) => Math.max(1, value - 1))}
- className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-500"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              {Array.from({ length: pageCount }, (_, index) => (
-                <button
-                  key={index + 1}
-                  type="button"
-                  onClick={() => setCurrentPage(index + 1)}
-                  aria-label={`Page ${index + 1}`}
-                  aria-current={page === index + 1 ? "page" : undefined}
-                  className={`h-7 min-w-7 rounded-md px-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-                    page === index + 1
-                      ? "bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900"
-                      : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100"
-                  }`}
-                >
-                  {index + 1}
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-label="Next page"
-                disabled={page >= pageCount}
-                onClick={() =>
-                  setCurrentPage((value) => Math.min(pageCount, value + 1))
-                }
- className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-500"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-          </div>
+        <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+          <ReviewPager
+            page={page}
+            totalPages={pageCount}
+            rangeStart={rangeStart}
+            rangeEnd={rangeEnd}
+            totalItems={filteredRows.length}
+            itemUnitLabel={filteredRows.length === 1 ? "report" : "reports"}
+            showRange
+            onPageChange={setCurrentPage}
+          />
         </div>
       </Panel>
 

@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { SwitchViewConfirmModal } from "@/components/SwitchViewConfirmModal";
 import { useAuth } from "@/context/useAuth";
 import { useTheme } from "@/context/useTheme";
@@ -48,9 +47,6 @@ interface AdminSidebarProps<TSection extends string> {
   navigation: AdminSidebarItem<TSection>[];
   notifications: AdminNotification[];
   unreadCount?: number;
-  hasMoreNotifications?: boolean;
-  isFetchingMoreNotifications?: boolean;
-  onLoadMoreNotifications?: () => void;
   onSectionChange: (section: TSection) => void;
   onNotificationSelect: (notification: AdminNotification) => void;
   onClearNotification: (notificationId: string) => void;
@@ -224,9 +220,6 @@ export function AdminSidebar<TSection extends string>({
   navigation,
   notifications,
   unreadCount: unreadCountProp,
-  hasMoreNotifications = false,
-  isFetchingMoreNotifications = false,
-  onLoadMoreNotifications,
   onSectionChange,
   onNotificationSelect,
   onClearNotification,
@@ -799,14 +792,6 @@ export function AdminSidebar<TSection extends string>({
                 <p className="px-5 py-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                   You’re all caught up.
                 </p>
-              )}
-              {onLoadMoreNotifications && (
-                <LoadMoreButton
-                  hasMore={hasMoreNotifications}
-                  isLoading={isFetchingMoreNotifications}
-                  onLoadMore={onLoadMoreNotifications}
-                  compact
-                />
               )}
             </div>
           </motion.aside>

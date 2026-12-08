@@ -12,7 +12,7 @@ import { useSelectedReport } from "@/components/admin/useSelectedReport";
 import type { AdminReport } from "@/components/admin/types";
 import { useAdminClaims } from "@/hooks/useClaims";
 import { useAdminReturns } from "@/hooks/useReturns";
-import { useInfiniteItems } from "@/hooks/useItems";
+import { useItems } from "@/hooks/useItems";
 import { paths } from "@/routes/paths";
 import { AdminLayout } from "./AdminLayout";
 
@@ -40,10 +40,7 @@ export function WalkInPage() {
   const [returnTarget, setReturnTarget] = useState<AdminReport | null>(null);
   const { selectedReport, setSelectedReport, dialogRef } = useSelectedReport();
 
-  const { items, isLoading, isError, refetch } = useInfiniteItems(
-    undefined,
-    50,
-  );
+  const { data: items = [], isLoading, isError, refetch } = useItems();
 
   const { data: adminClaims = [] } = useAdminClaims();
   const { data: adminReturns = [] } = useAdminReturns();

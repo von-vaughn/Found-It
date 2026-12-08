@@ -208,7 +208,7 @@ export function ClaimsListPanel({
           </div>
         ) : (
           <>
-            <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
+            <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 lg:grid lg:grid-rows-12 lg:overflow-hidden dark:divide-neutral-800">
               {pagedClaims.map((group) => {
                 const claim = group.representative;
                 const itemReport = reports.find(
@@ -223,9 +223,9 @@ export function ClaimsListPanel({
                   <div
                     key={claim.itemId}
                     onClick={() => onSelectClaim(claim.id)}
-                    className="flex w-full cursor-pointer items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800/40"
+                    className="flex min-h-0 w-full cursor-pointer items-center gap-3.5 px-5 py-2 text-left transition-colors hover:bg-neutral-50 lg:py-0 dark:hover:bg-neutral-800/40"
                   >
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
                       {itemImage ? (
                         <img
                           src={itemImage}
@@ -245,16 +245,16 @@ export function ClaimsListPanel({
                             event.stopPropagation();
                             onPreviewItem(itemReport);
                           }}
-                          className="block max-w-full cursor-pointer truncate rounded text-left text-sm font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-100"
+                          className="block max-w-full cursor-pointer truncate rounded text-left text-sm font-semibold leading-tight text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-100"
                         >
                           {claim.item}
                         </button>
                       ) : (
-                        <span className="block truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                        <span className="block truncate text-sm font-semibold leading-tight text-neutral-900 dark:text-neutral-100">
                           {claim.item}
                         </span>
                       )}
-                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
                         <span className="truncate">{claimantNames.join(", ")}</span>
                         {group.claims.length > 1 && (
                           <span className="font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">

@@ -27,7 +27,6 @@ import { SwitchViewConfirmModal } from "@/components/SwitchViewConfirmModal";
 import { useAuth } from "@/context/useAuth";
 import { useTheme } from "@/context/useTheme";
 import { StatusBadge } from "@/components/admin/StatusBadge";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
 import {
   useDeleteReadNotifications,
   useDeleteNotification,
@@ -253,13 +252,7 @@ export const Sidebar: FC<SidebarProps> = ({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationsPanelRef = useRef<HTMLElement>(null);
   const notificationsButtonRef = useRef<HTMLButtonElement>(null);
-  const {
-    notifications,
-    unreadCount,
-    hasNextPage: hasMoreNotifications,
-    isFetchingNextPage: isFetchingMoreNotifications,
-    fetchNextPage: fetchMoreNotifications,
-  } = useInfiniteNotifications(25);
+  const { notifications, unreadCount } = useInfiniteNotifications(100);
   const deleteReadNotifications = useDeleteReadNotifications();
   const deleteNotification = useDeleteNotification();
   const markAllNotificationsRead = useMarkAllNotificationsRead();
@@ -719,12 +712,6 @@ export const Sidebar: FC<SidebarProps> = ({
                     You’re all caught up.
                   </p>
                 )}
-                <LoadMoreButton
-                  hasMore={Boolean(hasMoreNotifications)}
-                  isLoading={isFetchingMoreNotifications}
-                  onLoadMore={() => void fetchMoreNotifications()}
-                  compact
-                />
               </div>
           </aside>
         </>

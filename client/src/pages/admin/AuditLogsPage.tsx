@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { Panel, PanelSearchInput } from "@/components/admin/Panel";
+import { ReviewPager } from "@/components/admin/ReviewLayout";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { AdminLayout } from "./AdminLayout";
 import { roleLabel } from "./AdminAccountsManager";
@@ -251,48 +252,17 @@ export function AuditLogsPage() {
           </div>
         )}
 
-        <div className="flex shrink-0 flex-col gap-3 border-t border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <p className="text-xs text-neutral-500 dark:text-neutral-400" aria-live="polite">
-            Showing {rangeStart}–{rangeEnd} of {filtered.length}
-          </p>
-          {pageCount > 1 && (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="Previous page"
-                disabled={page <= 1}
-                onClick={() => setCurrentPage((value) => Math.max(1, value - 1))}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-default disabled:opacity-40"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              {Array.from({ length: pageCount }, (_, index) => (
-                <button
-                  key={index + 1}
-                  type="button"
-                  onClick={() => setCurrentPage(index + 1)}
-                  aria-label={`Page ${index + 1}`}
-                  aria-current={page === index + 1 ? "page" : undefined}
-                  className={`h-7 min-w-7 rounded-md px-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-                    page === index + 1
-                      ? "bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900"
-                      : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100"
-                  }`}
-                >
-                  {index + 1}
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-label="Next page"
-                disabled={page >= pageCount}
-                onClick={() => setCurrentPage((value) => Math.min(pageCount, value + 1))}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-default disabled:opacity-40"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
+        <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+          <ReviewPager
+            page={page}
+            totalPages={pageCount}
+            rangeStart={rangeStart}
+            rangeEnd={rangeEnd}
+            totalItems={filtered.length}
+            itemUnitLabel={filtered.length === 1 ? "event" : "events"}
+            showRange
+            onPageChange={setCurrentPage}
+          />
         </div>
       </Panel>
     </AdminLayout>

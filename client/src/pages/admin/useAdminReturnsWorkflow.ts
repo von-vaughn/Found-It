@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { serverItemToAdminReport } from "@/components/admin/adminData";
 import { toFoundReportClaims } from "@/lib/claimAdapter";
 import {
-  useInfiniteAdminReturns,
+  useAdminReturns,
   usePublishRejectedReturn,
   useRemindReturnFinder,
   useUpdateAdminReturnOsaReceipt,
@@ -15,14 +15,11 @@ import type { ClaimRequest } from "@/types/claim";
 /** Shared data and mutations for the admin return items list and detail pages. */
 export function useAdminReturnsWorkflow() {
   const {
-    returns: serverReturns,
+    data: serverReturns = [],
     isLoading: returnsLoading,
     isError: returnsError,
     refetch: refetchReturns,
-    hasNextPage: hasMoreReturns,
-    isFetchingNextPage: isFetchingMoreReturns,
-    fetchNextPage: fetchMoreReturns,
-  } = useInfiniteAdminReturns(50);
+  } = useAdminReturns();
   const {
     data: serverItems = [],
     isLoading: itemsLoading,
@@ -80,9 +77,6 @@ export function useAdminReturnsWorkflow() {
     isLoading: returnsLoading || itemsLoading,
     isError: returnsError || itemsError,
     refetch,
-    hasMore: Boolean(hasMoreReturns),
-    isFetchingMore: isFetchingMoreReturns,
-    fetchMore: () => void fetchMoreReturns(),
     physicalItemReceived,
     updateReturnStatus,
     updateOsaReceipt,

@@ -47,13 +47,8 @@ export function AdminLayout({
     [location.pathname],
   );
   const closeMobileNav = useCallback(() => setMobileNavPath(null), []);
-  const {
-    notifications: serverNotifications,
-    unreadCount,
-    hasNextPage: hasMoreNotifications,
-    isFetchingNextPage: isFetchingMoreNotifications,
-    fetchNextPage: fetchMoreNotifications,
-  } = useInfiniteNotifications(25);
+  const { notifications: serverNotifications, unreadCount } =
+    useInfiniteNotifications(100);
   const deleteReadNotifications = useDeleteReadNotifications();
   const deleteNotification = useDeleteNotification();
   const markNotificationRead = useMarkNotificationRead();
@@ -111,9 +106,6 @@ export function AdminLayout({
         navigation={navigationFor(isAdmin)}
         notifications={notifications}
         unreadCount={unreadCount}
-        hasMoreNotifications={Boolean(hasMoreNotifications)}
-        isFetchingMoreNotifications={isFetchingMoreNotifications}
-        onLoadMoreNotifications={() => void fetchMoreNotifications()}
         mobileOpen={mobileNavOpen}
         onMobileClose={closeMobileNav}
         onSectionChange={(newSection: AdminSection) => {

@@ -255,16 +255,20 @@ export function ReviewPager({
   showRange?: boolean;
   onPageChange: (nextPage: number) => void;
 }) {
-  if (totalItems === 0 || (!showRange && totalPages <= 1)) return null;
+  if (!showRange && totalPages <= 1) return null;
 
   return (
     <nav
-      aria-label="Request pages"
+      aria-label="Pagination"
       className="flex flex-wrap items-center justify-between gap-3"
     >
       {showRange && (
-        <span className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-          Showing {rangeStart}–{rangeEnd} of {totalItems} {itemUnitLabel}
+        <span
+          aria-live="polite"
+          className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400"
+        >
+          Showing {rangeStart}–{rangeEnd} of {totalItems}
+          {itemUnitLabel ? ` ${itemUnitLabel}` : ""}
         </span>
       )}
       {totalPages > 1 && (
@@ -274,7 +278,7 @@ export function ReviewPager({
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
             aria-label="Previous page"
-            className="inline-grid h-8 min-w-8 place-items-center rounded-lg border border-neutral-200 bg-transparent px-2 text-neutral-600 transition-colors hover:border-neutral-400 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-45 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-500"
+            className="inline-grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg border border-neutral-200 bg-transparent px-2 text-neutral-600 transition-colors hover:border-[#E5192D]/50 hover:text-[#E5192D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-[#E5192D]/60 dark:hover:text-red-400 dark:disabled:hover:border-neutral-700 dark:disabled:hover:text-neutral-300"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -288,10 +292,10 @@ export function ReviewPager({
                 aria-current={current ? "page" : undefined}
                 aria-label={`Page ${pageNum}`}
                 onClick={() => onPageChange(pageNum)}
-                className={`inline-grid h-8 min-w-8 place-items-center rounded-lg border px-2 font-mono text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
+                className={`inline-grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg border px-2 font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
                   current
-                    ? "border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
-                    : "border-neutral-200 bg-transparent text-neutral-600 hover:border-neutral-400 hover:text-neutral-900 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-500"
+                    ? "border-[#E5192D] bg-[#E5192D] text-white hover:border-[#c81424] hover:bg-[#c81424]"
+                    : "border-neutral-200 bg-transparent text-neutral-600 hover:border-[#E5192D]/50 hover:text-[#E5192D] dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-[#E5192D]/60 dark:hover:text-red-400"
                 }`}
               >
                 {pageNum}
@@ -303,7 +307,7 @@ export function ReviewPager({
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
             aria-label="Next page"
-            className="inline-grid h-8 min-w-8 place-items-center rounded-lg border border-neutral-200 bg-transparent px-2 text-neutral-600 transition-colors hover:border-neutral-400 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-45 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-500"
+            className="inline-grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg border border-neutral-200 bg-transparent px-2 text-neutral-600 transition-colors hover:border-[#E5192D]/50 hover:text-[#E5192D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-[#E5192D]/60 dark:hover:text-red-400 dark:disabled:hover:border-neutral-700 dark:disabled:hover:text-neutral-300"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>

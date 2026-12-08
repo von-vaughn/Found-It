@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  ChevronLeft,
-  ChevronRight,
-  MoreVertical,
-  Upload,
-} from "lucide-react";
+import { MoreVertical, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   useInfiniteQuery,
@@ -14,8 +9,8 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { filterInfinitePages, mapInfinitePages } from "@/lib/queryCache";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { Panel, PanelSearchInput } from "@/components/admin/Panel";
+import { ReviewPager } from "@/components/admin/ReviewLayout";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { SuspendUserModal } from "@/components/admin/SuspendUserModal";
 import type { AdminUser, AdminUserRole } from "@/components/admin/types";
@@ -86,12 +81,8 @@ export function UsersPage() {
   const usersQuery = useInfiniteQuery({
     queryKey: ADMIN_USERS_QUERY_KEY,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) =>
-      listAdminUsersPage({ limit: 50, offset: pageParam }),
-    getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage.hasMore) return undefined;
-      return allPages.reduce((sum, page) => sum + page.users.length, 0);
-    },
+    queryFn: () => listAdminUsersPage(),
+    getNextPageParam: () => undefined,
     staleTime: 30_000,
     retry: 1,
   });
@@ -857,66 +848,27 @@ export function UsersPage() {
               </div>
             )}
 
-            <div className="flex shrink-0 flex-col gap-3 border-t border-neutral-100 dark:border-neutral-800 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-              <p
-                className="text-xs text-neutral-500 dark:text-neutral-400"
-                aria-live="polite"
-              >
-                Showing {rangeStart}–{rangeEnd} of {filteredUsers.length}
-                {usersQuery.hasNextPage ? "+" : ""}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <LoadMoreButton
-                  hasMore={Boolean(usersQuery.hasNextPage)}
-                  isLoading={usersQuery.isFetchingNextPage}
-                  onLoadMore={() => void usersQuery.fetchNextPage()}
-                  label="Load more users"
-                  compact
-                  className="py-0"
-                />
-              {pageCount > 1 && (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    aria-label="Previous page"
-                    disabled={page <= 1}
-                    onClick={() =>
-                      setCurrentPage((value) => Math.max(1, value - 1))
-                    }
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-500"
-                  >
-                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  {Array.from({ length: pageCount }, (_, index) => (
-                    <button
-                      key={index + 1}
-                      type="button"
-                      onClick={() => setCurrentPage(index + 1)}
-                      aria-label={`Page ${index + 1}`}
-                      aria-current={page === index + 1 ? "page" : undefined}
-                      className={`h-7 min-w-7 rounded-md px-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
-                        page === index + 1
-                          ? "bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900"
-                          : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100"
-                      }`}
-                    >
-                      {index + 1}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    aria-label="Next page"
-                    disabled={page >= pageCount}
-                    onClick={() =>
-                      setCurrentPage((value) => Math.min(pageCount, value + 1))
-                    }
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-500"
-                  >
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-              </div>
+            <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+              <ReviewPager
+                page={page}
+                totalPages={pageCount}
+                rangeStart={rangeStart}
+                rangeEnd={rangeEnd}
+                totalItems={filteredUsers.length}
+                itemUnitLabel={
+                  activeRole === "school_user"
+                    ? filteredUsers.length === 1
+                      ? "user"
+                      : "users"
+                    : activeRole === "staff"
+                      ? "staff"
+                      : filteredUsers.length === 1
+                        ? "admin"
+                        : "admins"
+                }
+                showRange
+                onPageChange={setCurrentPage}
+              />
             </div>
           </Panel>
       )}

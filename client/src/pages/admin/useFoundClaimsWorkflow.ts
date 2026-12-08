@@ -5,7 +5,7 @@ import type { ServerClaimStatus } from "@/services/claimService";
 import { serverItemToAdminReport } from "@/components/admin/adminData";
 import { toClaimRequests } from "@/lib/claimAdapter";
 import {
-  useInfiniteAdminClaims,
+  useAdminClaims,
   useUpdateAdminClaimStatus,
 } from "@/hooks/useClaims";
 import {
@@ -26,14 +26,11 @@ const ADMIN_STATUS: Partial<
 /** Shared data and mutations for the admin claims list and claim detail pages. */
 export function useFoundClaimsWorkflow() {
   const {
-    claims: serverClaims,
+    data: serverClaims = [],
     isLoading: claimsLoading,
     isError: claimsError,
     refetch: refetchClaims,
-    hasNextPage: hasMoreClaims,
-    isFetchingNextPage: isFetchingMoreClaims,
-    fetchNextPage: fetchMoreClaims,
-  } = useInfiniteAdminClaims(50);
+  } = useAdminClaims();
   const {
     data: serverItems = [],
     isLoading: itemsLoading,
@@ -140,9 +137,6 @@ export function useFoundClaimsWorkflow() {
     isLoading: claimsLoading || itemsLoading,
     isError: claimsError || itemsError,
     refetch,
-    hasMore: Boolean(hasMoreClaims),
-    isFetchingMore: isFetchingMoreClaims,
-    fetchMore: () => void fetchMoreClaims(),
     handleClaimStatusChange,
     handleOsaReceiptChange,
     isUpdatingOsaReceipt: updateOsaReceipt.isPending,

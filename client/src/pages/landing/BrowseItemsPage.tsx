@@ -14,8 +14,7 @@ import {
   defaultFilters,
 } from "@/components/school_user/itemFilters";
 import { useBrowseFilters } from "./useBrowseFilters";
-import { useInfiniteItems } from "@/hooks/useItems";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
+import { useItems } from "@/hooks/useItems";
 import { toClientItems } from "@/lib/itemAdapter";
 import { useAuth } from "@/context/useAuth";
 import { paths } from "@/routes/paths";
@@ -61,13 +60,7 @@ export const BrowseItemsPage: React.FC = () => {
       : "all";
 
   // Fetch real items from the API (works for both guests and authenticated users)
-  const {
-    items: serverItems,
-    isLoading,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteItems(undefined, 24);
+  const { data: serverItems = [], isLoading } = useItems();
   const visibleServerItems = serverItems.filter(
     (item) => !item.isHiddenByAccountStatus,
   );
@@ -368,13 +361,6 @@ export const BrowseItemsPage: React.FC = () => {
               </StaggerItem>
             ))}
           </StaggerGrid>
-          <LoadMoreButton
-            hasMore={Boolean(hasNextPage)}
-            isLoading={isFetchingNextPage}
-            onLoadMore={() => void fetchNextPage()}
-            label="Load more items"
-            className="mt-4"
-          />
           </>
         ) : (
           <div className="flex-1 py-12 text-center flex flex-col items-center justify-center">
@@ -399,16 +385,6 @@ export const BrowseItemsPage: React.FC = () => {
               >
                 Reset Filters
               </button>
-              {hasNextPage && (
-                <LoadMoreButton
-                  hasMore={Boolean(hasNextPage)}
-                  isLoading={isFetchingNextPage}
-                  onLoadMore={() => void fetchNextPage()}
-                  label="Load more items"
-                  compact
-                  className="py-0"
-                />
-              )}
             </div>
           </div>
         )}

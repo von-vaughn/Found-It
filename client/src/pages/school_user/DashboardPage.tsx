@@ -1,6 +1,5 @@
-import { useInfiniteItems } from "@/hooks/useItems";
+import { useItems } from "@/hooks/useItems";
 import { useIsMobileView } from "@/hooks/useIsMobileView";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { formatCategoryLabel, useCategories } from "@/hooks/useCategories";
 import { toClientItems } from "@/lib/itemAdapter";
 import React, {
@@ -40,13 +39,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   // Only backend items are rendered; example JSON must never reach the grid.
   // Until the query settles, the skeleton below stands in for the feed.
-  const {
-    items: serverItems,
-    isLoading: isItemsLoading,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteItems(undefined, 24);
+  const { data: serverItems = [], isLoading: isItemsLoading } = useItems();
   const visibleServerItems = useMemo(
     () => serverItems.filter((item) => !item.isHiddenByAccountStatus),
     [serverItems],
@@ -427,13 +420,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 </StaggerItem>
               ))}
             </StaggerGrid>
-            <LoadMoreButton
-              hasMore={Boolean(hasNextPage)}
-              isLoading={isFetchingNextPage}
-              onLoadMore={() => void fetchNextPage()}
-              label="Load more items"
-              className="mt-4"
-            />
             </>
           ) : (
             <div className="flex-1 py-12 text-center flex flex-col items-center justify-center">
@@ -457,16 +443,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 >
                   Reset Filters
                 </button>
-                {hasNextPage && (
-                  <LoadMoreButton
-                    hasMore={Boolean(hasNextPage)}
-                    isLoading={isFetchingNextPage}
-                    onLoadMore={() => void fetchNextPage()}
-                    label="Load more items"
-                    compact
-                    className="py-0"
-                  />
-                )}
               </div>
             </div>
           )}

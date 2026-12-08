@@ -11,7 +11,6 @@ import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
 } from "@/hooks/useNotifications";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
 import {
   formatNotificationTime,
   notificationStatusLabel,
@@ -34,15 +33,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const {
-    notifications,
-    unreadCount,
-    isLoading,
-    isError,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteNotifications(25);
+  const { notifications, unreadCount, isLoading, isError } =
+    useInfiniteNotifications(100);
   const markNotificationRead = useMarkNotificationRead();
   const markAllNotificationsRead = useMarkAllNotificationsRead();
   const deleteNotification = useDeleteNotification();
@@ -234,12 +226,6 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 ))}
               </ul>
             )}
-            <LoadMoreButton
-              hasMore={Boolean(hasNextPage)}
-              isLoading={isFetchingNextPage}
-              onLoadMore={() => void fetchNextPage()}
-              label="Load more notifications"
-            />
           </main>
         </div>
       </div>
