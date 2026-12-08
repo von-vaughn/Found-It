@@ -141,9 +141,27 @@ const NO_RETRY_PATHS = [
   "/auth/check-email",
   "/auth/verify-email",
   "/auth/resend-otp",
+  "/auth/forgot-password",
+  "/auth/reset-password",
   "/auth/refresh",
   "/auth/logout",
 ];
+
+/**
+ * Extracts the most specific error message from an Axios/API error response,
+ * preferring field-level validation messages over generic "Validation failed".
+ */
+export function extractApiErrorMessage(err: unknown, fallback: string): string {
+  const data = (
+    err as {
+      response?: {
+        data?: { message?: string; errors?: Array<{ message?: string }> };
+      };
+    }
+  )?.response?.data;
+  const fieldMessage = data?.errors?.find((item) => item?.message)?.message;
+  return fieldMessage || data?.message || fallback;
+}
 
 // `/auth/me` is the one authenticated request intentionally sent without an
 // access token on a new page load. Its 401 is the signal to restore the

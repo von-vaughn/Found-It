@@ -236,6 +236,32 @@ export function FilterChips<T extends string>({
   );
 }
 
+type PaginationItem = number | "ellipsis-left" | "ellipsis-right";
+
+function getPaginationItems(
+  page: number,
+  totalPages: number,
+): PaginationItem[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+  if (page <= 4) {
+    return [1, 2, 3, 4, 5, "ellipsis-right", totalPages];
+  }
+  if (page >= totalPages - 3) {
+    return [
+      1,
+      "ellipsis-left",
+      totalPages - 4,
+      totalPages - 3,
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ];
+  }
+  return [1, "ellipsis-left", page - 1, page, page + 1, "ellipsis-right", totalPages];
+}
+
 export function ReviewPager({
   page,
   totalPages,
@@ -256,6 +282,7 @@ export function ReviewPager({
   onPageChange: (nextPage: number) => void;
 }) {
   if (!showRange && totalPages <= 1) return null;
+  const paginationItems = getPaginationItems(page, totalPages);
 
   return (
     <nav
@@ -282,23 +309,33 @@ export function ReviewPager({
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          {Array.from({ length: totalPages }, (_, index) => {
-            const pageNum = index + 1;
-            const current = page === pageNum;
+          {paginationItems.map((item) => {
+            if (typeof item !== "number") {
+              return (
+                <span
+                  key={item}
+                  aria-hidden="true"
+                  className="inline-grid h-8 min-w-6 select-none place-items-center font-mono text-xs text-neutral-400 dark:text-neutral-500"
+                >
+                  &hellip;
+                </span>
+              );
+            }
+            const current = page === item;
             return (
               <button
-                key={pageNum}
+                key={item}
                 type="button"
                 aria-current={current ? "page" : undefined}
-                aria-label={`Page ${pageNum}`}
-                onClick={() => onPageChange(pageNum)}
+                aria-label={`Page ${item}`}
+                onClick={() => onPageChange(item)}
                 className={`inline-grid h-8 min-w-8 cursor-pointer place-items-center rounded-lg border px-2 font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] ${
                   current
                     ? "border-[#E5192D] bg-[#E5192D] text-white hover:border-[#c81424] hover:bg-[#c81424]"
                     : "border-neutral-200 bg-transparent text-neutral-600 hover:border-[#E5192D]/50 hover:text-[#E5192D] dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-[#E5192D]/60 dark:hover:text-red-400"
                 }`}
               >
-                {pageNum}
+                {item}
               </button>
             );
           })}

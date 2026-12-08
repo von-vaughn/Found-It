@@ -31,7 +31,6 @@ export interface DashboardSummary {
   lostCount: number;
   foundCount: number;
   resolvedCount: number;
-  recoveryRate: number;
   unclaimedFoundCount: number;
   unclaimedInOsaCount: number;
   unclaimedWithFinderCount: number;
@@ -110,14 +109,10 @@ export function computeDashboardSummary(
     (r) => r.status === "Approved",
   ).length;
 
-  const recoveryRate =
-    reports.length > 0 ? Math.round((resolvedCount / reports.length) * 100) : 0;
-
   return {
     lostCount,
     foundCount,
     resolvedCount,
-    recoveryRate,
     unclaimedFoundCount,
     unclaimedInOsaCount,
     unclaimedWithFinderCount,
@@ -441,7 +436,6 @@ export function buildDashboardSummaryCsv(params: {
     ["Summary", "Lost Reports", params.summary.lostCount],
     ["Summary", "Found Reports", params.summary.foundCount],
     ["Summary", "Resolved Reports", params.summary.resolvedCount],
-    ["Summary", "Recovery Rate (%)", params.summary.recoveryRate],
     ["Summary", "Unclaimed Found Items", params.summary.unclaimedFoundCount],
     ["Summary", "Unclaimed At OSA", params.summary.unclaimedInOsaCount],
     [

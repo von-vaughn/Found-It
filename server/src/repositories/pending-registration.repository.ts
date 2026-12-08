@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../config/db';
 import type { SafeUser } from '../types/roles';
 import { CUMULATIVE_MAX_ATTEMPTS, OTP_MAX_ATTEMPTS, hashOtp } from './email-otp.repository';
-import { findUserById } from './user.repository';
+import { findUserById, normalizeSchoolId } from './user.repository';
 
 const SEND_COOLDOWN_MS = 60 * 1000;
 const SEND_HOURLY_LIMIT = 5;
@@ -235,7 +235,7 @@ export async function refreshPendingOtp(input: {
 
 export type CompletePendingResult =
   | { ok: true; user: SafeUser }
-  | { ok: false; reason: 'invalid' | 'expired' | 'locked' | 'exists' };
+  | { ok: false; reason: 'invalid' | 'expired' | 'locked' | 'exists' | 'school_id_exists' };
 
 /**
  * Verifies the OTP for a staged sign-up and, on success, creates the verified
@@ -247,7 +247,7 @@ export async function completePendingRegistration(input: {
   otp: string;
 }): Promise<CompletePendingResult> {
   const result = await withTransaction<
-    { ok: true; userId: string } | { ok: false; reason: 'invalid' | 'expired' | 'locked' | 'exists' }
+    { ok: true; userId: string } | { ok: false; reason: 'invalid' | 'expired' | 'locked' | 'exists' | 'school_id_exists' }
   >(async (client) => {
     const row = await lockPendingByEmail(client, input.email);
     if (!row || !safeCompareHex(hashToken(input.registrationToken), row.token_hash)) {
@@ -286,6 +286,24 @@ export async function completePendingRegistration(input: {
       await client.query(`DELETE FROM pending_registration WHERE id = $1`, [row.id]);
       return { ok: false, reason: 'exists' };
     }
+
+    const normalizedSchoolId = normalizeSchoolId(row.school_id);
+    if (normalizedSchoolId) {
+      const { rows: duplicateSchoolId } = await client.query<{ id: string }>(
+        `SELECT id FROM "user"
+         WHERE is_verified = TRUE
+           AND school_id IS NOT NULL
+           AND REGEXP_REPLACE(LOWER(TRIM(school_id)), '[\\s-]+', '', 'g') = $1
+         LIMIT 1
+         FOR UPDATE`,
+        [normalizedSchoolId],
+      );
+      if (duplicateSchoolId[0]) {
+        await client.query(`DELETE FROM pending_registration WHERE id = $1`, [row.id]);
+        return { ok: false, reason: 'school_id_exists' };
+      }
+    }
+
     if (existingUsers[0]) {
       await client.query(`DELETE FROM "user" WHERE id = $1`, [existingUsers[0].id]);
     }

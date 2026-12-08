@@ -37,6 +37,12 @@ const suspendSchema = z.discriminatedUnion('suspended', [
   }),
 ]);
 
+const ROLE_RANK: Record<Role, number> = {
+  school_user: 0,
+  staff: 1,
+  admin: 2,
+};
+
 function roleDisplay(role: Role): string {
   if (role === 'admin') return 'Admin';
   if (role === 'staff') return 'Staff';
@@ -173,7 +179,7 @@ export async function getUserById(req: Request, res: Response): Promise<void> {
 
 /**
  * PATCH /api/users/:id/role — admin only.
- * Guards: cannot change own role; cannot demote the last active admin.
+ * Guards: cannot change own role; cannot promote deactivated accounts; cannot demote the last active admin.
  */
 export async function changeUserRole(req: Request, res: Response): Promise<void> {
   const id = getId(req);
@@ -190,6 +196,12 @@ export async function changeUserRole(req: Request, res: Response): Promise<void>
   }
   if (target.id === req.user!.sub) {
     res.status(400).json({ message: 'You cannot change your own role.' });
+    return;
+  }
+  if (!target.isActive && ROLE_RANK[parsed.data.role] > ROLE_RANK[target.role]) {
+    res.status(400).json({
+      message: 'Deactivated accounts cannot be promoted. Activate the account first.',
+    });
     return;
   }
   if (target.role === 'admin' && parsed.data.role !== 'admin') {

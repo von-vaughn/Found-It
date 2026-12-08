@@ -91,6 +91,21 @@ export async function findUserByEmail(email: string): Promise<SafeUser | null> {
   return rows[0] ? toSafeUser(rows[0]) : null;
 }
 
+export async function findVerifiedUserBySchoolId(schoolId: string): Promise<SafeUser | null> {
+  const normalized = normalizeSchoolId(schoolId);
+  if (!normalized) return null;
+  const { rows } = await pool.query<SafeUserRow>(
+    `SELECT ${SAFE_USER_COLUMNS}
+     FROM "user"
+     WHERE is_verified = TRUE
+       AND school_id IS NOT NULL
+       AND REGEXP_REPLACE(LOWER(TRIM(school_id)), '[\\s-]+', '', 'g') = $1
+     LIMIT 1`,
+    [normalized],
+  );
+  return rows[0] ? toSafeUser(rows[0]) : null;
+}
+
 export async function findUserWithHashByEmail(email: string): Promise<UserWithHash | null> {
   const normalized = email.trim().toLowerCase();
   const { rows } = await pool.query<UserWithHashRow>(

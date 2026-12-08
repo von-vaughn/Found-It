@@ -136,7 +136,7 @@ const sampleReturns: ClaimRequest[] = [
   },
 ];
 
-test("computeDashboardSummary calculates recovery rate, custody split, awaiting pickup, and flags", () => {
+test("computeDashboardSummary calculates custody split, awaiting pickup, and flags", () => {
   const summary = computeDashboardSummary(
     sampleReports,
     sampleClaims,
@@ -145,7 +145,6 @@ test("computeDashboardSummary calculates recovery rate, custody split, awaiting 
   assert.equal(summary.lostCount, 1);
   assert.equal(summary.foundCount, 3);
   assert.equal(summary.resolvedCount, 2);
-  assert.equal(summary.recoveryRate, 50);
   assert.equal(summary.unclaimedFoundCount, 2);
   assert.equal(summary.unclaimedInOsaCount, 1);
   assert.equal(summary.unclaimedWithFinderCount, 1);
@@ -279,7 +278,7 @@ test("computeAccountSummary and buildDashboardSummaryCsv produce structured outp
     funnel: computeRequestStatusFunnel(sampleClaims, sampleReturns),
     accounts,
   });
-  assert.match(csv, /Recovery Rate \(%\),50/);
+  assert.match(csv, /Summary,Resolved Reports,2/);
   assert.match(csv, /Accounts,School Users,1/);
 });
 

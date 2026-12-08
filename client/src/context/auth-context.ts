@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { SafeAuthUser } from "@/lib/api";
 
 export const SCHOOL_EMAIL_DOMAINS = ["@wmsu.edu.ph"] as const;
 
@@ -7,30 +8,15 @@ export const isSchoolEmail = (email: string): boolean => {
   return parts.length === 2 && parts[1] === "wmsu.edu.ph";
 };
 
-export type Role = "school_user" | "staff" | "admin";
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: Role;
-  isActive: boolean;
-  isVerified: boolean;
-  hasSeenTutorial?: boolean;
-  schoolId?: string;
-  studentId?: string;
-  avatar?: string;
-  createdAt: string;
-  updatedAt?: string;
-}
+export type Role = SafeAuthUser["role"];
 
 export interface AuthContextType {
-  user: User | null;
+  user: SafeAuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   wasExplicitLogout: boolean;
   pendingEmail: string | null;
-  setPendingEmail: (email: string) => void;
+  hasPendingRegistration: boolean;
   login: (
     email: string,
     password: string,
@@ -41,12 +27,14 @@ export interface AuthContextType {
     requiresVerification?: boolean;
   }>;
   signup: (userData: {
-    name: string;
+    firstName: string;
+    middleInitial?: string;
+    lastName: string;
     email: string;
     schoolId: string;
     password: string;
   }) => Promise<{ success: boolean; message?: string }>;
-  checkEmailAvailability?: (
+  checkEmailAvailability: (
     email: string,
   ) => Promise<{ available: boolean; message?: string }>;
   verifyOtp: (code: string) => Promise<{ success: boolean; message?: string; role?: Role }>;

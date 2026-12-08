@@ -240,10 +240,11 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
   let walkInOwner: { fullName: string; schoolId: string; contact: string } | null = null;
   let delegatedOwnerLabel: string | null = null;
 
-  if (isStaffDeskPost && data.reportType === 'lost') {
+  if (isStaffDeskPost && (data.reportType === 'lost' || data.reportType === 'found')) {
+    const personRole = data.reportType === 'found' ? 'finder' : 'owner';
     if (data.ownerMode === 'account') {
       if (!data.ownerUserId) {
-        res.status(400).json({ message: 'Select a registered School User account for this lost item.' });
+        res.status(400).json({ message: `Select a registered School User account for this ${data.reportType} item.` });
         return;
       }
       const ownerUser = await findUserById(data.ownerUserId);
@@ -254,7 +255,7 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
         isUserSuspended(ownerUser) ||
         ownerUser.role !== 'school_user'
       ) {
-        res.status(400).json({ message: 'Selected owner must be an active, verified School User account.' });
+        res.status(400).json({ message: `Selected ${personRole} must be an active, verified School User account.` });
         return;
       }
       reporterId = ownerUser.id;
@@ -263,7 +264,7 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
       delegatedOwnerLabel = `${ownerUser.name}${ownerUser.schoolId ? ` (ID ${ownerUser.schoolId})` : ''}`;
     } else if (data.ownerMode === 'guest') {
       if (!data.walkInOwner) {
-        res.status(400).json({ message: 'Provide the walk-in owner name, School ID, and email or phone number.' });
+        res.status(400).json({ message: `Provide the walk-in ${personRole} name, School ID, and email or phone number.` });
         return;
       }
       walkInOwner = data.walkInOwner;
@@ -280,7 +281,7 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
     blurredImages,
     postedAsStaff,
     walkInOwner,
-    receivedByOsa: postedAsStaff && data.reportType === 'found',
+    receivedByOsa: isStaffDeskPost && data.reportType === 'found',
   });
   const item = await findItemById(id, isAdminUser(req), req.user!.sub);
   if (isStaffDeskPost && item) {
@@ -292,7 +293,7 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
       entityType: 'item',
       entityId: item.id,
       summary: delegatedOwnerLabel
-        ? `Posted lost item "${item.name}" on behalf of ${delegatedOwnerLabel}`
+        ? `Posted ${data.reportType} item "${item.name}" on behalf of ${delegatedOwnerLabel}`
         : `Posted ${item.reportType} item "${item.name}" at OSA desk`,
     });
   }

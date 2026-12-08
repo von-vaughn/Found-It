@@ -5,6 +5,7 @@ import { AuthContext, type Role } from "@/context/auth-context";
 import { authService } from "@/services/authService";
 import {
   authChannel,
+  extractApiErrorMessage,
   getAccessToken,
   getInMemoryUser,
   hasSessionHint,
@@ -124,10 +125,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const resendOtpMutation = useMutation({ mutationFn: authService.resendOtp });
   const logoutMutation = useMutation({ mutationFn: authService.logout });
 
-  const setPendingEmail = (email: string) => {
-    setPendingEmailState(email.trim().toLowerCase());
-  };
-
   const login = async (
     email: string,
     password: string,
@@ -156,14 +153,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         role: data.user.role,
       };
     } catch (err: unknown) {
-      const response = (
-        err as {
-          response?: { status?: number; data?: { message?: string } };
-        }
-      )?.response;
-      const status = response?.status;
-      const message =
-        response?.data?.message || "Sign in failed. Check your connection.";
+      const status = (
+        err as { response?: { status?: number } }
+      )?.response?.status;
+      const message = extractApiErrorMessage(
+        err,
+        "Sign in failed. Check your connection.",
+      );
 
       if (status === 403 && message.toLowerCase().includes("not verified")) {
         setPendingEmailState(normalizedEmail);
@@ -183,15 +179,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const signup = async (userData: {
-    name: string;
+    firstName: string;
+    middleInitial?: string;
+    lastName: string;
     email: string;
     schoolId: string;
     password: string;
   }): Promise<{ success: boolean; message?: string }> => {
     const normalizedEmail = userData.email.trim().toLowerCase();
+    const cleanedMiddle = userData.middleInitial?.trim();
     try {
       const data = await registerMutation.mutateAsync({
-        name: userData.name.trim(),
+        firstName: userData.firstName.trim(),
+        ...(cleanedMiddle ? { middleInitial: cleanedMiddle } : {}),
+        lastName: userData.lastName.trim(),
         email: normalizedEmail,
         schoolId: userData.schoolId.trim(),
         password: userData.password,
@@ -200,10 +201,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setPendingRegistrationToken(data.registrationToken ?? null);
       return { success: true, message: data.message };
     } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Account registration failed. Please try again.";
-      return { success: false, message };
+      return {
+        success: false,
+        message: extractApiErrorMessage(
+          err,
+          "Account registration failed. Please try again.",
+        ),
+      };
     }
   };
 
@@ -213,10 +217,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       return await authService.checkEmail(email);
     } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Unable to verify email availability.";
-      return { available: false, message };
+      return {
+        available: false,
+        message: extractApiErrorMessage(
+          err,
+          "Unable to verify email availability.",
+        ),
+      };
     }
   };
 
@@ -250,10 +257,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         role: data.user.role,
       };
     } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Verification failed. Check the code and try again.";
-      return { success: false, message };
+      return {
+        success: false,
+        message: extractApiErrorMessage(
+          err,
+          "Verification failed. Check the code and try again.",
+        ),
+      };
     }
   };
 
@@ -274,9 +284,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       toast.success(data.message || "A new verification code was sent.");
       return { success: true, message: data.message };
     } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Could not resend code. Please wait before trying again.";
+      const message = extractApiErrorMessage(
+        err,
+        "Could not resend code. Please wait before trying again.",
+      );
       toast.error(message);
       return { success: false, message };
     }
@@ -321,7 +332,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isLoading: userQuery.isPending,
         wasExplicitLogout,
         pendingEmail,
-        setPendingEmail,
+        hasPendingRegistration: Boolean(pendingEmail && pendingRegistrationToken),
         login,
         signup,
         checkEmailAvailability,

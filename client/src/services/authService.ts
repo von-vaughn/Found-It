@@ -56,7 +56,9 @@ export const authService = {
   },
 
   async register(payload: {
-    name: string;
+    firstName: string;
+    middleInitial?: string;
+    lastName: string;
     email: string;
     schoolId: string;
     password: string;

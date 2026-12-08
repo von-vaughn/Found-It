@@ -1,6 +1,17 @@
 import type { Request } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { env } from '../config/env';
+
+/**
+ * Keys auth rate limits by IP + normalized email when an email is in the body,
+ * so students sharing a campus Wi-Fi NAT IP do not lock each other out while
+ * still throttling targeted brute-force or OTP flooding against any account.
+ */
+function keyByIpAndEmail(req: Request): string {
+  const ipKey = ipKeyGenerator(req.ip ?? '');
+  const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  return rawEmail ? `${ipKey}:${rawEmail}` : ipKey;
+}
 
 /** General API protection for all /api/* traffic (auth endpoints use their own dedicated limiters). */
 export const apiLimiter = rateLimit({
@@ -15,12 +26,25 @@ export const apiLimiter = rateLimit({
 });
 
 /**
+ * Dedicated limiter for email availability checks to prevent rapid account enumeration
+ * while allowing normal sign-up retries on shared campus networks.
+ */
+export const checkEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.NODE_ENV === 'production' ? 30 : 500,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many email checks. Please wait a few minutes and try again.' },
+});
+
+/**
  * Brute-force protection for login/register/refresh/verify-password.
  * Only failed attempts count (skipSuccessfulRequests), so normal dev isn't locked out.
  */
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
+  keyGenerator: keyByIpAndEmail,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skipSuccessfulRequests: true,
@@ -31,9 +55,10 @@ export const authLimiter = rateLimit({
 export const registerLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: env.NODE_ENV === 'production' ? 15 : 500,
+  keyGenerator: keyByIpAndEmail,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { message: 'Too many registration attempts from this IP. Please try again later.' },
+  message: { message: 'Too many registration attempts. Please try again later.' },
 });
 
 /** Dedicated upload limiter to prevent memory/CPU/Google Drive quota abuse. */
@@ -48,7 +73,8 @@ export const uploadLimiter = rateLimit({
 export const resendOtpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,
+  keyGenerator: keyByIpAndEmail,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { message: 'Too many OTP resend requests from this IP. Please try again later.' },
+  message: { message: 'Too many OTP resend requests. Please try again later.' },
 });

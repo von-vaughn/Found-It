@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { MoreVertical, Upload } from "lucide-react";
 import toast from "react-hot-toast";
@@ -31,9 +32,24 @@ import { AdminLayout } from "./AdminLayout";
 import { roleLabel } from "./AdminAccountsManager";
 
 const PAGE_SIZE = 10;
+const FETCH_PAGE_SIZE = 200;
 const ADMIN_USERS_QUERY_KEY = ["admin-users"] as const;
 
 type RoleFilter = "school_user" | "staff" | "admin";
+const STATUS_FILTERS = [
+  "All statuses",
+  "Active",
+  "Suspended",
+  "Deactivated",
+] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
+
+function initialStatusFromParam(rawStatus: string | null): StatusFilter {
+  if (rawStatus && (STATUS_FILTERS as readonly string[]).includes(rawStatus)) {
+    return rawStatus as StatusFilter;
+  }
+  return "All statuses";
+}
 
 function isUserSuspended(user: AdminUser): boolean {
   return (
@@ -81,11 +97,28 @@ export function UsersPage() {
   const usersQuery = useInfiniteQuery({
     queryKey: ADMIN_USERS_QUERY_KEY,
     initialPageParam: 0,
-    queryFn: () => listAdminUsersPage(),
-    getNextPageParam: () => undefined,
+    queryFn: ({ pageParam }) =>
+      listAdminUsersPage({ limit: FETCH_PAGE_SIZE, offset: pageParam }),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.hasMore
+        ? allPages.reduce((sum, page) => sum + page.users.length, 0)
+        : undefined,
     staleTime: 30_000,
     retry: 1,
   });
+
+  const {
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = usersQuery;
+
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
+      void fetchNextPage();
+    }
+  }, [fetchNextPage, hasNextPage, isFetchNextPageError, isFetchingNextPage]);
 
   type AdminUsersPage = { users: AdminUser[]; hasMore: boolean };
 
@@ -218,61 +251,54 @@ export function UsersPage() {
     initialRoleFromParam(searchParams.get("tab"), isAdmin),
   );
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
-  const [statusFilter, setStatusFilter] = useState(
-    () => searchParams.get("status") ?? "All statuses",
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() =>
+    initialStatusFromParam(searchParams.get("status")),
   );
   const [currentPage, setCurrentPage] = useState(() => {
     const parsed = Number.parseInt(searchParams.get("page") ?? "1", 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
   });
 
-  useEffect(() => {
-    const next = new URLSearchParams(searchParams);
-    if (isAdmin && roleFilter !== "school_user") next.set("tab", roleFilter);
-    else next.delete("tab");
-    if (query) next.set("q", query);
-    else next.delete("q");
-    if (statusFilter !== "All statuses") next.set("status", statusFilter);
-    else next.delete("status");
-    if (currentPage > 1) next.set("page", String(currentPage));
-    else next.delete("page");
-    if (next.toString() === searchParams.toString()) return;
-    setSearchParams(next, { replace: true });
-  }, [
-    currentPage,
-    isAdmin,
-    query,
-    roleFilter,
-    searchParams,
-    setSearchParams,
-    statusFilter,
-  ]);
   const [pendingUser, setPendingUser] = useState<AdminUser | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<AdminUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
-  const [openMenuUserId, setOpenMenuUserId] = useState<string | null>(null);
+  const [pendingCsvFile, setPendingCsvFile] = useState<File | null>(null);
+  const [openMenu, setOpenMenu] = useState<{
+    userId: string;
+    top: number;
+    left: number;
+    openUpward: boolean;
+  } | null>(null);
   const openMenuRef = useRef<HTMLDivElement>(null);
+  const openMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!openMenuUserId) return;
+    if (!openMenu) return;
     const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
       if (
-        openMenuRef.current &&
-        !openMenuRef.current.contains(event.target as Node)
+        openMenuRef.current?.contains(target) ||
+        openMenuTriggerRef.current?.contains(target)
       ) {
-        setOpenMenuUserId(null);
+        return;
       }
+      setOpenMenu(null);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenMenuUserId(null);
+      if (event.key === "Escape") setOpenMenu(null);
     };
+    const handleReposition = () => setOpenMenu(null);
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleReposition, true);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, true);
     };
-  }, [openMenuUserId]);
+  }, [openMenu]);
 
   const activeRole: RoleFilter = isAdmin ? roleFilter : "school_user";
   const allUsers = useMemo(() => {
@@ -333,9 +359,66 @@ export function UsersPage() {
     filteredUsers.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(page * PAGE_SIZE, filteredUsers.length);
 
+  useEffect(() => {
+    const effectivePage = usersQuery.isPending ? currentPage : page;
+    const next = new URLSearchParams(searchParams);
+    if (isAdmin && roleFilter !== "school_user") next.set("tab", roleFilter);
+    else next.delete("tab");
+    if (query) next.set("q", query);
+    else next.delete("q");
+    if (statusFilter !== "All statuses") next.set("status", statusFilter);
+    else next.delete("status");
+    if (effectivePage > 1) next.set("page", String(effectivePage));
+    else next.delete("page");
+    if (next.toString() === searchParams.toString()) return;
+    setSearchParams(next, { replace: true });
+  }, [
+    currentPage,
+    isAdmin,
+    page,
+    query,
+    roleFilter,
+    searchParams,
+    setSearchParams,
+    statusFilter,
+    usersQuery.isPending,
+  ]);
+
+  const openMenuUser = openMenu
+    ? (pageUsers.find((user) => user.id === openMenu.userId) ?? null)
+    : null;
+
+  const handleToggleUserMenu = (
+    userId: string,
+    button: HTMLButtonElement,
+  ) => {
+    if (openMenu?.userId === userId) {
+      setOpenMenu(null);
+      openMenuTriggerRef.current = null;
+      return;
+    }
+    const rect = button.getBoundingClientRect();
+    const menuWidth = 192;
+    const estimatedMenuHeight = 210;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUpward =
+      spaceBelow < estimatedMenuHeight && spaceAbove > spaceBelow;
+    const top = openUpward
+      ? Math.max(8, rect.top - 4)
+      : Math.min(window.innerHeight - 8, rect.bottom + 4);
+    const left = Math.max(
+      8,
+      Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8),
+    );
+    openMenuTriggerRef.current = button;
+    setOpenMenu({ userId, top, left, openUpward });
+  };
+
   const handleRoleFilterChange = (nextRole: RoleFilter) => {
     setRoleFilter(nextRole);
     setCurrentPage(1);
+    setOpenMenu(null);
     setPendingUser(null);
     setSuspendTarget(null);
     setDeleteTarget(null);
@@ -471,8 +554,43 @@ export function UsersPage() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    syncCsvMutation.mutate(file);
+    setPendingCsvFile(file);
   };
+
+  const confirmCsvSync = async () => {
+    if (!pendingCsvFile) return;
+    const file = pendingCsvFile;
+    try {
+      await syncCsvMutation.mutateAsync(file);
+    } finally {
+      setPendingCsvFile(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!pendingUser && !deleteTarget && !pendingCsvFile) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (pendingCsvFile && !syncCsvMutation.isPending) {
+        setPendingCsvFile(null);
+      } else if (deleteTarget && !deleteUserMutation.isPending) {
+        setDeleteTarget(null);
+      } else if (pendingUser && !updateStatusMutation.isPending) {
+        setPendingUser(null);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [
+    deleteTarget,
+    deleteUserMutation.isPending,
+    pendingCsvFile,
+    pendingUser,
+    syncCsvMutation.isPending,
+    updateStatusMutation.isPending,
+  ]);
 
   return (
     <AdminLayout activeSection="users">
@@ -529,8 +647,9 @@ export function UsersPage() {
                     type="file"
                     accept=".csv,text/csv"
                     onChange={handleCsvFileChange}
-                    className="sr-only"
-                    aria-label="Upload School IDs CSV"
+                    className="hidden"
+                    tabIndex={-1}
+                    aria-hidden="true"
                   />
                   <button
                     type="button"
@@ -593,7 +712,7 @@ export function UsersPage() {
                   name="user-status"
                   value={statusFilter}
                   onChange={(event) => {
-                    setStatusFilter(event.target.value);
+                    setStatusFilter(event.target.value as StatusFilter);
                     setCurrentPage(1);
                   }}
                   className="h-9 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs text-neutral-700 dark:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
@@ -641,10 +760,8 @@ export function UsersPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                    {pageUsers.map((user, index) => {
-                      const menuOpen = openMenuUserId === user.id;
-                      const openUpward =
-                        pageUsers.length > 2 && index >= pageUsers.length - 2;
+                    {pageUsers.map((user) => {
+                      const menuOpen = openMenu?.userId === user.id;
                       return (
                       <tr
                         key={user.id}
@@ -686,158 +803,26 @@ export function UsersPage() {
                         </td>
                         <td className="px-5 py-3.5">
                           {user.id !== currentUser?.id && (
-                          <div
-                            className="relative flex justify-end"
-                            ref={menuOpen ? openMenuRef : undefined}
-                          >
-                            <button
-                              type="button"
-                              aria-label={`Actions for ${user.name}`}
-                              aria-haspopup="menu"
-                              aria-expanded={menuOpen}
-                              onClick={() =>
-                                setOpenMenuUserId((current) =>
-                                  current === user.id ? null : user.id,
-                                )
-                              }
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                            >
-                              <MoreVertical
-                                className="h-4 w-4"
-                                aria-hidden="true"
-                              />
-                            </button>
-
-                            {menuOpen && (
-                              <div
-                                role="menu"
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
                                 aria-label={`Actions for ${user.name}`}
-                                className={`absolute right-0 z-30 w-48 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-lg dark:border-neutral-800 dark:bg-neutral-900 ${
-                                  openUpward
-                                    ? "bottom-full mb-1"
-                                    : "top-full mt-1"
-                                }`}
+                                aria-haspopup="menu"
+                                aria-expanded={menuOpen}
+                                onClick={(event) =>
+                                  handleToggleUserMenu(
+                                    user.id,
+                                    event.currentTarget,
+                                  )
+                                }
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                               >
-                                {user.id !== currentUser?.id &&
-                                  user.role === "school_user" && (
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      disabled={updateRoleMutation.isPending}
-                                      onClick={() => {
-                                        setOpenMenuUserId(null);
-                                        void handleChangeRole(user, "staff");
-                                      }}
-                                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                                    >
-                                      Promote to Staff
-                                    </button>
-                                  )}
-                                {user.id !== currentUser?.id &&
-                                  user.role === "staff" && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        disabled={updateRoleMutation.isPending}
-                                        onClick={() => {
-                                          setOpenMenuUserId(null);
-                                          void handleChangeRole(user, "admin");
-                                        }}
-                                        className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                                      >
-                                        Promote to Admin
-                                      </button>
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        disabled={updateRoleMutation.isPending}
-                                        onClick={() => {
-                                          setOpenMenuUserId(null);
-                                          void handleChangeRole(
-                                            user,
-                                            "school_user",
-                                          );
-                                        }}
-                                        className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                                      >
-                                        Demote to School User
-                                      </button>
-                                    </>
-                                  )}
-                                {user.id !== currentUser?.id &&
-                                  user.role === "admin" && (
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      disabled={updateRoleMutation.isPending}
-                                      onClick={() => {
-                                        setOpenMenuUserId(null);
-                                        void handleChangeRole(user, "staff");
-                                      }}
-                                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                                    >
-                                      Demote to Staff
-                                    </button>
-                                  )}
-                                {user.id !== currentUser?.id &&
-                                  user.role !== "admin" &&
-                                  user.isActive && (
-                                    isUserSuspended(user) ? (
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        disabled={suspendUserMutation.isPending}
-                                        onClick={() => {
-                                          setOpenMenuUserId(null);
-                                          void handleLiftSuspension(user);
-                                        }}
-                                        className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-amber-700 transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-500/10"
-                                      >
-                                        Lift suspension
-                                      </button>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        disabled={suspendUserMutation.isPending}
-                                        onClick={() => {
-                                          setOpenMenuUserId(null);
-                                          setSuspendTarget(user);
-                                        }}
-                                        className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-amber-700 transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-500/10"
-                                      >
-                                        Suspend account
-                                      </button>
-                                    )
-                                  )}
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  disabled={updateStatusMutation.isPending}
-                                  onClick={() => {
-                                    setOpenMenuUserId(null);
-                                    setPendingUser(user);
-                                  }}
-                                  className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                                >
-                                  {user.isActive ? "Deactivate" : "Activate"}
-                                </button>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  disabled={deleteUserMutation.isPending}
-                                  onClick={() => {
-                                    setOpenMenuUserId(null);
-                                    setDeleteTarget(user);
-                                  }}
-                                  className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-500/10"
-                                >
-                                  Remove
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                                <MoreVertical
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -873,11 +858,150 @@ export function UsersPage() {
           </Panel>
       )}
 
+      {openMenu &&
+        openMenuUser &&
+        createPortal(
+          <div
+            ref={openMenuRef}
+            role="menu"
+            aria-label={`Actions for ${openMenuUser.name}`}
+            style={{
+              top: openMenu.top,
+              left: openMenu.left,
+              transform: openMenu.openUpward ? "translateY(-100%)" : undefined,
+            }}
+            className="fixed z-50 w-48 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-lg dark:border-neutral-800 dark:bg-neutral-900"
+          >
+            {openMenuUser.id !== currentUser?.id &&
+              openMenuUser.isActive &&
+              openMenuUser.role === "school_user" && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={updateRoleMutation.isPending}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void handleChangeRole(openMenuUser, "staff");
+                  }}
+                  className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                >
+                  Promote to Staff
+                </button>
+              )}
+            {openMenuUser.id !== currentUser?.id &&
+              openMenuUser.role === "staff" && (
+                <>
+                  {openMenuUser.isActive && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={updateRoleMutation.isPending}
+                      onClick={() => {
+                        setOpenMenu(null);
+                        void handleChangeRole(openMenuUser, "admin");
+                      }}
+                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                    >
+                      Promote to Admin
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={updateRoleMutation.isPending}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void handleChangeRole(openMenuUser, "school_user");
+                    }}
+                    className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  >
+                    Demote to School User
+                  </button>
+                </>
+              )}
+            {openMenuUser.id !== currentUser?.id &&
+              openMenuUser.role === "admin" && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={updateRoleMutation.isPending}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void handleChangeRole(openMenuUser, "staff");
+                  }}
+                  className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                >
+                  Demote to Staff
+                </button>
+              )}
+            {openMenuUser.id !== currentUser?.id &&
+              openMenuUser.role !== "admin" &&
+              openMenuUser.isActive &&
+              (isUserSuspended(openMenuUser) ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={suspendUserMutation.isPending}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void handleLiftSuspension(openMenuUser);
+                  }}
+                  className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-amber-700 transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-500/10"
+                >
+                  Lift suspension
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={suspendUserMutation.isPending}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setSuspendTarget(openMenuUser);
+                  }}
+                  className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-amber-700 transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-500/10"
+                >
+                  Suspend account
+                </button>
+              ))}
+            <button
+              type="button"
+              role="menuitem"
+              disabled={updateStatusMutation.isPending}
+              onClick={() => {
+                setOpenMenu(null);
+                setPendingUser(openMenuUser);
+              }}
+              className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            >
+              {openMenuUser.isActive ? "Deactivate" : "Activate"}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={deleteUserMutation.isPending}
+              onClick={() => {
+                setOpenMenu(null);
+                setDeleteTarget(openMenuUser);
+              }}
+              className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-500/10"
+            >
+              Remove
+            </button>
+          </div>,
+          document.body,
+        )}
+
       {pendingUser && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-950/50 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setPendingUser(null);
+            if (
+              event.target === event.currentTarget &&
+              !updateStatusMutation.isPending
+            ) {
+              setPendingUser(null);
+            }
           }}
         >
           <div
@@ -929,11 +1053,7 @@ export function UsersPage() {
                 type="button"
                 onClick={() => void confirmStatusChange()}
                 disabled={updateStatusMutation.isPending}
-                className={`h-9 rounded-lg px-3.5 text-xs font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
-                  pendingUser.isActive
-                    ? "bg-[#E5192D] hover:bg-[#c81424] focus-visible:ring-[#E5192D]"
-                    : "bg-neutral-900 hover:bg-neutral-700 focus-visible:ring-neutral-900"
-                }`}
+                className="h-9 rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 {updateStatusMutation.isPending
                   ? "Saving…"
@@ -950,7 +1070,12 @@ export function UsersPage() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-950/50 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setDeleteTarget(null);
+            if (
+              event.target === event.currentTarget &&
+              !deleteUserMutation.isPending
+            ) {
+              setDeleteTarget(null);
+            }
           }}
         >
           <div
@@ -992,6 +1117,64 @@ export function UsersPage() {
                 className="h-9 rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50"
               >
                 {deleteUserMutation.isPending ? "Removing…" : "Remove account"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {pendingCsvFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-950/50 p-4"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !syncCsvMutation.isPending
+            ) {
+              setPendingCsvFile(null);
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="csv-sync-title"
+            aria-describedby="csv-sync-description"
+            className="w-full max-w-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-xl"
+          >
+            <h2
+              id="csv-sync-title"
+              className="text-base font-bold text-neutral-900 dark:text-neutral-100"
+            >
+              Sync School IDs from CSV?
+            </h2>
+            <p
+              id="csv-sync-description"
+              className="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400"
+            >
+              Uploading{" "}
+              <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                {pendingCsvFile.name}
+              </span>{" "}
+              will immediately deactivate and sign out any active school user
+              whose School ID is not listed in this file. Staff and admin
+              accounts will not be affected.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingCsvFile(null)}
+                disabled={syncCsvMutation.isPending}
+                className="h-9 rounded-lg border border-neutral-200 dark:border-neutral-800 px-3.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmCsvSync()}
+                disabled={syncCsvMutation.isPending}
+                className="h-9 rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50"
+              >
+                {syncCsvMutation.isPending ? "Syncing…" : "Sync School IDs"}
               </button>
             </div>
           </div>

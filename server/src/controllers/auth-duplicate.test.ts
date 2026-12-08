@@ -289,4 +289,69 @@ describe('Duplicate Email Prevention in Account Creation', () => {
     assert.equal(res.body.available, false);
     assert.equal(res.body.message, 'An account with this email already exists.');
   });
+
+  it('preserves multi-word first names and 49-char last names when using structured name fields', async () => {
+    const email = `structured.name.${Date.now()}@wmsu.edu.ph`;
+    const longLastName = 'B'.repeat(49);
+    try {
+      const regRes = createMockRes();
+      await register(
+        {
+          body: {
+            firstName: 'Maria Clara',
+            middleInitial: 's',
+            lastName: longLastName,
+            email,
+            schoolId: '2025-88123',
+            password: 'ValidPassword123!',
+          },
+        } as any,
+        regRes as any,
+      );
+      assert.equal(regRes.statusCode, 200);
+      const { rows } = await pool.query(
+        'SELECT first_name, last_name FROM pending_registration WHERE LOWER(email) = $1',
+        [email],
+      );
+      assert.equal(rows[0]?.first_name, 'Maria Clara S.');
+      assert.equal(rows[0]?.last_name, longLastName);
+    } finally {
+      await pool.query('DELETE FROM pending_registration WHERE LOWER(email) = $1', [email]);
+    }
+  });
+
+  it('rejects registration when a verified user already owns the same normalized School ID', async () => {
+    const dupOwnerEmail = `schoolid.owner.${Date.now()}@wmsu.edu.ph`;
+    const dupAttemptEmail = `schoolid.attempt.${Date.now()}@wmsu.edu.ph`;
+    try {
+      await createUser({
+        firstName: 'Owner',
+        lastName: 'Student',
+        email: dupOwnerEmail,
+        schoolId: '2025-77777',
+        passwordHash: await hashPassword('ValidPassword123!'),
+        role: 'school_user',
+        isVerified: true,
+      });
+
+      const regRes = createMockRes();
+      await register(
+        {
+          body: {
+            firstName: 'Second',
+            lastName: 'Student',
+            email: dupAttemptEmail,
+            schoolId: '202577777',
+            password: 'ValidPassword123!',
+          },
+        } as any,
+        regRes as any,
+      );
+      assert.equal(regRes.statusCode, 409);
+      assert.equal(regRes.body.message, 'An account with this School ID already exists.');
+    } finally {
+      await pool.query('DELETE FROM pending_registration WHERE LOWER(email) = $1', [dupAttemptEmail]);
+      await pool.query('DELETE FROM "user" WHERE LOWER(email) IN ($1, $2)', [dupOwnerEmail, dupAttemptEmail]);
+    }
+  });
 });

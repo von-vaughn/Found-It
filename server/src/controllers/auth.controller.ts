@@ -6,12 +6,14 @@ import {
   findUserByEmail,
   findUserById,
   findUserWithHashByEmail,
+  findVerifiedUserBySchoolId,
   formatSuspensionMessage,
   isUserSuspended,
   markUserTutorialSeen,
   setUserVerified,
   updateUserPassword,
 } from '../repositories/user.repository';
+import { recordAuditLog } from '../repositories/audit-log.repository';
 import {
   completePendingRegistration,
   refreshPendingOtp,
@@ -73,7 +75,26 @@ const registerSchema = z
       .max(100)
       .refine(nameFitsColumns, {
         message: `Each part of your name must be at most ${NAME_PART_MAX} characters`,
-      }),
+      })
+      .optional(),
+    firstName: z
+      .string()
+      .trim()
+      .min(1, 'First name is required')
+      .max(NAME_PART_MAX, `First name must be at most ${NAME_PART_MAX} characters`)
+      .optional(),
+    middleInitial: z
+      .string()
+      .trim()
+      .max(1, 'Middle initial must be a single letter')
+      .regex(/^[A-Za-z]?$/, 'Middle initial must be a letter')
+      .optional(),
+    lastName: z
+      .string()
+      .trim()
+      .min(1, 'Last name is required')
+      .max(NAME_PART_MAX, `Last name must be at most ${NAME_PART_MAX} characters`)
+      .optional(),
     email: z
       .string()
       .trim()
@@ -89,7 +110,28 @@ const registerSchema = z
       .regex(/^[A-Za-z0-9-]+$/, 'School ID may only contain letters, numbers, and hyphens'),
     password: passwordSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const hasStructured = Boolean(data.firstName && data.lastName);
+    if (!hasStructured && !data.name) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['firstName'],
+        message: 'First name and last name are required',
+      });
+      return;
+    }
+    if (hasStructured && data.firstName && data.middleInitial) {
+      const combined = `${data.firstName} ${data.middleInitial.toUpperCase()}.`;
+      if (combined.length > NAME_PART_MAX) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['firstName'],
+          message: `First name with middle initial must be at most ${NAME_PART_MAX} characters`,
+        });
+      }
+    }
+  });
 
 const loginSchema = z
   .object({
@@ -157,26 +199,22 @@ function zodError(res: Response, error: z.ZodError): Response {
   });
 }
 
-const COOKIE_OPTIONS: CookieOptions = {
+const BASE_COOKIE_OPTIONS: CookieOptions = {
   httpOnly: true,
   secure: env.COOKIE_SECURE,
   sameSite: 'strict',
   path: '/api/auth',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
   // Note: domain is intentionally left UNSET so the cookie is host-only.
 };
 
-function setRefreshTokenCookie(res: Response, token: string): void {
-  res.cookie('refreshToken', token, COOKIE_OPTIONS);
+function setRefreshTokenCookie(res: Response, token: string, expiresAt?: Date): void {
+  const targetExpiry = expiresAt ?? refreshExpiryDate();
+  const maxAge = Math.max(0, targetExpiry.getTime() - Date.now());
+  res.cookie('refreshToken', token, { ...BASE_COOKIE_OPTIONS, maxAge });
 }
 
 function clearRefreshTokenCookie(res: Response): void {
-  res.clearCookie('refreshToken', {
-    httpOnly: true,
-    secure: env.COOKIE_SECURE,
-    sameSite: 'strict',
-    path: '/api/auth',
-  });
+  res.clearCookie('refreshToken', BASE_COOKIE_OPTIONS);
 }
 
 /** Fire-and-forget OTP dispatch: a mail failure is logged, never an unhandled rejection. */
@@ -193,12 +231,11 @@ function dispatchOtpEmail(
 }
 
 /**
- * POST /api/auth/check-email (also accepts GET with ?email=) — public.
+ * POST /api/auth/check-email — public.
  * Checks whether an email is already registered within the system.
  */
 export async function checkEmail(req: Request, res: Response): Promise<void> {
-  const rawEmail = req.method === 'GET' ? req.query.email : req.body?.email;
-  const parsed = checkEmailSchema.safeParse({ email: rawEmail });
+  const parsed = checkEmailSchema.safeParse({ email: req.body?.email });
   if (!parsed.success) {
     zodError(res, parsed.error);
     return;
@@ -231,7 +268,7 @@ export async function register(req: Request, res: Response): Promise<void> {
     zodError(res, parsed.error);
     return;
   }
-  const { name, email, schoolId, password } = parsed.data;
+  const { name, firstName: structuredFirst, middleInitial, lastName: structuredLast, email, schoolId, password } = parsed.data;
 
   const existing = await findUserByEmail(email);
   if (existing?.isVerified) {
@@ -239,9 +276,24 @@ export async function register(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const [firstNameRaw, ...restRaw] = name.trim().split(/\s+/);
-  const firstName = firstNameRaw;
-  const lastName = restRaw.join(' ') || firstName;
+  const existingSchoolId = await findVerifiedUserBySchoolId(schoolId);
+  if (existingSchoolId) {
+    res.status(409).json({ message: 'An account with this School ID already exists.' });
+    return;
+  }
+
+  let firstName: string;
+  let lastName: string;
+  if (structuredFirst && structuredLast) {
+    firstName = middleInitial
+      ? `${structuredFirst} ${middleInitial.toUpperCase()}.`
+      : structuredFirst;
+    lastName = structuredLast;
+  } else {
+    const [firstNameRaw, ...restRaw] = (name ?? '').trim().split(/\s+/);
+    firstName = firstNameRaw;
+    lastName = restRaw.join(' ') || firstName;
+  }
 
   const otp = generateOtp();
   const staged = await upsertPendingRegistration({
@@ -264,18 +316,18 @@ export async function register(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  void dispatchOtpEmail(email, otp, firstName);
+  void dispatchOtpEmail(email, otp, structuredFirst ?? firstName);
 
   res.status(200).json({ ...GENERIC_OTP_RESPONSE, registrationToken: staged.registrationToken });
 }
 
-function issueSession(res: Response, user: SafeUser, message: string): Promise<void> {
+async function issueSession(res: Response, user: SafeUser, message: string): Promise<void> {
   const accessToken = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
-  return storeRefreshToken(user.id, refreshToken, refreshExpiryDate()).then(() => {
-    setRefreshTokenCookie(res, refreshToken);
-    res.json({ message, user, accessToken });
-  });
+  const expiresAt = refreshExpiryDate();
+  await storeRefreshToken(user.id, refreshToken, expiresAt);
+  setRefreshTokenCookie(res, refreshToken, expiresAt);
+  res.json({ message, user, accessToken });
 }
 
 /** POST /api/auth/verify-email — public. Verifies OTP and issues host-only cookie. */
@@ -300,6 +352,10 @@ export async function verifyEmail(req: Request, res: Response): Promise<void> {
       }
       if (completed.reason === 'exists') {
         res.status(409).json({ message: 'An account with this email already exists. Please sign in.' });
+        return;
+      }
+      if (completed.reason === 'school_id_exists') {
+        res.status(409).json({ message: 'An account with this School ID already exists.' });
         return;
       }
       res.status(400).json({ message: GENERIC_OTP_ERROR });
@@ -334,12 +390,7 @@ export async function verifyEmail(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const accessToken = signAccessToken(verified);
-  const refreshToken = signRefreshToken(verified);
-  await storeRefreshToken(verified.id, refreshToken, refreshExpiryDate());
-  setRefreshTokenCookie(res, refreshToken);
-
-  res.json({ message: 'Email verified successfully.', user: verified, accessToken });
+  await issueSession(res, verified, 'Email verified successfully.');
 }
 
 /** POST /api/auth/resend-otp — public. Rate-limited and cooldown protected. */
@@ -428,6 +479,16 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
   await revokeAllUserTokens(user.id);
   clearRefreshTokenCookie(res);
 
+  await recordAuditLog({
+    actorId: user.id,
+    actorEmail: user.email,
+    actorRole: user.role,
+    action: 'updated',
+    entityType: 'user',
+    entityId: user.id,
+    summary: `Reset password via OTP for ${user.email}`,
+  });
+
   res.json({ message: 'Password reset successfully. Please sign in with your new password.' });
 }
 
@@ -481,16 +542,16 @@ export async function login(req: Request, res: Response): Promise<void> {
   }
 
   const { passwordHash: _omit, ...safe } = user;
-  const accessToken = signAccessToken(safe);
-  const refreshToken = signRefreshToken(safe);
-  await storeRefreshToken(safe.id, refreshToken, refreshExpiryDate());
-  setRefreshTokenCookie(res, refreshToken);
-
-  res.json({
-    message: 'Logged in successfully.',
-    user: safe,
-    accessToken,
+  await recordAuditLog({
+    actorId: safe.id,
+    actorEmail: safe.email,
+    actorRole: safe.role,
+    action: 'viewed',
+    entityType: 'user',
+    entityId: safe.id,
+    summary: `Signed in as ${safe.role} (${safe.email})`,
   });
+  await issueSession(res, safe, 'Logged in successfully.');
 }
 
 /** POST /api/auth/refresh — Cookie-only with Web Locks / 25s rotation grace window */
@@ -585,7 +646,8 @@ export async function refresh(req: Request, res: Response): Promise<void> {
 
   // Atomic rotation: if a concurrent request already rotated/revoked this token, re-evaluate
   const newRefreshToken = signRefreshToken(user);
-  const rotated = await rotateRefreshToken(token, newRefreshToken, user.id, refreshExpiryDate());
+  const newExpiresAt = refreshExpiryDate();
+  const rotated = await rotateRefreshToken(token, newRefreshToken, user.id, newExpiresAt);
   if (!rotated) {
     const latest = await findRefreshTokenRecord(token);
     if (
@@ -603,7 +665,7 @@ export async function refresh(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  setRefreshTokenCookie(res, newRefreshToken);
+  setRefreshTokenCookie(res, newRefreshToken, newExpiresAt);
   const accessToken = signAccessToken(user);
   res.json({ user, accessToken });
 }
@@ -667,5 +729,14 @@ export async function verifyAdminPassword(req: Request, res: Response): Promise<
     res.status(403).json({ message: 'Incorrect password.' });
     return;
   }
+  await recordAuditLog({
+    actorId: user.id,
+    actorEmail: user.email,
+    actorRole: user.role,
+    action: 'viewed',
+    entityType: 'user',
+    entityId: user.id,
+    summary: `Verified password for privileged action (${user.email})`,
+  });
   res.json({ verified: true });
 }

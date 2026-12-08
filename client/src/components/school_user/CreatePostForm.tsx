@@ -95,10 +95,10 @@ function splitDateTime(item: Item): { date: string; time: string } {
 }
 
 const inputClass =
-  "w-full h-11 px-3.5 text-sm bg-neutral-50 dark:bg-neutral-900 rounded-xl dark:text-neutral-100 focus:bg-white dark:focus:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 dark:focus-visible:ring-neutral-700 transition-colors";
+  "w-full h-11 px-3.5 text-sm bg-white border border-neutral-200 dark:bg-neutral-900 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:border-neutral-400 dark:focus:border-neutral-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 dark:focus-visible:ring-neutral-700 aria-[invalid=true]:border-[#E5192D] aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-[#E5192D]/30 transition-colors";
 
 const labelClass =
-  "block text-[11px] font-bold text-neutral-500 dark:text-neutral-400 capitalize mb-1.5";
+  "block text-[11px] font-bold text-neutral-500 dark:text-neutral-400 mb-1.5";
 
 type FieldId =
   | "report-title"
@@ -240,7 +240,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
   const [walkInOwnerContact, setWalkInOwnerContact] = useState("");
 
   useEffect(() => {
-    if (!postedAsStaff || isEditing || type !== "lost") {
+    if (!postedAsStaff || isEditing) {
       return;
     }
     const trimmed = ownerSchoolIdInput.trim();
@@ -275,6 +275,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
   }, [postedAsStaff, isEditing, type, ownerSchoolIdInput, ownerLookupRetryKey]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileCameraInputRef = useRef<HTMLInputElement>(null);
+  const mobileUploadInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [cameraState, setCameraState] = useState<
@@ -472,7 +473,28 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     };
   }, [needsLiveCamera]);
 
+  const resetValidationAndAttributionOnTabSwitch = () => {
+    setFieldErrors({});
+    setTouchedFields({});
+    setPhotoRequiredError(false);
+    if (postedAsStaff) {
+      setOwnerSchoolIdInput("");
+      setOwnerLookupState("idle");
+      setMatchedOwnerUserId(null);
+      setWalkInOwnerName("");
+      setWalkInOwnerContact("");
+    }
+  };
+
+  const handleLostTabSelect = () => {
+    if (type === "lost") return;
+    resetValidationAndAttributionOnTabSwitch();
+    setType("lost");
+  };
+
   const handleFoundTabSelect = () => {
+    if (type === "found") return;
+    resetValidationAndAttributionOnTabSwitch();
     setType("found");
     if (foundImages.length < MAX_POST_IMAGES) {
       setCameraState("starting");
@@ -721,7 +743,8 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
       errors["report-important-details"] = "Use 2,000 characters or fewer.";
     }
 
-    if (postedAsStaff && !isEditing && type === "lost") {
+    if (postedAsStaff && !isEditing) {
+      const personRole = type === "found" ? "finder" : "owner";
       if (ownerSchoolIdInput.trim().length < MIN_SCHOOL_ID_LENGTH) {
         errors["report-owner-school-id"] = `School ID must be at least ${MIN_SCHOOL_ID_LENGTH} characters.`;
       } else if (ownerLookupState === "checking") {
@@ -733,7 +756,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
       } else if (ownerLookupState === "not_found" || !matchedOwnerUserId) {
         if (walkInOwnerName.trim().length < 2) {
           errors["report-walkin-owner-name"] =
-            "Enter the owner's full name (at least 2 characters).";
+            `Enter the ${personRole}'s full name (at least 2 characters).`;
         }
         if (!isValidEmailOrPhone(walkInOwnerContact)) {
           errors["report-walkin-owner-contact"] =
@@ -1012,7 +1035,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
           images: finalImageUrls.length > 0 ? finalImageUrls : undefined,
           blurredImages: finalBlurredUrls.length > 0 ? finalBlurredUrls : undefined,
           ...(postedAsStaff ? { postedAsStaff: true } : {}),
-          ...(postedAsStaff && type === "lost"
+          ...(postedAsStaff
             ? ownerLookupState === "found" && matchedOwnerUserId
               ? {
                   ownerMode: "account" as const,
@@ -1065,7 +1088,9 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               role="tab"
               aria-selected={type === tab.id}
               onClick={() =>
-                tab.id === "found" ? handleFoundTabSelect() : setType(tab.id)
+                tab.id === "found"
+                  ? handleFoundTabSelect()
+                  : handleLostTabSelect()
               }
               className={`relative pb-2.5 text-sm font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 rounded-sm ${
                 type === tab.id
@@ -1088,10 +1113,10 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
         onChange={handleFieldChange}
         onBlur={handleFieldBlur}
         noValidate
-        className="mt-6 grid grid-cols-1 items-start gap-8 md:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-10"
+        className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-10"
       >
         {/* Left: photo — live camera for found items, file upload for lost */}
-        <div className="min-w-0 md:sticky md:top-24">
+        <div className="min-w-0 lg:sticky lg:top-24">
           <span className={labelClass}>
             Photos
             {type === "found" && (
@@ -1110,25 +1135,33 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                   accept="image/*"
                   capture="environment"
                   onChange={handleFileChange}
-                  className="sr-only"
-                  aria-hidden="true"
-                  tabIndex={-1}
+                  className="hidden"
                 />
+                {postedAsStaff && (
+                  <input
+                    ref={mobileUploadInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                )}
                 {foundImages.length === 0 ? (
                   <button
                     type="button"
                     onClick={() => mobileCameraInputRef.current?.click()}
-                    className={`w-full aspect-[4/5] rounded-xl overflow-hidden bg-neutral-50 dark:bg-neutral-900 border border-dashed flex flex-col items-center justify-center gap-2 p-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 cursor-pointer ${
+                    className={`w-full aspect-[4/3] rounded-xl overflow-hidden bg-white dark:bg-neutral-900 border border-dashed flex flex-col items-center justify-center gap-2 p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 cursor-pointer ${
                       photoRequiredError
                         ? "border-[#E5192D]"
-                        : "border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 hover:bg-neutral-100/60 dark:hover:bg-neutral-800"
+                        : "border-neutral-300 dark:border-neutral-700 hover:border-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                     }`}
                   >
                     <Camera
-                      className="h-6 w-6 text-neutral-300"
+                      className="h-6 w-6 text-neutral-400 dark:text-neutral-500"
                       aria-hidden="true"
                     />
-                    <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+                    <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                       Take a photo
                     </span>
                     <span className="text-[11px] text-neutral-400 dark:text-neutral-500">
@@ -1136,12 +1169,12 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                     </span>
                   </button>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-3">
+                  <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3">
                     <div className="grid grid-cols-2 gap-2">
                       {foundImages.map((preview, index) => (
                         <div
                           key={preview}
-                          className="relative aspect-square overflow-hidden rounded-lg bg-white dark:bg-neutral-900"
+                          className="relative aspect-square overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-800"
                         >
                           <img
                             src={preview}
@@ -1162,7 +1195,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                         <button
                           type="button"
                           onClick={() => mobileCameraInputRef.current?.click()}
-                          className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 px-3 text-center transition-colors hover:border-neutral-400 dark:hover:border-neutral-500 hover:bg-white dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400 cursor-pointer"
+                          className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 px-3 text-center transition-colors hover:border-neutral-400 dark:hover:border-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400 cursor-pointer"
                         >
                           <Camera
                             className="h-5 w-5 text-neutral-400"
@@ -1176,19 +1209,31 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                     </div>
                   </div>
                 )}
-                <p className="mt-2 text-center text-[11px] text-neutral-500 dark:text-neutral-400">
-                  {foundImages.length}/{MAX_POST_IMAGES} photos taken
-                </p>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {foundImages.length}/{MAX_POST_IMAGES} photos taken
+                  </p>
+                  {postedAsStaff && foundImages.length < MAX_POST_IMAGES && (
+                    <button
+                      type="button"
+                      onClick={() => mobileUploadInputRef.current?.click()}
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Upload photo
+                    </button>
+                  )}
+                </div>
               </>
             ) : (
             <>
               {foundImages.length < MAX_POST_IMAGES ? (
                 <>
                   <div
-                    className={`relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-neutral-950 ${
+                    className={`relative aspect-[4/5] w-full overflow-hidden rounded-xl border bg-neutral-950 ${
                       photoRequiredError && foundImages.length === 0
-                        ? "outline-2 outline-[#E5192D]"
-                        : ""
+                        ? "border-[#E5192D] ring-2 ring-[#E5192D]/30"
+                        : "border-neutral-200 dark:border-neutral-800"
                     }`}
                   >
                     <video
@@ -1238,14 +1283,12 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                             type="file"
                             accept="image/*"
                             onChange={handleFileChange}
-                            className="sr-only"
-                            aria-hidden="true"
-                            tabIndex={-1}
+                            className="hidden"
                           />
                           <button
                             type="button"
                             onClick={() => mobileCameraInputRef.current?.click()}
-                            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 cursor-pointer"
+                            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 cursor-pointer"
                           >
                             <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
                             Upload photo
@@ -1256,7 +1299,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                         type="button"
                         onClick={handleTakePhoto}
                         disabled={cameraState !== "ready"}
-                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-neutral-900 px-3.5 text-xs font-bold text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300 cursor-pointer"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-neutral-900 px-3.5 text-xs font-bold text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-500 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200 dark:disabled:bg-neutral-800 dark:disabled:text-neutral-500 cursor-pointer"
                       >
                         <Camera className="h-4 w-4" aria-hidden="true" />
                         {foundImages.length === 0 ? "Take photo" : "Take another"}
@@ -1327,60 +1370,74 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
             accept="image/*"
             multiple
             onChange={handleLostFileChange}
-            className="sr-only"
-            aria-hidden="true"
-            tabIndex={-1}
+            className="hidden"
           />
-          <div className="rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 p-3">
-            <div
-              className={`grid gap-2 ${
-                lostImages.length === 0 ? "grid-cols-1" : "grid-cols-2"
-              }`}
-            >
-              {lostImages.map((preview, index) => (
-                <div
-                  key={preview}
-                  className="relative aspect-square overflow-hidden rounded-lg bg-white dark:bg-neutral-900"
-                >
-                  <img
-                    src={preview}
-                    alt={`Lost item photo ${index + 1}`}
-                    className="h-full w-full object-cover"
-                  />
+          {lostImages.length === 0 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex aspect-[4/3] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-300 bg-white p-4 text-center transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-500 dark:hover:bg-neutral-800 lg:aspect-square"
+              >
+                <ImagePlus
+                  className="h-6 w-6 text-neutral-400 dark:text-neutral-500"
+                  aria-hidden="true"
+                />
+                <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                  Add photo
+                </span>
+                <span className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                  Up to {MAX_POST_IMAGES} photos (optional)
+                </span>
+              </button>
+              <p className="mt-2 text-center text-[11px] text-neutral-500 dark:text-neutral-400">
+                {lostImages.length}/{MAX_POST_IMAGES} selected
+              </p>
+            </>
+          ) : (
+            <div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
+              <div className="grid grid-cols-2 gap-2">
+                {lostImages.map((preview, index) => (
+                  <div
+                    key={preview}
+                    className="relative aspect-square overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-800"
+                  >
+                    <img
+                      src={preview}
+                      alt={`Lost item photo ${index + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveLostImage(preview)}
+                      aria-label={`Remove photo ${index + 1}`}
+                      className="absolute right-1 top-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/95 dark:bg-neutral-900/95 text-neutral-600 dark:text-neutral-400 shadow-sm transition-colors hover:bg-white hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+                {lostImages.length < MAX_POST_IMAGES && (
                   <button
                     type="button"
-                    onClick={() => handleRemoveLostImage(preview)}
-                    aria-label={`Remove photo ${index + 1}`}
-                    className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 dark:bg-neutral-900/95 text-neutral-600 dark:text-neutral-400 shadow-sm transition-colors hover:bg-white hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-neutral-300 px-3 text-center transition-colors hover:border-neutral-400 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400 dark:border-neutral-700 dark:hover:border-neutral-500 dark:hover:bg-neutral-800"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ImagePlus
+                      className="h-5 w-5 text-neutral-400 dark:text-neutral-500"
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                      Add photo
+                    </span>
                   </button>
-                </div>
-              ))}
-              {lostImages.length < MAX_POST_IMAGES && (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 px-3 text-center transition-colors hover:border-neutral-400 dark:hover:border-neutral-500 hover:bg-white dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400 ${
-                    lostImages.length === 0
-                      ? "aspect-[4/3] md:aspect-square"
-                      : "aspect-square"
-                  }`}
-                >
-                  <ImagePlus
-                    className="h-5 w-5 text-neutral-400 dark:text-neutral-500"
-                    aria-hidden="true"
-                  />
-                  <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                    Add photo
-                  </span>
-                </button>
-              )}
+                )}
+              </div>
+              <p className="mt-2 text-center text-[11px] text-neutral-500 dark:text-neutral-400">
+                {lostImages.length}/{MAX_POST_IMAGES} selected
+              </p>
             </div>
-            <p className="mt-2 text-center text-[11px] text-neutral-500 dark:text-neutral-400">
-              {lostImages.length}/{MAX_POST_IMAGES} selected
-            </p>
-          </div>
+          )}
           </>
           )}
           {type === "found" && photoRequiredError && (
@@ -1396,11 +1453,11 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
 
         {/* Right: details */}
         <div className="min-w-0 space-y-4">
-          {postedAsStaff && !isEditing && type === "lost" && (
+          {postedAsStaff && !isEditing && (
             <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 space-y-3 dark:border-neutral-800 dark:bg-neutral-900/60">
               <div>
                 <label htmlFor="report-owner-school-id" className={labelClass}>
-                  Owner&apos;s School ID{" "}
+                  {type === "found" ? "Finder's School ID" : "Owner's School ID"}{" "}
                   <span className="text-[#E5192D]" aria-hidden="true">
                     *
                   </span>
@@ -1508,8 +1565,8 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                       className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400"
                       aria-hidden="true"
                     />
-                    No registered account found — enter the owner&apos;s details
-                    below
+                    No registered account found — enter the{" "}
+                    {type === "found" ? "finder's" : "owner's"} details below
                   </p>
                 )}
                 {ownerLookupState !== "error" &&
@@ -1727,9 +1784,11 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder={
-                    type === "lost"
-                      ? "Where do you think you lost it?"
-                      : "Where did you find it?"
+                    postedAsStaff
+                      ? "e.g. 2nd floor study area, near Room 204"
+                      : type === "lost"
+                        ? "Where do you think you lost it?"
+                        : "Where did you find it?"
                   }
                   autoComplete="off"
                   spellCheck={false}
@@ -1813,7 +1872,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe the item's appearance"
-              className="w-full p-3.5 text-sm bg-neutral-50 dark:bg-neutral-900 rounded-xl dark:text-neutral-100 focus:bg-white dark:focus:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 dark:focus-visible:ring-neutral-700 transition-colors resize-none"
+              className="w-full p-3.5 text-sm bg-white border border-neutral-200 dark:bg-neutral-900 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:border-neutral-400 dark:focus:border-neutral-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 dark:focus-visible:ring-neutral-700 aria-[invalid=true]:border-[#E5192D] aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-[#E5192D]/30 transition-colors resize-none"
               {...errorProps("report-description")}
             />
             <FieldError
@@ -1835,7 +1894,7 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
               value={importantDetails}
               onChange={(e) => setImportantDetails(e.target.value)}
               placeholder="Unique mark only the owner would know…"
-              className="w-full p-3.5 text-sm bg-neutral-50 dark:bg-neutral-900 rounded-xl dark:text-neutral-100 focus:bg-white dark:focus:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 dark:focus-visible:ring-neutral-700 transition-colors resize-none"
+              className="w-full p-3.5 text-sm bg-white border border-neutral-200 dark:bg-neutral-900 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:border-neutral-400 dark:focus:border-neutral-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 dark:focus-visible:ring-neutral-700 aria-[invalid=true]:border-[#E5192D] aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-[#E5192D]/30 transition-colors resize-none"
               {...errorProps("report-important-details")}
             />
             <FieldError

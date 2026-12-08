@@ -6,13 +6,18 @@ import {
   type KeyboardEvent,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import axios from "axios";
 import { Eye, EyeOff, KeyRound, RotateCcw, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
-import { isSchoolEmail, SCHOOL_EMAIL_DOMAINS } from "@/context/auth-context";
+import {
+  isSchoolEmail,
+  SCHOOL_EMAIL_DOMAINS,
+  type Role,
+} from "@/context/auth-context";
+import { extractApiErrorMessage } from "@/lib/api";
 import { authService } from "@/services/authService";
 import { paths } from "@/routes/paths";
+import { resolveSafeRedirect } from "./schoolUserGuard";
 
 type AuthMode = "signin" | "signup" | "forgot";
 type SignupScreen = "email" | "profile" | "verify";
@@ -50,6 +55,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const [verificationCode, setVerificationCode] = useState("");
   const [verificationCountdown, setVerificationCountdown] = useState(30);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [resetCode, setResetCode] = useState("");
   const [resetCountdown, setResetCountdown] = useState(0);
   const [transitionDirection, setTransitionDirection] = useState<1 | -1>(1);
@@ -64,8 +70,15 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const reduceMotion = useReducedMotion();
-  const { login, signup, verifyOtp, resendOtp, checkEmailAvailability } =
-    useAuth();
+  const {
+    login,
+    signup,
+    verifyOtp,
+    resendOtp,
+    checkEmailAvailability,
+    pendingEmail,
+    hasPendingRegistration,
+  } = useAuth();
 
   const screenKey =
     mode === "signin"
@@ -103,11 +116,34 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     document.body.style.overflow = "hidden";
     emailInputRef.current?.focus();
 
+    const handleWindowKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (
+        event.key === "Tab" &&
+        dialogRef.current &&
+        !dialogRef.current.contains(document.activeElement)
+      ) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusable.length > 0) {
+          event.preventDefault();
+          (event.shiftKey ? focusable[focusable.length - 1] : focusable[0]).focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleWindowKeyDown);
+
     return () => {
+      window.removeEventListener("keydown", handleWindowKeyDown);
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus();
     };
-  }, []);
+  }, [onClose]);
 
   useEffect(() => {
     if (
@@ -232,29 +268,9 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     setForgotScreen(nextScreen);
   };
 
-  const extractErrorMessage = (err: unknown, fallback: string) => {
-    if (axios.isAxiosError<{ message?: string }>(err)) {
-      return err.response?.data?.message || fallback;
-    }
-    return fallback;
-  };
-
-  const getSafeRedirect = (defaultRolePath: string): string => {
-    try {
-      const searchParams = new URLSearchParams(location.search);
-      const redirectParam = searchParams.get("redirect");
-      if (
-        redirectParam &&
-        redirectParam.startsWith("/") &&
-        !redirectParam.startsWith("//") &&
-        !redirectParam.includes(":")
-      ) {
-        return redirectParam;
-      }
-    } catch {
-      // fallback
-    }
-    return defaultRolePath;
+  const getSafeRedirect = (role: Role | undefined, defaultRolePath: string): string => {
+    const redirectParam = new URLSearchParams(location.search).get("redirect");
+    return resolveSafeRedirect(redirectParam, role, defaultRolePath);
   };
 
   const handleSignIn = async (event: FormEvent<HTMLFormElement>) => {
@@ -290,6 +306,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
           return;
         }
         setError(res.message || "Invalid email or password.");
+        emailInputRef.current?.focus();
         return;
       }
       onClose();
@@ -297,9 +314,10 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
         res.role === "staff" || res.role === "admin"
           ? paths.admin
           : paths.dashboard;
-      navigate(getSafeRedirect(rolePath));
+      navigate(getSafeRedirect(res.role, rolePath));
     } catch {
       setError("Sign in failed. Check your connection and try again.");
+      emailInputRef.current?.focus();
     } finally {
       setIsLoading(false);
     }
@@ -326,8 +344,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     setError("");
 
     try {
-      const checkFn = checkEmailAvailability || authService.checkEmail;
-      const res = await checkFn(normalizedEmail);
+      const res = await checkEmailAvailability(normalizedEmail);
       if (!res.available) {
         setError(res.message || "An account with this email already exists.");
         emailInputRef.current?.focus();
@@ -348,12 +365,20 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     if (isLoading) return;
     setError("");
 
-    if (!firstName.trim()) {
+    const trimmedFirst = firstName.trim();
+    const trimmedMiddle = middleInitial.trim().toUpperCase();
+    const trimmedLast = lastName.trim();
+    if (!trimmedFirst) {
       setError("Enter your first name.");
       firstNameInputRef.current?.focus();
       return;
     }
-    if (!lastName.trim()) {
+    if (trimmedMiddle && `${trimmedFirst} ${trimmedMiddle}.`.length > 50) {
+      setError("First name with middle initial must be at most 50 characters.");
+      firstNameInputRef.current?.focus();
+      return;
+    }
+    if (!trimmedLast) {
       setError("Enter your last name.");
       return;
     }
@@ -377,18 +402,12 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
       return;
     }
 
-    const fullName = [
-      firstName.trim(),
-      middleInitial.trim() ? `${middleInitial.trim()}.` : "",
-      lastName.trim(),
-    ]
-      .filter(Boolean)
-      .join(" ");
-
     setIsLoading(true);
     try {
       const res = await signup({
-        name: fullName,
+        firstName: trimmedFirst,
+        ...(trimmedMiddle ? { middleInitial: trimmedMiddle } : {}),
+        lastName: trimmedLast,
         email,
         schoolId: trimmedSchoolId,
         password,
@@ -398,6 +417,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
           res.message ||
             "We couldn't create your account. Check your details and try again.",
         );
+        firstNameInputRef.current?.focus();
         return;
       }
       setVerificationCode("");
@@ -405,6 +425,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
       changeSignupScreen("verify");
     } catch {
       setError("Account creation failed. Check your connection and try again.");
+      firstNameInputRef.current?.focus();
     } finally {
       setIsLoading(false);
     }
@@ -416,6 +437,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
     setError("");
     if (!/^\d{6}$/.test(verificationCode)) {
       setError("Enter the complete 6-digit verification code.");
+      verificationInputRef.current?.focus();
       return;
     }
 
@@ -426,6 +448,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
         setError(
           result.message || "That code didn't work. Check it and try again.",
         );
+        verificationInputRef.current?.focus();
         return;
       }
       onClose();
@@ -433,26 +456,32 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
         result.role === "staff" || result.role === "admin"
           ? paths.admin
           : paths.dashboard;
-      navigate(getSafeRedirect(rolePath));
+      navigate(getSafeRedirect(result.role, rolePath));
     } catch {
       setError("Verification failed. Check your connection and try again.");
+      verificationInputRef.current?.focus();
     } finally {
       setIsVerifying(false);
     }
   };
 
   const handleResendCode = async () => {
-    if (verificationCountdown > 0) return;
-    const res = await resendOtp(email);
-    if (!res.success) {
-      setError(
-        res.message || "Could not resend code. Please wait before trying again.",
-      );
-      return;
+    if (isResending || verificationCountdown > 0) return;
+    setIsResending(true);
+    try {
+      const res = await resendOtp(email);
+      if (!res.success) {
+        setError(
+          res.message || "Could not resend code. Please wait before trying again.",
+        );
+        return;
+      }
+      setVerificationCode("");
+      setVerificationCountdown(60);
+      setError("");
+    } finally {
+      setIsResending(false);
     }
-    setVerificationCode("");
-    setVerificationCountdown(60);
-    setError("");
   };
 
   const handleForgotEmailSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -477,11 +506,12 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
       changeForgotScreen("reset");
     } catch (err) {
       setError(
-        extractErrorMessage(
+        extractApiErrorMessage(
           err,
           "Unable to send reset code. Please check your connection and try again.",
         ),
       );
+      emailInputRef.current?.focus();
     } finally {
       setIsLoading(false);
     }
@@ -529,30 +559,34 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
       );
     } catch (err) {
       setError(
-        extractErrorMessage(
+        extractApiErrorMessage(
           err,
           "Reset failed. Check your code and try again.",
         ),
       );
+      resetCodeInputRef.current?.focus();
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleResendResetCode = async () => {
-    if (resetCountdown > 0) return;
+    if (isResending || resetCountdown > 0) return;
     setError("");
+    setIsResending(true);
     try {
       await authService.forgotPassword({ email });
       setResetCode("");
       setResetCountdown(60);
     } catch (err) {
       setError(
-        extractErrorMessage(
+        extractApiErrorMessage(
           err,
           "Could not resend code. Please wait before trying again.",
         ),
       );
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -890,6 +924,14 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   ease: [0.16, 1, 0.3, 1],
                 }}
               >
+                <input
+                  type="email"
+                  name="username"
+                  autoComplete="username"
+                  value={email}
+                  readOnly
+                  hidden
+                />
                 <div className="flex items-center justify-between rounded-xl bg-neutral-50 dark:bg-neutral-800/70 px-4 py-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
@@ -925,7 +967,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     pattern="[0-9]{6}"
-                    maxLength={6}
                     value={resetCode}
                     onChange={(event) => {
                       setResetCode(
@@ -1015,13 +1056,15 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   <button
                     type="button"
                     onClick={handleResendResetCode}
-                    disabled={resetCountdown > 0}
+                    disabled={isResending || resetCountdown > 0}
                     className="inline-flex items-center gap-1.5 rounded-sm font-bold text-[#B42332] dark:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:text-neutral-500 dark:disabled:text-neutral-500"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    {resetCountdown > 0
-                      ? `Resend in ${resetCountdown}s`
-                      : "Resend code"}
+                    {isResending
+                      ? "Sending…"
+                      : resetCountdown > 0
+                        ? `Resend in ${resetCountdown}s`
+                        : "Resend code"}
                   </button>
                 </div>
               </motion.form>
@@ -1046,6 +1089,27 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   ease: [0.16, 1, 0.3, 1],
                 }}
               >
+                {hasPendingRegistration && pendingEmail && (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/70 px-3.5 py-2.5 text-xs">
+                    <span className="truncate text-neutral-700 dark:text-neutral-300">
+                      Pending verification for{" "}
+                      <strong className="font-semibold text-neutral-900 dark:text-neutral-100">
+                        {pendingEmail}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmail(pendingEmail);
+                        setError("");
+                        changeSignupScreen("verify");
+                      }}
+                      className="shrink-0 font-bold text-[#B42332] dark:text-red-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                    >
+                      Enter code
+                    </button>
+                  </div>
+                )}
                 <label
                   className="block text-sm font-semibold text-neutral-800 dark:text-neutral-200"
                   htmlFor="modal-signup-email"
@@ -1120,6 +1184,14 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   ease: [0.16, 1, 0.3, 1],
                 }}
               >
+                <input
+                  type="email"
+                  name="username"
+                  autoComplete="username"
+                  value={email}
+                  readOnly
+                  hidden
+                />
                 <div className="flex items-center justify-between rounded-xl bg-neutral-50 dark:bg-neutral-800/70 px-4 py-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
@@ -1177,9 +1249,15 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                       autoComplete="additional-name"
                       placeholder="—"
                       value={middleInitial}
-                      onChange={(event) =>
-                        setMiddleInitial(event.target.value.slice(0, 1))
-                      }
+                      onChange={(event) => {
+                        setMiddleInitial(
+                          event.target.value
+                            .replace(/[^A-Za-z]/g, "")
+                            .slice(0, 1)
+                            .toUpperCase(),
+                        );
+                        setError("");
+                      }}
                       maxLength={1}
                       aria-label="Middle Initial (optional)"
                       className="h-12 w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 text-center text-base text-neutral-900 dark:text-neutral-100 outline-none transition placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:border-[#E5192D] focus:ring-2 focus:ring-red-100 dark:focus:ring-red-500/25"
@@ -1349,6 +1427,26 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   ease: [0.16, 1, 0.3, 1],
                 }}
               >
+                <div className="flex items-center justify-between rounded-xl bg-neutral-50 dark:bg-neutral-800/70 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+                      Email Address
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                      {email}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      changeSignupScreen("email");
+                    }}
+                    className="ml-3 shrink-0 text-xs font-semibold text-[#E5192D] dark:text-red-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
+                  >
+                    Change
+                  </button>
+                </div>
                 <div>
                     <label
                       htmlFor="modal-verification-code"
@@ -1363,7 +1461,6 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     pattern="[0-9]{6}"
-                    maxLength={6}
                     value={verificationCode}
                     onChange={(event) => {
                       setVerificationCode(
@@ -1411,13 +1508,15 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
                   <button
                     type="button"
                     onClick={handleResendCode}
-                    disabled={verificationCountdown > 0}
+                    disabled={isResending || verificationCountdown > 0}
                     className="inline-flex items-center gap-1.5 rounded-sm font-bold text-[#B42332] dark:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:text-neutral-500 dark:disabled:text-neutral-500"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    {verificationCountdown > 0
-                      ? `Resend in ${verificationCountdown}s`
-                      : "Resend code"}
+                    {isResending
+                      ? "Sending…"
+                      : verificationCountdown > 0
+                        ? `Resend in ${verificationCountdown}s`
+                        : "Resend code"}
                   </button>
                 </div>
               </motion.form>
@@ -1456,7 +1555,7 @@ function PasswordInput({
         onChange={(event) => onChange(event.target.value)}
         required
         minLength={autoComplete === "new-password" ? 8 : undefined}
-        maxLength={autoComplete === "new-password" ? 72 : undefined}
+        maxLength={72}
         className="h-12 w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-4 pr-12 text-base text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 outline-none transition focus:border-[#E5192D] focus:ring-2 focus:ring-red-100 dark:focus:ring-red-500/25"
       />
       <button
