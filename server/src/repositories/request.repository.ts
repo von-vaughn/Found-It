@@ -1259,16 +1259,27 @@ export interface WalkInSchoolUserOption {
   schoolId: string | null;
 }
 
+export interface WalkInSchoolUserMatch extends WalkInSchoolUserOption {
+  firstName: string;
+  lastName: string;
+}
+
 /** Checks whether an active school_user account exists with the given School ID (or email-derived ID). */
 export async function findActiveSchoolUserBySchoolId(
   schoolId: string,
-): Promise<{ id: string } | null> {
+): Promise<WalkInSchoolUserMatch | null> {
   const trimmed = schoolId.trim();
   if (!trimmed) return null;
   const normalizedAlnum = trimmed.toLowerCase().replace(/[^a-z0-9]/g, "");
   const normalizedDigits = trimmed.replace(/\D/g, "");
-  const { rows } = await pool.query<{ id: string }>(
-    `SELECT id
+  const { rows } = await pool.query<{
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    school_id: string | null;
+  }>(
+    `SELECT id, first_name, last_name, email, school_id
      FROM "user"
      WHERE role = 'school_user'
        AND is_active = TRUE
@@ -1287,7 +1298,18 @@ export async function findActiveSchoolUserBySchoolId(
      LIMIT 1`,
     [trimmed, normalizedAlnum, normalizedDigits],
   );
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row) return null;
+  const firstName = row.first_name?.trim() ?? "";
+  const lastName = row.last_name?.trim() ?? "";
+  return {
+    id: row.id,
+    firstName,
+    lastName,
+    name: `${firstName} ${lastName}`.trim() || row.email,
+    email: row.email,
+    schoolId: row.school_id,
+  };
 }
 
 /** Searches active school_user accounts for Staff/Admin walk-in claim attribution. */

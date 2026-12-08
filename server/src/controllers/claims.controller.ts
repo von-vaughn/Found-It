@@ -198,7 +198,11 @@ export async function searchClaimantSchoolUsers(
 ): Promise<void> {
   if (typeof req.query.schoolId === "string") {
     const match = await findActiveSchoolUserBySchoolId(req.query.schoolId);
-    res.json({ exists: Boolean(match), userId: match?.id ?? null });
+    res.json({
+      exists: Boolean(match),
+      userId: match?.id ?? null,
+      user: match ?? null,
+    });
     return;
   }
   const search = typeof req.query.search === "string" ? req.query.search : "";

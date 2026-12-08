@@ -19,7 +19,10 @@ import { useBuildings } from "@/hooks/useBuildings";
 import { useIsMobileView } from "@/hooks/useIsMobileView";
 import { useCreateWalkInReturn } from "@/hooks/useReturns";
 import { localTodayDate } from "@/lib/date";
-import { checkSchoolUserBySchoolId } from "@/services/claimService";
+import {
+  checkSchoolUserBySchoolId,
+  type SchoolUserLookupMatch,
+} from "@/services/claimService";
 import { uploadImage } from "@/services/itemService";
 
 interface WalkInReturnModalProps {
@@ -33,7 +36,6 @@ interface WalkInReturnModalProps {
 
 type WalkInStep = "camera" | "details" | "confirmation";
 type CameraState = "starting" | "ready" | "error";
-type WalkInMode = "account" | "guest";
 type LookupState = "idle" | "checking" | "found" | "not_found";
 
 const inputClass =
@@ -85,14 +87,14 @@ export function WalkInReturnModal({
   const [capturedFile, setCapturedFile] = useState<Blob | null>(null);
   const [captureError, setCaptureError] = useState<string | null>(null);
 
-  // Walk-in finder identity state
-  const [mode, setMode] = useState<WalkInMode>("account");
-  const [accountSchoolId, setAccountSchoolId] = useState("");
-  const [lookupState, setLookupState] = useState<LookupState>("idle");
-  const [matchedUserId, setMatchedUserId] = useState<string | null>(null);
-  const [fullName, setFullName] = useState("");
+  // Walk-in finder identity state (unified School ID lookup)
   const [schoolId, setSchoolId] = useState("");
-  const [email, setEmail] = useState("");
+  const [lookupState, setLookupState] = useState<LookupState>("idle");
+  const [matchedUser, setMatchedUser] = useState<SchoolUserLookupMatch | null>(
+    null,
+  );
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
 
   // Exact return request fields from FoundReportFlow + required pickup instructions
   const [claimantTitle, setClaimantTitle] = useState(itemTitle ?? "");
@@ -184,10 +186,10 @@ export function WalkInReturnModal({
     return () => URL.revokeObjectURL(capturedPhoto);
   }, [capturedPhoto]);
 
-  // Privacy-safe School ID check for Has Account mode
+  // Unified School ID lookup
   useEffect(() => {
-    if (!open || step !== "details" || mode !== "account") return;
-    const trimmed = accountSchoolId.trim();
+    if (!open || step !== "details") return;
+    const trimmed = schoolId.trim();
     if (!trimmed) return;
 
     let cancelled = false;
@@ -198,16 +200,25 @@ export function WalkInReturnModal({
           if (cancelled) return;
           if (res.exists && res.userId) {
             setLookupState("found");
-            setMatchedUserId(res.userId);
+            setMatchedUser(
+              res.user ?? {
+                id: res.userId,
+                firstName: "",
+                lastName: "",
+                name: trimmed,
+                email: "",
+                schoolId: trimmed,
+              },
+            );
           } else {
             setLookupState("not_found");
-            setMatchedUserId(null);
+            setMatchedUser(null);
           }
         })
         .catch(() => {
           if (!cancelled) {
             setLookupState("not_found");
-            setMatchedUserId(null);
+            setMatchedUser(null);
           }
         });
     }, 250);
@@ -216,7 +227,7 @@ export function WalkInReturnModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, step, mode, accountSchoolId]);
+  }, [open, step, schoolId]);
 
   if (!open) return null;
 
@@ -286,26 +297,22 @@ export function WalkInReturnModal({
     event.preventDefault();
     setFormError(null);
 
-    if (mode === "account") {
-      if (!accountSchoolId.trim()) {
-        setFormError("Enter the School ID.");
+    const trimmedSchoolId = schoolId.trim();
+    const trimmedFirstName = firstName.trim();
+    const trimmedLastName = lastName.trim();
+
+    if (trimmedSchoolId.length < 2) {
+      setFormError("Enter the finder's School ID.");
+      return;
+    }
+    if (lookupState === "not_found") {
+      if (!trimmedFirstName || !trimmedLastName) {
+        setFormError("Enter the finder's first name and last name.");
         return;
       }
-      if (lookupState !== "found" || !matchedUserId) {
-        setFormError(
-          'No registered account found for this School ID. Use "No Account" instead.',
-        );
-        return;
-      }
-    } else {
-      if (fullName.trim().length < 2) {
-        setFormError("Enter the finder's full name.");
-        return;
-      }
-      if (schoolId.trim().length < 2) {
-        setFormError("Enter the finder's School ID.");
-        return;
-      }
+    } else if (lookupState !== "found" || !matchedUser) {
+      setFormError("Please wait while we verify the School ID.");
+      return;
     }
 
     if (
@@ -347,19 +354,18 @@ export function WalkInReturnModal({
         approvalInstructions: trimmedInstructions,
       };
 
-      if (mode === "account") {
+      if (lookupState === "found" && matchedUser) {
         await createWalkInReturn.mutateAsync({
           ...commonPayload,
           mode: "account",
-          userId: matchedUserId!,
+          userId: matchedUser.id,
         });
       } else {
         await createWalkInReturn.mutateAsync({
           ...commonPayload,
           mode: "guest",
-          fullName: fullName.trim(),
-          schoolId: schoolId.trim(),
-          email: email.trim() || undefined,
+          fullName: `${trimmedFirstName} ${trimmedLastName}`,
+          schoolId: trimmedSchoolId,
         });
       }
       toast.success("Walk-in return recorded.");
@@ -383,9 +389,11 @@ export function WalkInReturnModal({
   };
 
   const canSubmitDetails = Boolean(
-    (mode === "account"
-      ? accountSchoolId.trim() && lookupState === "found" && matchedUserId
-      : fullName.trim().length >= 2 && schoolId.trim().length >= 2) &&
+    schoolId.trim().length >= 2 &&
+      ((lookupState === "found" && matchedUser) ||
+        (lookupState === "not_found" &&
+          firstName.trim().length > 0 &&
+          lastName.trim().length > 0)) &&
       claimantTitle.trim() &&
       importantDetails.trim() &&
       location.trim() &&
@@ -649,151 +657,139 @@ export function WalkInReturnModal({
       {step === "details" && (
         <form
           onSubmit={handleDetailsSubmit}
-          className="max-h-[80vh] space-y-5 overflow-y-auto p-5 sm:p-6"
+          className="max-h-[82vh] space-y-5 overflow-y-auto p-5 sm:p-6"
         >
-          <div className="min-w-0 space-y-5">
-            {/* Walk-In Finder Identity */}
-            <div className="space-y-3 rounded-xl border border-neutral-200 dark:border-neutral-800 p-4">
-              <div
-                role="tablist"
-                aria-label="Finder account type"
-                className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-800"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "account"}
-                  onClick={() => {
-                    setMode("account");
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,230px)_minmax(0,1fr)] md:items-start">
+            {/* Left column: Walk-In Finder Identity (unified School ID lookup) */}
+            <div className="space-y-3 rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 md:sticky md:top-0">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                Finder details
+              </h3>
+              <div>
+                <label htmlFor="walkin-return-school-id" className={labelClass}>
+                  School ID{" "}
+                  <span className="text-[#E5192D]" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="walkin-return-school-id"
+                  type="text"
+                  value={schoolId}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setSchoolId(value);
                     setFormError(null);
+                    setMatchedUser(null);
+                    setLookupState(value.trim() ? "checking" : "idle");
                   }}
-                  className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
-                    mode === "account"
-                      ? "bg-white text-neutral-900 shadow-xs dark:bg-neutral-900 dark:text-neutral-100"
-                      : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200"
-                  }`}
-                >
-                  Has Account
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "guest"}
-                  onClick={() => {
-                    setMode("guest");
-                    setFormError(null);
-                  }}
-                  className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
-                    mode === "guest"
-                      ? "bg-white text-neutral-900 shadow-xs dark:bg-neutral-900 dark:text-neutral-100"
-                      : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200"
-                  }`}
-                >
-                  No Account
-                </button>
+                  placeholder="e.g. 2021-00318"
+                  autoComplete="off"
+                  maxLength={30}
+                  className={inputClass}
+                />
               </div>
 
-              {mode === "account" ? (
-                <div className="space-y-2">
-                  <label htmlFor="walkin-return-school-id" className={labelClass}>
-                    School ID <span className="text-[#E5192D]" aria-hidden="true">*</span>
-                  </label>
-                  <input
-                    id="walkin-return-school-id"
-                    type="text"
-                    value={accountSchoolId}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setAccountSchoolId(value);
-                      setFormError(null);
-                      if (!value.trim()) {
-                        setLookupState("idle");
-                        setMatchedUserId(null);
-                      } else {
-                        setLookupState("checking");
-                        setMatchedUserId(null);
-                      }
-                    }}
-                    placeholder="e.g. 2021-00318"
-                    autoComplete="off"
-                    className={inputClass}
+              {lookupState === "checking" && (
+                <p className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
                   />
-                  {lookupState === "checking" && (
-                    <p className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                      <Loader2
-                        className="h-3.5 w-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                      Checking School ID…
-                    </p>
-                  )}
-                  {lookupState === "found" && (
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Registered school user account found.
-                    </p>
-                  )}
-                  {lookupState === "not_found" && (
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-                      <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      No active account matches this School ID. Switch to &ldquo;No
-                      Account&rdquo; to continue.
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div>
-                    <label htmlFor="walkin-return-guest-name" className={labelClass}>
-                      Full Name <span className="text-[#E5192D]" aria-hidden="true">*</span>
-                    </label>
-                    <input
-                      id="walkin-return-guest-name"
-                      type="text"
-                      value={fullName}
-                      onChange={(event) => {
-                        setFullName(event.target.value);
-                        setFormError(null);
-                      }}
-                      placeholder="e.g. Juan Dela Cruz"
-                      className={inputClass}
+                  Checking School ID…
+                </p>
+              )}
+
+              {lookupState === "found" && matchedUser && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+                >
+                  <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0"
+                      aria-hidden="true"
                     />
+                    Registered user found
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dt className="text-emerald-700/80 dark:text-emerald-400/80">
+                      Name
+                    </dt>
+                    <dd className="font-semibold">{matchedUser.name}</dd>
+                    <dt className="text-emerald-700/80 dark:text-emerald-400/80">
+                      School ID
+                    </dt>
+                    <dd className="font-mono">
+                      {matchedUser.schoolId || schoolId.trim()}
+                    </dd>
+                    {matchedUser.email && (
+                      <>
+                        <dt className="text-emerald-700/80 dark:text-emerald-400/80">
+                          Email
+                        </dt>
+                        <dd className="truncate">{matchedUser.email}</dd>
+                      </>
+                    )}
+                  </dl>
+                </div>
+              )}
+
+              {lookupState === "not_found" && (
+                <div className="space-y-3">
+                  <p
+                    role="status"
+                    className="flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                  >
+                    <AlertCircle
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      No registered account found for this School ID. Enter the
+                      finder&apos;s name below to continue.
+                    </span>
+                  </p>
+                  <div className="space-y-3">
                     <div>
-                      <label htmlFor="walkin-return-guest-id" className={labelClass}>
-                        School ID <span className="text-[#E5192D]" aria-hidden="true">*</span>
+                      <label
+                        htmlFor="walkin-return-first-name"
+                        className={labelClass}
+                      >
+                        First name{" "}
+                        <span className="text-[#E5192D]" aria-hidden="true">*</span>
                       </label>
                       <input
-                        id="walkin-return-guest-id"
+                        id="walkin-return-first-name"
                         type="text"
                         required
-                        value={schoolId}
+                        maxLength={60}
+                        value={firstName}
                         onChange={(event) => {
-                          setSchoolId(event.target.value);
+                          setFirstName(event.target.value);
                           setFormError(null);
                         }}
-                        placeholder="e.g. 2022-01420"
+                        placeholder="e.g. Juan"
                         className={inputClass}
                       />
                     </div>
                     <div>
                       <label
-                        htmlFor="walkin-return-guest-email"
+                        htmlFor="walkin-return-last-name"
                         className={labelClass}
                       >
-                        Email{" "}
-                        <span className="font-normal text-neutral-400">(optional)</span>
+                        Last name{" "}
+                        <span className="text-[#E5192D]" aria-hidden="true">*</span>
                       </label>
                       <input
-                        id="walkin-return-guest-email"
-                        type="email"
-                        value={email}
+                        id="walkin-return-last-name"
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={lastName}
                         onChange={(event) => {
-                          setEmail(event.target.value);
+                          setLastName(event.target.value);
                           setFormError(null);
                         }}
-                        placeholder="e.g. juan@wmsu.edu.ph"
+                        placeholder="e.g. Dela Cruz"
                         className={inputClass}
                       />
                     </div>
@@ -802,6 +798,8 @@ export function WalkInReturnModal({
               )}
             </div>
 
+            {/* Right column: Item details */}
+            <div className="min-w-0 space-y-5">
             <div>
               <label htmlFor="walkin-found-item-title" className={labelClass}>
                 What is it? <span className="text-[#E5192D]" aria-hidden="true">*</span>
@@ -974,6 +972,7 @@ export function WalkInReturnModal({
                 placeholder="e.g. Bring valid School ID to OSA Window 2, 8 AM–5 PM"
                 className={inputClass}
               />
+            </div>
             </div>
           </div>
 

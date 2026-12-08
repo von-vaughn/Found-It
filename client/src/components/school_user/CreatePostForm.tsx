@@ -771,12 +771,67 @@ export const CreatePostForm: React.FC<CreatePostFormProps> = ({
     );
   })();
 
+  const hasCreateChanges = (() => {
+    if (isEditing) return false;
+    if (initialDraft) {
+      const draftDescription =
+        initialDraft.description === DEFAULT_DESCRIPTION_PLACEHOLDER
+          ? ""
+          : (initialDraft.description ?? "");
+      const draftImages = (initialDraft.images ?? []).slice(0, MAX_POST_IMAGES);
+      const currentImages = type === "found" ? foundImages : lostImages;
+      const imagesChanged =
+        (type === "found" && foundImagesChanged) ||
+        currentImages.length !== draftImages.length ||
+        currentImages.some((url, index) => url !== draftImages[index]);
+
+      return (
+        type !== initialDraft.type ||
+        title.trim() !== initialDraft.title.trim() ||
+        color.trim() !== (initialDraft.color ?? "").trim() ||
+        dateValue !== (initialDraft.date ?? "") ||
+        timeValue !== (initialDraft.time ?? "") ||
+        building.trim() !== (initialDraft.building ?? "").trim() ||
+        location.trim() !== (initialDraft.location ?? "").trim() ||
+        description.trim() !== draftDescription.trim() ||
+        importantDetails.trim() !==
+          (initialDraft.importantDetails ?? "").trim() ||
+        category !== (initialDraft.category ?? "") ||
+        (isOtherCategory(category)
+          ? customCategory.trim() !== (initialDraft.customCategory ?? "").trim()
+          : false) ||
+        imagesChanged
+      );
+    }
+
+    return (
+      title.trim() !== "" ||
+      color.trim() !== "" ||
+      dateValue !== "" ||
+      timeValue !== "" ||
+      building.trim() !== "" ||
+      location.trim() !== "" ||
+      description.trim() !== "" ||
+      importantDetails.trim() !== "" ||
+      category !== "" ||
+      customCategory.trim() !== "" ||
+      foundImages.length > 0 ||
+      lostImages.length > 0 ||
+      (postedAsStaff &&
+        (ownerSchoolIdInput.trim() !== "" ||
+          walkInOwnerName.trim() !== "" ||
+          walkInOwnerContact.trim() !== ""))
+    );
+  })();
+
+  const isFormDirty = isEditing ? hasEditChanges : hasCreateChanges;
+
   const isSubmitDisabled =
     isSubmitting || !isFormComplete || (isEditing && !hasEditChanges);
 
   useEffect(() => {
-    onDirtyChange?.(isEditing && hasEditChanges);
-  }, [hasEditChanges, isEditing, onDirtyChange]);
+    onDirtyChange?.(isFormDirty);
+  }, [isFormDirty, onDirtyChange]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

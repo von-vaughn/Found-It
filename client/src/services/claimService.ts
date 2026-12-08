@@ -136,15 +136,31 @@ export type CreateWalkInClaimPayload =
       notes?: string;
     };
 
+export interface SchoolUserLookupMatch {
+  id: string;
+  firstName: string;
+  lastName: string;
+  name: string;
+  email: string;
+  schoolId: string | null;
+}
+
 /** GET /api/claims/admin/school-users?schoolId=... — check if an active school user exists by School ID. */
-export async function checkSchoolUserBySchoolId(
-  schoolId: string,
-): Promise<{ exists: boolean; userId: string | null }> {
-  const { data } = await api.get<{ exists: boolean; userId: string | null }>(
-    "/claims/admin/school-users",
-    { params: { schoolId: schoolId.trim() } },
-  );
-  return data;
+export async function checkSchoolUserBySchoolId(schoolId: string): Promise<{
+  exists: boolean;
+  userId: string | null;
+  user: SchoolUserLookupMatch | null;
+}> {
+  const { data } = await api.get<{
+    exists: boolean;
+    userId: string | null;
+    user?: SchoolUserLookupMatch | null;
+  }>("/claims/admin/school-users", { params: { schoolId: schoolId.trim() } });
+  return {
+    exists: data.exists,
+    userId: data.userId,
+    user: data.user ?? null,
+  };
 }
 
 /** POST /api/claims/admin/walk-in — record and complete a walk-in claim at OSA. */

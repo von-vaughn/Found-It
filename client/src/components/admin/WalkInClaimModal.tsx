@@ -6,7 +6,10 @@ import {
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { checkSchoolUserBySchoolId } from "@/services/claimService";
+import {
+  checkSchoolUserBySchoolId,
+  type SchoolUserLookupMatch,
+} from "@/services/claimService";
 import { useCreateWalkInClaim } from "@/hooks/useClaims";
 
 interface WalkInClaimModalProps {
@@ -17,7 +20,6 @@ interface WalkInClaimModalProps {
   onSuccess: () => void;
 }
 
-type WalkInMode = "account" | "guest";
 type LookupState = "idle" | "checking" | "found" | "not_found";
 
 export function WalkInClaimModal({
@@ -27,14 +29,13 @@ export function WalkInClaimModal({
   onClose,
   onSuccess,
 }: WalkInClaimModalProps) {
-  const [mode, setMode] = useState<WalkInMode>("account");
-  const [accountSchoolId, setAccountSchoolId] = useState("");
-  const [lookupState, setLookupState] = useState<LookupState>("idle");
-  const [matchedUserId, setMatchedUserId] = useState<string | null>(null);
-
-  const [fullName, setFullName] = useState("");
   const [schoolId, setSchoolId] = useState("");
-  const [contact, setContact] = useState("");
+  const [lookupState, setLookupState] = useState<LookupState>("idle");
+  const [matchedUser, setMatchedUser] = useState<SchoolUserLookupMatch | null>(
+    null,
+  );
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [error, setError] = useState("");
 
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -51,8 +52,8 @@ export function WalkInClaimModal({
   }, [open]);
 
   useEffect(() => {
-    if (!open || mode !== "account") return;
-    const trimmed = accountSchoolId.trim();
+    if (!open) return;
+    const trimmed = schoolId.trim();
     if (!trimmed) return;
 
     let cancelled = false;
@@ -63,16 +64,25 @@ export function WalkInClaimModal({
           if (cancelled) return;
           if (res.exists && res.userId) {
             setLookupState("found");
-            setMatchedUserId(res.userId);
+            setMatchedUser(
+              res.user ?? {
+                id: res.userId,
+                firstName: "",
+                lastName: "",
+                name: trimmed,
+                email: "",
+                schoolId: trimmed,
+              },
+            );
           } else {
             setLookupState("not_found");
-            setMatchedUserId(null);
+            setMatchedUser(null);
           }
         })
         .catch(() => {
           if (!cancelled) {
             setLookupState("not_found");
-            setMatchedUserId(null);
+            setMatchedUser(null);
           }
         });
     }, 250);
@@ -81,30 +91,36 @@ export function WalkInClaimModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, mode, accountSchoolId]);
+  }, [open, schoolId]);
 
   if (!open) return null;
+
+  const trimmedSchoolId = schoolId.trim();
+  const trimmedFirstName = firstName.trim();
+  const trimmedLastName = lastName.trim();
+  const canSubmit =
+    !createWalkInClaim.isPending &&
+    trimmedSchoolId.length >= 2 &&
+    ((lookupState === "found" && Boolean(matchedUser)) ||
+      (lookupState === "not_found" &&
+        trimmedFirstName.length > 0 &&
+        trimmedLastName.length > 0));
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
 
-    if (mode === "account") {
-      if (!accountSchoolId.trim()) {
-        setError("Enter the claimant's School ID.");
-        return;
-      }
-      if (lookupState !== "found" || !matchedUserId) {
-        setError(
-          'No registered account found for this School ID. Use "No account" instead.',
-        );
-        return;
-      }
+    if (trimmedSchoolId.length < 2) {
+      setError("Enter the claimant's School ID.");
+      return;
+    }
+
+    if (lookupState === "found" && matchedUser) {
       try {
         await createWalkInClaim.mutateAsync({
           itemId,
           mode: "account",
-          userId: matchedUserId,
+          userId: matchedUser.id,
         });
         toast.success("Walk-in claim recorded and item marked as claimed.");
         onSuccess();
@@ -116,24 +132,25 @@ export function WalkInClaimModal({
       return;
     }
 
-    if (fullName.trim().length < 2) {
-      setError("Enter the claimant's full name.");
-      return;
-    }
-    if (schoolId.trim().length < 2) {
-      setError("Enter the claimant's School Id.");
+    if (lookupState !== "not_found") {
+      setError("Please wait while we verify the School ID.");
       return;
     }
 
+    if (!trimmedFirstName || !trimmedLastName) {
+      setError("Enter the claimant's first name and last name.");
+      return;
+    }
+
+    const fullName = `${trimmedFirstName} ${trimmedLastName}`;
     try {
       await createWalkInClaim.mutateAsync({
         itemId,
         mode: "guest",
-        fullName: fullName.trim(),
-        schoolId: schoolId.trim(),
-        contact: contact.trim() || undefined,
+        fullName,
+        schoolId: trimmedSchoolId,
       });
-      toast.success(`Item marked as claimed by ${fullName.trim()}.`);
+      toast.success(`Item marked as claimed by ${fullName}.`);
       onSuccess();
     } catch (err) {
       const msg = (err as { response?: { data?: { message?: string } } })
@@ -189,97 +206,82 @@ export function WalkInClaimModal({
           </button>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Claimant account type"
-          className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-800"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "account"}
-            onClick={() => {
-              setMode("account");
-              setError("");
-            }}
-            className={`inline-flex h-9 items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
-              mode === "account"
-                ? "bg-white text-neutral-900 shadow-xs dark:bg-neutral-900 dark:text-neutral-100"
-                : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-            }`}
-          >
-            Registered user
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "guest"}
-            onClick={() => {
-              setMode("guest");
-              setError("");
-            }}
-            className={`inline-flex h-9 items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
-              mode === "guest"
-                ? "bg-white text-neutral-900 shadow-xs dark:bg-neutral-900 dark:text-neutral-100"
-                : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-            }`}
-          >
-            No account
-          </button>
-        </div>
-
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {mode === "account" ? (
-            <div className="space-y-2.5">
+          <div className="space-y-3">
+            <div>
               <label
-                htmlFor="walkin-account-school-id"
+                htmlFor="walkin-claim-school-id"
                 className="block text-xs font-semibold text-neutral-800 dark:text-neutral-200"
               >
                 School ID <span className="text-[#E5192D]">*</span>
               </label>
               <input
-                id="walkin-account-school-id"
+                id="walkin-claim-school-id"
                 type="text"
                 autoComplete="off"
                 maxLength={30}
-                value={accountSchoolId}
+                value={schoolId}
                 onChange={(event) => {
                   const next = event.target.value;
-                  setAccountSchoolId(next);
-                  setMatchedUserId(null);
+                  setSchoolId(next);
+                  setMatchedUser(null);
                   setLookupState(next.trim() ? "checking" : "idle");
                   setError("");
                 }}
                 placeholder="Enter student School ID (e.g., 2022-00412)"
-                className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-800"
+                className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-800"
               />
+            </div>
 
-              {lookupState === "checking" && (
-                <p className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                  <Loader2
-                    className="h-3.5 w-3.5 animate-spin"
-                    aria-hidden="true"
-                  />
-                  Checking School ID…
-                </p>
-              )}
+            {lookupState === "checking" && (
+              <p className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin"
+                  aria-hidden="true"
+                />
+                Checking School ID…
+              </p>
+            )}
 
-              {lookupState === "found" && (
-                <p
-                  role="status"
-                  className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-                >
+            {lookupState === "found" && matchedUser && (
+              <div
+                role="status"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
                   <CheckCircle2
                     className="h-4 w-4 shrink-0"
                     aria-hidden="true"
                   />
-                  School ID found. Ready to mark as claimed.
-                </p>
-              )}
+                  Registered user found
+                </div>
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                  <dt className="text-emerald-700/80 dark:text-emerald-400/80">
+                    Name
+                  </dt>
+                  <dd className="font-semibold">{matchedUser.name}</dd>
+                  <dt className="text-emerald-700/80 dark:text-emerald-400/80">
+                    School ID
+                  </dt>
+                  <dd className="font-mono">
+                    {matchedUser.schoolId || trimmedSchoolId}
+                  </dd>
+                  {matchedUser.email && (
+                    <>
+                      <dt className="text-emerald-700/80 dark:text-emerald-400/80">
+                        Email
+                      </dt>
+                      <dd className="truncate">{matchedUser.email}</dd>
+                    </>
+                  )}
+                </dl>
+              </div>
+            )}
 
-              {lookupState === "not_found" && (
+            {lookupState === "not_found" && (
+              <div className="space-y-3">
                 <p
-                  role="alert"
+                  role="status"
                   className="flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
                 >
                   <AlertCircle
@@ -287,82 +289,58 @@ export function WalkInClaimModal({
                     aria-hidden="true"
                   />
                   <span>
-                    No registered account found for this School ID. Double-check
-                    the ID or switch to &ldquo;No account&rdquo;.
+                    No registered account found for this School ID. Enter the
+                    claimant&apos;s name below to continue.
                   </span>
                 </p>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div>
-                <label
-                  htmlFor="walkin-fullname"
-                  className="block text-xs font-semibold text-neutral-800 dark:text-neutral-200"
-                >
-                  Full name <span className="text-[#E5192D]">*</span>
-                </label>
-                <input
-                  id="walkin-fullname"
-                  type="text"
-                  required
-                  maxLength={120}
-                  value={fullName}
-                  onChange={(event) => {
-                    setFullName(event.target.value);
-                    setError("");
-                  }}
-                  placeholder="e.g., Juan Dela Cruz"
-                  className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-800"
-                />
-              </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="walkin-school-id"
-                    className="block text-xs font-semibold text-neutral-800 dark:text-neutral-200"
-                  >
-                    School Id{" "}
-                    <span className="text-[#E5192D]">*</span>
-                  </label>
-                  <input
-                    id="walkin-school-id"
-                    type="text"
-                    required
-                    maxLength={30}
-                    value={schoolId}
-                    onChange={(event) => {
-                      setSchoolId(event.target.value);
-                      setError("");
-                    }}
-                    placeholder="e.g., 2022-00412"
-                    className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-800"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="walkin-contact"
-                    className="block text-xs font-semibold text-neutral-800 dark:text-neutral-200"
-                  >
-                    Email{" "}
-                    <span className="font-normal text-neutral-400">
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="walkin-contact"
-                    type="text"
-                    maxLength={120}
-                    value={contact}
-                    onChange={(event) => setContact(event.target.value)}
-                    placeholder="Email address"
-                    className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-800"
-                  />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="walkin-claim-first-name"
+                      className="block text-xs font-semibold text-neutral-800 dark:text-neutral-200"
+                    >
+                      First name <span className="text-[#E5192D]">*</span>
+                    </label>
+                    <input
+                      id="walkin-claim-first-name"
+                      type="text"
+                      required
+                      maxLength={60}
+                      value={firstName}
+                      onChange={(event) => {
+                        setFirstName(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="e.g., Juan"
+                      className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-800"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="walkin-claim-last-name"
+                      className="block text-xs font-semibold text-neutral-800 dark:text-neutral-200"
+                    >
+                      Last name <span className="text-[#E5192D]">*</span>
+                    </label>
+                    <input
+                      id="walkin-claim-last-name"
+                      type="text"
+                      required
+                      maxLength={60}
+                      value={lastName}
+                      onChange={(event) => {
+                        setLastName(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="e.g., Dela Cruz"
+                      className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-800"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {error && (
             <p
@@ -384,10 +362,7 @@ export function WalkInClaimModal({
             </button>
             <button
               type="submit"
-              disabled={
-                createWalkInClaim.isPending ||
-                (mode === "account" && lookupState !== "found")
-              }
+              disabled={!canSubmit}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {createWalkInClaim.isPending
