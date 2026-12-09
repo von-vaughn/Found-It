@@ -94,6 +94,10 @@ export function AdminLayout() {
           toast.error("Could not update this notification. Please try again."),
       });
     }
+    if (notification.kind === "account") {
+      navigate(adminSectionPaths.overview);
+      return;
+    }
     if (notification.kind === "flag") {
       navigate(adminSectionPaths.reported);
       return;

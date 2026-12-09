@@ -1,13 +1,18 @@
 import api from "@/lib/api";
 
-export type NotificationKind = "claim" | "return" | "item" | "flag";
+export type NotificationKind = "claim" | "return" | "item" | "flag" | "account";
 export type NotificationEvent =
   | "submitted"
   | "approved"
   | "rejected"
+  | "claimed"
   | "returned"
   | "deleted"
-  | "flagged";
+  | "flagged"
+  | "published"
+  | "received"
+  | "updated"
+  | "expiring";
 
 export interface ServerNotification {
   id: string;
@@ -44,9 +49,9 @@ export function formatNotificationTime(value: string): string {
 export function notificationStatusLabel(
   event: NotificationEvent,
 ): string {
-  return event === "submitted"
-    ? "Pending"
-    : event[0].toUpperCase() + event.slice(1);
+  if (event === "submitted") return "Pending";
+  if (event === "published") return "Posted";
+  return event[0].toUpperCase() + event.slice(1);
 }
 
 interface ListNotificationsResponse {

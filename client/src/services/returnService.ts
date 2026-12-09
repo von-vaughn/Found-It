@@ -152,10 +152,18 @@ export async function updateReturnStatus(
   id: string,
   status: Exclude<ServerClaimStatus, "pending" | "claimed">,
   instructions?: string,
+  reason?: string,
 ): Promise<ServerClaim> {
+  const payload: {
+    status: Exclude<ServerClaimStatus, "pending" | "claimed">;
+    instructions?: string;
+    reason?: string;
+  } = { status };
+  if (instructions) payload.instructions = instructions;
+  if (reason) payload.reason = reason;
   const { data } = await api.patch<UpdateReturnResponse>(
     `/returns/admin/${id}/status`,
-    instructions ? { status, instructions } : { status },
+    payload,
   );
   return data.returnRequest;
 }

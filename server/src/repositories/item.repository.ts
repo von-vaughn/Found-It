@@ -1,7 +1,11 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../config/db';
 import type { Item, ItemFlag, ReportType } from '../types/items';
-import { createFinderSurrenderReminderNotification } from './notification.repository';
+import {
+  cleanupNotificationsForDeletedItem,
+  createFinderSurrenderReminderNotification,
+  createOsaReceiptConfirmedNotification,
+} from './notification.repository';
 
 interface ItemRow {
   id: string;
@@ -922,10 +926,20 @@ export async function updateOsaReceipt(
   let updatedCount = 0;
   try {
     await client.query('BEGIN');
-    const { rows: locked } = await client.query<{ id: string }>(
-      `SELECT i.id
+    const { rows: locked } = await client.query<{
+      id: string;
+      name: string;
+      received_by_osa: boolean;
+      reporter_id: string;
+      posted_as_staff: boolean;
+      reporter_active: boolean;
+      reporter_verified: boolean;
+    }>(
+      `SELECT i.id, i.name, i.received_by_osa, r.user_id AS reporter_id, r.posted_as_staff,
+              u.is_active AS reporter_active, u.is_verified AS reporter_verified
        FROM item i
        JOIN report r ON r.id = i.report_id
+       JOIN "user" u ON u.id = r.user_id
        WHERE i.id = $1 AND r.report_type = 'found'
        FOR UPDATE OF i`,
       [id],
@@ -954,6 +968,22 @@ export async function updateOsaReceipt(
       [id, receivedByOsa],
     );
     updatedCount = rowCount ?? 0;
+    if (
+      updatedCount > 0 &&
+      receivedByOsa &&
+      !locked[0].received_by_osa &&
+      !locked[0].posted_as_staff &&
+      locked[0].reporter_id !== viewerId &&
+      locked[0].reporter_active &&
+      locked[0].reporter_verified
+    ) {
+      await createOsaReceiptConfirmedNotification(client, {
+        finderId: locked[0].reporter_id,
+        itemId: locked[0].id,
+        itemName: locked[0].name,
+        kind: 'item',
+      });
+    }
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1106,6 +1136,7 @@ export async function warnExpiringUnsurrenderedFoundItems(
        FROM item i
        JOIN report r ON r.id = i.report_id
        WHERE r.report_type = 'found'
+         AND r.posted_as_staff = FALSE
          AND i.received_by_osa = FALSE
          AND i.expiry_warning_sent_at IS NULL
          AND i.created_at <= NOW() - ($1::int * INTERVAL '1 day')
@@ -1125,7 +1156,7 @@ export async function warnExpiringUnsurrenderedFoundItems(
       const daysLeft = Math.max(1, Number(row.days_left) || 1);
       await client.query(
         `INSERT INTO notification (user_id, item_id, request_id, kind, event, title, message)
-         VALUES ($1, $2, NULL, 'item', 'submitted', 'Found post expiring soon', $3)`,
+         VALUES ($1, $2, NULL, 'item', 'expiring', 'Found post expiring soon', $3)`,
         [
           row.reporter_id,
           row.item_id,
@@ -1172,6 +1203,7 @@ export async function deleteExpiredUnsurrenderedFoundItems(
        FROM item i
        JOIN report r ON r.id = i.report_id
        WHERE r.report_type = 'found'
+         AND r.posted_as_staff = FALSE
          AND i.received_by_osa = FALSE
          AND i.created_at <= NOW() - ($1::int * INTERVAL '1 day')
          AND NOT EXISTS (
@@ -1216,6 +1248,9 @@ export async function deleteExpiredUnsurrenderedFoundItems(
           ],
         );
       }
+
+      // Clean up stale open flag / pending claim notifications before deleting the report.
+      await cleanupNotificationsForDeletedItem(row.item_id, client);
 
       // Deleting the report cascades to item, image, request, and item_flag.
       await client.query(`DELETE FROM report WHERE id = $1`, [row.report_id]);

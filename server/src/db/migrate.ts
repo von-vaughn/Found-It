@@ -164,9 +164,9 @@ export async function migrate(): Promise<void> {
       user_id UUID NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
       item_id UUID REFERENCES item(id) ON DELETE SET NULL,
       request_id UUID REFERENCES request(id) ON DELETE SET NULL,
-      kind VARCHAR(10) NOT NULL CHECK (kind IN ('claim', 'return', 'item', 'flag')),
+      kind VARCHAR(10) NOT NULL CHECK (kind IN ('claim', 'return', 'item', 'flag', 'account')),
       event VARCHAR(20) NOT NULL
-        CHECK (event IN ('submitted', 'approved', 'rejected', 'returned', 'deleted', 'flagged')),
+        CHECK (event IN ('submitted', 'approved', 'rejected', 'claimed', 'returned', 'deleted', 'flagged', 'published', 'received', 'updated', 'expiring')),
       title TEXT NOT NULL,
       message TEXT NOT NULL,
       is_read BOOLEAN NOT NULL DEFAULT FALSE,
@@ -348,12 +348,12 @@ export async function migrate(): Promise<void> {
         SELECT 1 FROM pg_constraint
         WHERE conrelid = 'notification'::regclass
           AND conname = 'notification_kind_check'
-          AND pg_get_constraintdef(oid) LIKE '%flag%'
+          AND pg_get_constraintdef(oid) LIKE '%account%'
       ) OR NOT EXISTS (
         SELECT 1 FROM pg_constraint
         WHERE conrelid = 'notification'::regclass
           AND conname = 'notification_event_check'
-          AND pg_get_constraintdef(oid) LIKE '%flagged%'
+          AND pg_get_constraintdef(oid) LIKE '%expiring%'
       ) THEN
         FOR c IN
           SELECT conname
@@ -364,8 +364,8 @@ export async function migrate(): Promise<void> {
           EXECUTE format('ALTER TABLE notification DROP CONSTRAINT IF EXISTS %I', c.conname);
         END LOOP;
         ALTER TABLE notification
-          ADD CONSTRAINT notification_kind_check CHECK (kind IN ('claim', 'return', 'item', 'flag')),
-          ADD CONSTRAINT notification_event_check CHECK (event IN ('submitted', 'approved', 'rejected', 'returned', 'deleted', 'flagged'));
+          ADD CONSTRAINT notification_kind_check CHECK (kind IN ('claim', 'return', 'item', 'flag', 'account')),
+          ADD CONSTRAINT notification_event_check CHECK (event IN ('submitted', 'approved', 'rejected', 'claimed', 'returned', 'deleted', 'flagged', 'published', 'received', 'updated', 'expiring'));
       END IF;
     END $$;
   `);

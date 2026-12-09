@@ -61,11 +61,26 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
           toast.error("Could not update this notification. Please try again."),
       });
     }
+    if (notification.kind === "account") {
+      navigate("/dashboard/profile");
+      return;
+    }
+    const isLostItemOwnerReturnNotice =
+      notification.kind === "return" &&
+      (notification.title === "Someone returned your lost item" ||
+        notification.title === "Approved return cancelled" ||
+        notification.title === "Lost item returned");
+    if (isLostItemOwnerReturnNotice && notification.itemId) {
+      navigate(`/dashboard/items/${notification.itemId}`);
+      return;
+    }
     const isClaimOrReturnOutcome =
       (notification.kind === "claim" || notification.kind === "return") &&
-      notification.event !== "submitted";
+      notification.event !== "submitted" &&
+      notification.event !== "received";
     if (isClaimOrReturnOutcome) {
       const statusTab =
+        notification.event === "claimed" ||
         notification.title === "Item claimed"
           ? "Claimed"
           : notification.event === "approved"
@@ -109,7 +124,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 Notifications
               </h1>
               <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
-                {notifications.length} updates · {unreadCount} unread
+                {notifications.length}{" "}
+                {notifications.length === 1 ? "update" : "updates"} ·{" "}
+                {unreadCount} unread
               </p>
             </header>
 

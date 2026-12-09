@@ -7,9 +7,11 @@ import {
 import { isDriveConfigured, uploadFileToDrive } from "../utils/google-drive";
 import { fetchRemoteImageBuffer, generateBlurredImage } from "../utils/image-blur";
 import {
+  cleanupNotificationsForDeletedRequest,
   createClaimedNotifications,
   createAdminSubmissionNotifications,
   createFinderClaimSubmissionNotification,
+  createOsaReceiptConfirmedNotification,
   createPublishedRejectedReturnNotification,
   createRequestStatusNotification,
   createReturnFinderSurrenderReminderNotification,
@@ -720,12 +722,16 @@ export async function updateReturnOsaReceipt(
     await client.query("BEGIN");
     const { rows: existing } = await client.query<{
       status: ClaimStatus;
+      received_by_osa: boolean;
+      item_id: string;
+      item_name: string;
       requester_id: string | null;
       item_owner_id: string;
       posted_as_staff: boolean;
       published_item_id: string | null;
     }>(
-      `SELECT rq.status, rq.user_id AS requester_id, r.user_id AS item_owner_id,
+      `SELECT rq.status, rq.received_by_osa, rq.item_id, i.name AS item_name,
+              rq.user_id AS requester_id, r.user_id AS item_owner_id,
               r.posted_as_staff, rq.published_item_id
        FROM request rq
        JOIN item i ON i.id = rq.item_id
@@ -765,6 +771,21 @@ export async function updateReturnOsaReceipt(
       [requestId, receivedByOsa],
     );
     updatedId = rows[0]?.id ?? null;
+    if (
+      updatedId &&
+      receivedByOsa &&
+      !existing[0].received_by_osa &&
+      existing[0].requester_id &&
+      existing[0].requester_id !== actorUserId
+    ) {
+      await createOsaReceiptConfirmedNotification(client, {
+        finderId: existing[0].requester_id,
+        itemId: existing[0].item_id,
+        requestId,
+        itemName: existing[0].item_name,
+        kind: "return",
+      });
+    }
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");
@@ -967,6 +988,8 @@ async function updateRequestStatusById(
         status: "rejected",
         requesterId: current.user_id,
         itemOwnerId: current.item_owner_id,
+        itemPostedAsStaff: current.posted_as_staff,
+        actorUserId: releasedByUserId,
         reason: trimmedReason ?? undefined,
         notifyOwnerOnReturnRejected: true,
       });
@@ -980,6 +1003,8 @@ async function updateRequestStatusById(
         itemName: current.item_name,
         requesterId: current.user_id,
         itemOwnerId: current.item_owner_id,
+        itemPostedAsStaff: current.posted_as_staff,
+        actorUserId: releasedByUserId,
         status,
       });
     } else if (
@@ -995,6 +1020,8 @@ async function updateRequestStatusById(
         status,
         requesterId: current.user_id,
         itemOwnerId: current.item_owner_id,
+        itemPostedAsStaff: current.posted_as_staff,
+        actorUserId: releasedByUserId,
         reason: status === "rejected" ? (trimmedReason ?? undefined) : undefined,
         instructions:
           status === "approved" ? (trimmedInstructions ?? undefined) : undefined,
@@ -1072,12 +1099,13 @@ export function updateReturnStatusById(
   status: Exclude<ClaimStatus, "pending" | "claimed">,
   approvalInstructions?: string,
   releasedByUserId?: string,
+  rejectionReason?: string,
 ): Promise<Claim | null> {
   return updateRequestStatusById(
     "return",
     id,
     status,
-    undefined,
+    rejectionReason,
     approvalInstructions,
     releasedByUserId,
   );
@@ -1152,7 +1180,16 @@ async function createRequest(
     requestId = rows[0].id;
     await createAdminSubmissionNotifications(client, requestId);
     if (kind === "claim") {
-      await createFinderClaimSubmissionNotification(client, requestId);
+      const notifiedFinder = await createFinderClaimSubmissionNotification(
+        client,
+        requestId,
+      );
+      if (notifiedFinder) {
+        await client.query(
+          `UPDATE item SET last_finder_reminder_at = NOW() WHERE id = $1`,
+          [input.itemId],
+        );
+      }
     }
     await client.query("COMMIT");
   } catch (error) {
@@ -1216,13 +1253,40 @@ async function deleteRequest(
   userId: string,
   requestId: string,
 ): Promise<boolean> {
-  const { rowCount } = await pool.query(
-    `DELETE FROM request
-     WHERE id = $1 AND user_id = $2 AND kind = $3 AND status = 'pending'
-       AND ($3 <> 'return' OR received_by_osa = FALSE)`,
-    [requestId, userId, kind],
-  );
-  return rowCount === 1;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: locked } = await client.query<{ item_id: string }>(
+      `SELECT item_id
+       FROM request
+       WHERE id = $1 AND user_id = $2 AND kind = $3 AND status = 'pending'
+         AND ($3 <> 'return' OR received_by_osa = FALSE)
+       FOR UPDATE`,
+      [requestId, userId, kind],
+    );
+    if (!locked[0]) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    const itemId = locked[0].item_id;
+    // Delete request-scoped submitted notifications BEFORE deleting the request,
+    // because ON DELETE SET NULL would otherwise null out notification.request_id.
+    await client.query(
+      `DELETE FROM notification
+       WHERE request_id = $1
+         AND event = 'submitted'`,
+      [requestId],
+    );
+    await client.query(`DELETE FROM request WHERE id = $1`, [requestId]);
+    await cleanupNotificationsForDeletedRequest(client, requestId, itemId, kind);
+    await client.query("COMMIT");
+    return true;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export function updateClaim(
@@ -1534,6 +1598,8 @@ export async function createWalkInClaim(
       itemName: item.name,
       requesterId: linkedUserId,
       itemOwnerId: item.reporter_id,
+      itemPostedAsStaff: item.posted_as_staff,
+      actorUserId: input.releasedByUserId,
       status: "claimed",
     });
 
@@ -1780,6 +1846,8 @@ export async function createWalkInReturn(
       status: "approved",
       requesterId: linkedUserId,
       itemOwnerId: item.reporter_id,
+      itemPostedAsStaff: item.posted_as_staff,
+      actorUserId: input.recordedByUserId,
       instructions: trimmedInstructions ?? undefined,
     });
 

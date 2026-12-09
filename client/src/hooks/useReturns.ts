@@ -289,12 +289,14 @@ export function useUpdateAdminReturnStatus() {
       id,
       status,
       instructions,
+      reason,
     }: {
       id: string;
       status: Exclude<ServerClaimStatus, "pending" | "claimed">;
       instructions?: string;
-    }) => updateReturnStatus(id, status, instructions),
-    onMutate: async ({ id, status, instructions }) => {
+      reason?: string;
+    }) => updateReturnStatus(id, status, instructions, reason),
+    onMutate: async ({ id, status, instructions, reason }) => {
       await queryClient.cancelQueries({ queryKey: returnKeys.all });
       const snapshot = snapshotReturnCaches(queryClient);
       updateReturnAcrossCaches(queryClient, id, (request) => ({
@@ -303,6 +305,7 @@ export function useUpdateAdminReturnStatus() {
         ...(instructions !== undefined
           ? { approvalInstructions: instructions }
           : {}),
+        ...(reason !== undefined ? { rejectionReason: reason } : {}),
       }));
       return { snapshot };
     },

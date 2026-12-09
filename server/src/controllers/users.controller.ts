@@ -15,6 +15,11 @@ import {
   updateUserRole,
 } from '../repositories/user.repository';
 import { recordAuditLog } from '../repositories/audit-log.repository';
+import {
+  createRoleChangedNotification,
+  createSuspensionLiftedNotification,
+  purgeAdminNotificationsForUser,
+} from '../repositories/notification.repository';
 import { revokeAllUserTokens } from '../repositories/refresh-token.repository';
 import { ROLES, type Role } from '../types/roles';
 import { hashPassword } from '../utils/password';
@@ -221,6 +226,13 @@ export async function changeUserRole(req: Request, res: Response): Promise<void>
       return;
     }
     await revokeAllUserTokens(target.id);
+    if (parsed.data.role === 'school_user') {
+      await purgeAdminNotificationsForUser(target.id);
+    }
+    await createRoleChangedNotification({
+      userId: target.id,
+      newRoleDisplay: roleDisplay(parsed.data.role),
+    });
     await recordAuditLog({
       actorId: req.user!.sub,
       actorEmail: req.user!.email,
@@ -236,6 +248,13 @@ export async function changeUserRole(req: Request, res: Response): Promise<void>
   const updated = await updateUserRole(target.id, parsed.data.role);
   if (updated && target.role !== parsed.data.role) {
     await revokeAllUserTokens(target.id);
+    if (target.role !== 'school_user' && parsed.data.role === 'school_user') {
+      await purgeAdminNotificationsForUser(target.id);
+    }
+    await createRoleChangedNotification({
+      userId: target.id,
+      newRoleDisplay: roleDisplay(parsed.data.role),
+    });
     await recordAuditLog({
       actorId: req.user!.sub,
       actorEmail: req.user!.email,
@@ -319,7 +338,11 @@ export async function changeUserSuspension(req: Request, res: Response): Promise
     return;
   }
   if (!parsed.data.suspended) {
+    const wasSuspended = isUserSuspended(target);
     const updated = await setUserSuspension(target.id, null, null);
+    if (wasSuspended) {
+      await createSuspensionLiftedNotification({ userId: target.id });
+    }
     await recordAuditLog({
       actorId: req.user!.sub,
       actorEmail: req.user!.email,

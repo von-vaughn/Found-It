@@ -58,6 +58,11 @@ function requestIdParam(req: Request): string | null {
 const adminReturnStatusSchema = z
   .object({
     status: z.enum(["approved", "rejected", "returned"]),
+    reason: z
+      .string()
+      .trim()
+      .max(500, "Rejection reason must be at most 500 characters.")
+      .optional(),
     instructions: z
       .string()
       .trim()
@@ -250,6 +255,7 @@ export async function updateAdminReturnStatus(
       parsed.data.status,
       parsed.data.instructions,
       req.user!.sub,
+      parsed.data.reason,
     );
   } catch (error) {
     if (error instanceof CannotReviewOwnPostError) {
@@ -546,6 +552,7 @@ export async function submitWalkInReturn(
   }
 
   try {
+    const targetOwner = await findItemOwner(parsed.data.itemId);
     const returnRequest = await createWalkInReturn({
       ...parsed.data,
       recordedByUserId: req.user!.sub,
@@ -563,8 +570,9 @@ export async function submitWalkInReturn(
           : `Recorded walk-in return for "${returnRequest.item}" from ${returnRequest.claimant} (no account) and approved for owner pickup.`,
     });
     res.status(201).json({
-      message:
-        "Walk-in return recorded. The lost item owner has been notified with a pickup QR pass.",
+      message: targetOwner?.postedAsStaff
+        ? "Walk-in return recorded and approved for owner pickup."
+        : "Walk-in return recorded. The lost item owner has been notified with a pickup QR pass.",
       returnRequest,
     });
   } catch (error) {

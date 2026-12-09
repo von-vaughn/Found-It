@@ -369,6 +369,16 @@ describe("Claim Finder Alert & Deferred Competing-Claim Rejection Workflow", () 
     const ownerWithPending = await findItemOwner(item.id);
     assert.equal(ownerWithPending?.hasPendingRequest, true);
 
+    // Automatic claim surrender alert starts the 3-hour cooldown to avoid redundant spam
+    const immediateReminder = await sendFinderReminder(item.id);
+    assert.equal(immediateReminder.status, "cooldown");
+
+    // Once the 3-hour cooldown elapses, manual reminder succeeds and restarts cooldown
+    await pool.query(
+      `UPDATE item SET last_finder_reminder_at = NOW() - INTERVAL '4 hours' WHERE id = $1`,
+      [item.id],
+    );
+
     const firstReminder = await sendFinderReminder(item.id);
     assert.equal(firstReminder.status, "sent");
 

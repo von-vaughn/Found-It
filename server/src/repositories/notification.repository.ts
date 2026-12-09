@@ -1,14 +1,19 @@
 import type { PoolClient } from "pg";
 import { pool } from "../config/db";
 
-export type NotificationKind = "claim" | "return" | "item" | "flag";
+export type NotificationKind = "claim" | "return" | "item" | "flag" | "account";
 export type NotificationEvent =
   | "submitted"
   | "approved"
   | "rejected"
+  | "claimed"
   | "returned"
   | "deleted"
-  | "flagged";
+  | "flagged"
+  | "published"
+  | "received"
+  | "updated"
+  | "expiring";
 
 export interface Notification {
   id: string;
@@ -68,12 +73,16 @@ export async function createAdminSubmissionNotifications(
               END || item.name || '.'
      FROM request rq
      JOIN item ON item.id = rq.item_id
+     JOIN report ON report.id = item.report_id
      JOIN "user" submitter ON submitter.id = rq.user_id
      CROSS JOIN "user" admin
      WHERE rq.id = $1
        AND admin.role IN ('staff', 'admin')
        AND admin.is_active = TRUE
-       AND admin.is_verified = TRUE`,
+       AND admin.is_verified = TRUE
+       AND (admin.suspended_until IS NULL OR admin.suspended_until <= NOW())
+       AND admin.id <> rq.user_id
+       AND NOT (report.posted_as_staff = FALSE AND admin.id = report.user_id)`,
     [requestId],
   );
 }
@@ -81,12 +90,14 @@ export async function createAdminSubmissionNotifications(
 /**
  * Alerts the school_user finder when someone submits a claim on their Found
  * post while the physical item has not yet been received by OSA.
+ * Deduplicated per item so multiple/resubmitted claims do not spam the finder.
+ * Returns true if a notification was inserted.
  */
 export async function createFinderClaimSubmissionNotification(
   client: PoolClient,
   requestId: string,
-): Promise<void> {
-  await client.query(
+): Promise<boolean> {
+  const { rowCount } = await client.query(
     `INSERT INTO notification (
        user_id, item_id, request_id, kind, event, title, message
      )
@@ -101,12 +112,23 @@ export async function createFinderClaimSubmissionNotification(
      WHERE rq.id = $1
        AND rq.kind = 'claim'
        AND item.received_by_osa = FALSE
+       AND report.posted_as_staff = FALSE
        AND reporter.id <> rq.user_id
        AND reporter.role = 'school_user'
        AND reporter.is_active = TRUE
-       AND reporter.is_verified = TRUE`,
+       AND reporter.is_verified = TRUE
+       AND (reporter.suspended_until IS NULL OR reporter.suspended_until <= NOW())
+       AND NOT EXISTS (
+         SELECT 1 FROM notification existing
+         WHERE existing.user_id = reporter.id
+           AND existing.item_id = rq.item_id
+           AND existing.kind = 'claim'
+           AND existing.event = 'submitted'
+           AND existing.title = 'Someone claimed your found item'
+       )`,
     [requestId],
   );
+  return (rowCount ?? 0) > 0;
 }
 
 export async function createFinderSurrenderReminderNotification(
@@ -165,7 +187,7 @@ export async function createPublishedRejectedReturnNotification(
   await client.query(
     `INSERT INTO notification (
        user_id, item_id, request_id, kind, event, title, message
-     ) VALUES ($1, $2, $3, 'return', 'approved', $4, $5)`,
+     ) VALUES ($1, $2, $3, 'item', 'published', $4, $5)`,
     [
       input.finderId,
       input.publishedItemId,
@@ -187,6 +209,8 @@ export async function createRequestStatusNotification(
     status: NotificationEvent;
     requesterId: string | null;
     itemOwnerId: string;
+    itemPostedAsStaff?: boolean;
+    actorUserId?: string;
     reason?: string;
     instructions?: string;
     notifyOwnerOnReturnRejected?: boolean;
@@ -227,7 +251,7 @@ export async function createRequestStatusNotification(
           ? `${input.itemName} has been returned to its owner.`
           : `Your return of ${input.itemName} to the OSA office has been recorded.`;
 
-  if (input.requesterId) {
+  if (input.requesterId && input.requesterId !== input.actorUserId) {
     await client.query(
       `INSERT INTO notification (
          user_id, item_id, request_id, kind, event, title, message
@@ -245,10 +269,14 @@ export async function createRequestStatusNotification(
   }
 
   // 2. When a return request is approved or completed, notify the person who lost the item
+  // Skip when the lost item was posted at the OSA desk on behalf of a walk-in guest
+  // (posted_as_staff = TRUE) or when the owner is the acting staff member.
   if (
     input.kind === "return" &&
+    !input.itemPostedAsStaff &&
     input.itemOwnerId &&
-    input.itemOwnerId !== input.requesterId
+    input.itemOwnerId !== input.requesterId &&
+    input.itemOwnerId !== input.actorUserId
   ) {
     if (input.status === "approved") {
       const ownerMessage = input.instructions
@@ -313,10 +341,46 @@ export async function createClaimedNotifications(
     itemName: string;
     requesterId: string | null;
     itemOwnerId: string;
+    itemPostedAsStaff?: boolean;
+    actorUserId?: string;
     status?: "claimed" | "returned";
   },
 ): Promise<void> {
-  if (!input.requesterId) {
+  const shouldNotifyOwner =
+    !input.itemPostedAsStaff &&
+    Boolean(input.itemOwnerId) &&
+    input.itemOwnerId !== input.requesterId &&
+    input.itemOwnerId !== input.actorUserId;
+
+  const shouldNotifyClaimant =
+    Boolean(input.requesterId) && input.requesterId !== input.actorUserId;
+
+  if (shouldNotifyClaimant && input.requesterId) {
+    const claimantEvent: NotificationEvent =
+      input.status === "returned" ? "returned" : "claimed";
+    const claimantTitle =
+      input.status === "returned" ? "Item returned" : "Item claimed";
+    const claimantMessage =
+      input.status === "returned"
+        ? `${input.itemName} has been returned to you.`
+        : `You have successfully claimed "${input.itemName}".`;
+
+    await client.query(
+      `INSERT INTO notification (
+         user_id, item_id, request_id, kind, event, title, message
+       ) VALUES ($1, $2, $3, 'claim', $4, $5, $6)`,
+      [
+        input.requesterId,
+        input.itemId,
+        input.requestId,
+        claimantEvent,
+        claimantTitle,
+        claimantMessage,
+      ],
+    );
+  }
+
+  if (shouldNotifyOwner) {
     await client.query(
       `INSERT INTO notification (
          user_id, item_id, request_id, kind, event, title, message
@@ -328,33 +392,7 @@ export async function createClaimedNotifications(
         `${input.itemName} has been successfully returned to its rightful owner.`,
       ],
     );
-    return;
   }
-
-  const claimantTitle =
-    input.status === "returned" ? "Item returned" : "Item claimed";
-  const claimantMessage =
-    input.status === "returned"
-      ? `${input.itemName} has been returned to you.`
-      : `You have successfully claimed "${input.itemName}".`;
-
-  await client.query(
-    `INSERT INTO notification (
-       user_id, item_id, request_id, kind, event, title, message
-     ) VALUES
-       ($1, $2, $3, 'claim', $4, $5, $6),
-       ($7, $2, $3, 'claim', 'returned', 'Item returned', $8)`,
-    [
-      input.requesterId,
-      input.itemId,
-      input.requestId,
-      input.status === "returned" ? "returned" : "approved",
-      claimantTitle,
-      claimantMessage,
-      input.itemOwnerId,
-      `${input.itemName} has been successfully returned to its rightful owner.`,
-    ],
-  );
 }
 
 export interface NotificationSummary {
@@ -487,7 +525,9 @@ export async function createAdminItemFlagNotifications(input: {
      WHERE flagger.id = $3
        AND admin.role IN ('staff', 'admin')
        AND admin.is_active = TRUE
-       AND admin.is_verified = TRUE`,
+       AND admin.is_verified = TRUE
+       AND (admin.suspended_until IS NULL OR admin.suspended_until <= NOW())
+       AND admin.id <> flagger.id`,
     [input.itemId, input.itemName, input.reporterId, input.reason],
   );
 }
@@ -496,7 +536,10 @@ export async function createItemDeletedNotification(input: {
   userId: string;
   itemName: string;
   reason: string;
+  actorRole?: "staff" | "admin";
 }): Promise<void> {
+  const actorLabel =
+    input.actorRole === "staff" ? "OSA staff" : "an administrator";
   await pool.query(
     `INSERT INTO notification (
        user_id, item_id, request_id, kind, event, title, message
@@ -504,8 +547,180 @@ export async function createItemDeletedNotification(input: {
      VALUES ($1, NULL, NULL, 'item', 'deleted', $2, $3)`,
     [
       input.userId,
-      'Your item report was removed',
-      `Your report "${input.itemName}" was removed by an administrator. Reason: ${input.reason}`,
+      "Your item report was removed",
+      `Your report "${input.itemName}" was removed by ${actorLabel}. Reason: ${input.reason}`,
     ],
+  );
+}
+
+export async function createOsaReceiptConfirmedNotification(
+  client: PoolClient,
+  input: {
+    finderId: string;
+    itemId: string;
+    requestId?: string | null;
+    itemName: string;
+    kind: "item" | "return";
+  },
+): Promise<void> {
+  await client.query(
+    `INSERT INTO notification (
+       user_id, item_id, request_id, kind, event, title, message
+     ) VALUES ($1, $2, $3, $4, 'received', 'Item received by OSA', $5)`,
+    [
+      input.finderId,
+      input.itemId,
+      input.requestId ?? null,
+      input.kind,
+      `OSA confirmed receipt of "${input.itemName}". Thank you for surrendering the item.`,
+    ],
+  );
+}
+
+export async function createDelegatedPostNotification(input: {
+  userId: string;
+  itemId: string;
+  itemName: string;
+  reportType: "lost" | "found";
+}): Promise<void> {
+  const typeLabel = input.reportType === "found" ? "found" : "lost";
+  await pool.query(
+    `INSERT INTO notification (
+       user_id, item_id, request_id, kind, event, title, message
+     ) VALUES ($1, $2, NULL, 'item', 'published', 'OSA posted a report for you', $3)`,
+    [
+      input.userId,
+      input.itemId,
+      `OSA staff posted a ${typeLabel} item report "${input.itemName}" on your behalf.`,
+    ],
+  );
+}
+
+export async function createItemUpdatedByStaffNotification(input: {
+  userId: string;
+  itemId: string;
+  itemName: string;
+}): Promise<void> {
+  await pool.query(
+    `INSERT INTO notification (
+       user_id, item_id, request_id, kind, event, title, message
+     ) VALUES ($1, $2, NULL, 'item', 'updated', 'Your item report was updated', $3)`,
+    [
+      input.userId,
+      input.itemId,
+      `OSA staff updated details on your item report "${input.itemName}".`,
+    ],
+  );
+}
+
+export async function createRoleChangedNotification(input: {
+  userId: string;
+  newRoleDisplay: string;
+}): Promise<void> {
+  await pool.query(
+    `INSERT INTO notification (
+       user_id, item_id, request_id, kind, event, title, message
+     ) VALUES ($1, NULL, NULL, 'account', 'updated', 'Account role updated', $2)`,
+    [
+      input.userId,
+      `Your account role has been updated to ${input.newRoleDisplay} by an administrator.`,
+    ],
+  );
+}
+
+export async function createSuspensionLiftedNotification(input: {
+  userId: string;
+}): Promise<void> {
+  await pool.query(
+    `INSERT INTO notification (
+       user_id, item_id, request_id, kind, event, title, message
+     ) VALUES ($1, NULL, NULL, 'account', 'updated', 'Account suspension lifted', $2)`,
+    [
+      input.userId,
+      "Your account suspension has been lifted by an administrator. You now have full access again.",
+    ],
+  );
+}
+
+/**
+ * Purges confidential admin-only notifications (flag reports and admin review
+ * submission alerts) when a staff/admin user is demoted to school_user.
+ */
+export async function purgeAdminNotificationsForUser(
+  userId: string,
+  client?: PoolClient,
+): Promise<void> {
+  const executor = client ?? pool;
+  await executor.query(
+    `DELETE FROM notification
+     WHERE user_id = $1
+       AND (
+         kind = 'flag'
+         OR (
+           kind IN ('claim', 'return')
+           AND event = 'submitted'
+           AND title IN ('New claim request', 'New return request')
+         )
+       )`,
+    [userId],
+  );
+}
+
+/**
+ * Removes stale pending submission notifications when a user cancels/deletes
+ * their pending claim or return request. For claims, also removes surrender
+ * prompts if no other pending claims remain on the item.
+ */
+export async function cleanupNotificationsForDeletedRequest(
+  client: PoolClient,
+  requestId: string,
+  itemId: string,
+  kind: "claim" | "return",
+): Promise<void> {
+  await client.query(
+    `DELETE FROM notification
+     WHERE request_id = $1
+       AND event = 'submitted'`,
+    [requestId],
+  );
+
+  if (kind === "claim") {
+    const { rows } = await client.query<{ count: number }>(
+      `SELECT COUNT(*)::int AS count
+       FROM request
+       WHERE item_id = $1 AND kind = 'claim' AND status = 'pending'`,
+      [itemId],
+    );
+    if ((rows[0]?.count ?? 0) === 0) {
+      await client.query(
+        `DELETE FROM notification
+         WHERE item_id = $1
+           AND kind = 'claim'
+           AND event = 'submitted'
+           AND title IN ('Someone claimed your found item', 'Reminder: surrender found item to OSA')`,
+        [itemId],
+      );
+    }
+  }
+}
+
+/**
+ * Removes stale open flag and pending submission notifications tied to an item
+ * that is being deleted (either by admin moderation or 14-day expiry cleanup).
+ */
+export async function cleanupNotificationsForDeletedItem(
+  itemId: string,
+  client?: PoolClient,
+): Promise<void> {
+  const executor = client ?? pool;
+  await executor.query(
+    `DELETE FROM notification
+     WHERE item_id = $1
+       AND (
+         kind = 'flag'
+         OR (kind IN ('claim', 'return') AND event = 'submitted')
+         OR (kind = 'item' AND event = 'expiring')
+       )`,
+    [itemId],
   );
 }

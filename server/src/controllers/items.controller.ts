@@ -19,8 +19,11 @@ import {
   updateOsaReceipt,
 } from '../repositories/item.repository';
 import {
+  cleanupNotificationsForDeletedItem,
   createAdminItemFlagNotifications,
+  createDelegatedPostNotification,
   createItemDeletedNotification,
+  createItemUpdatedByStaffNotification,
 } from '../repositories/notification.repository';
 import { recordAuditLog } from '../repositories/audit-log.repository';
 import { findUserById, isUserSuspended } from '../repositories/user.repository';
@@ -285,6 +288,14 @@ export async function createItemReport(req: Request, res: Response): Promise<voi
   });
   const item = await findItemById(id, isAdminUser(req), req.user!.sub);
   if (isStaffDeskPost && item) {
+    if (data.ownerMode === 'account' && reporterId !== req.user!.sub) {
+      await createDelegatedPostNotification({
+        userId: reporterId,
+        itemId: item.id,
+        itemName: item.name,
+        reportType: data.reportType,
+      });
+    }
     await recordAuditLog({
       actorId: req.user!.sub,
       actorEmail: req.user!.email,
@@ -438,6 +449,13 @@ export async function updateItemReport(req: Request, res: Response): Promise<voi
     isAdminUser(req),
     req.user!.sub,
   );
+  if (updated && !owner.postedAsStaff && owner.reporterId !== req.user!.sub) {
+    await createItemUpdatedByStaffNotification({
+      userId: owner.reporterId,
+      itemId: id,
+      itemName: updated.name,
+    });
+  }
   await recordAuditLog({
     actorId: req.user!.sub,
     actorEmail: req.user!.email,
@@ -530,12 +548,14 @@ export async function removeItemReport(req: Request, res: Response): Promise<voi
     });
     return;
   }
+  await cleanupNotificationsForDeletedItem(id);
   await deleteItem(id);
-  if (isDeletingOthersReport && reason) {
+  if (isDeletingOthersReport && reason && !owner.postedAsStaff) {
     await createItemDeletedNotification({
       userId: owner.reporterId,
       itemName: owner.name,
       reason,
+      actorRole: req.user!.role === 'staff' ? 'staff' : 'admin',
     });
   }
   await recordAuditLog({

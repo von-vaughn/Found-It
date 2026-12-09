@@ -357,6 +357,7 @@ export function ReturnDetailPanel({
     id: string,
     status: Exclude<ServerClaimStatus, "pending" | "claimed">,
     instructions?: string,
+    reason?: string,
   ) => Promise<unknown>;
   onUpdateOsaReceipt: (
     params: { id: string; receivedByOsa: boolean },
@@ -383,6 +384,7 @@ export function ReturnDetailPanel({
   } | null>(null);
   const [approvalMessage, setApprovalMessage] = useState("");
   const [approvalMessageError, setApprovalMessageError] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
   const [savingStatusChange, setSavingStatusChange] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [detailStatusFilter, setDetailStatusFilter] = useState<string>(() =>
@@ -456,6 +458,7 @@ export function ReturnDetailPanel({
     } else if (target.status !== "Pending") return;
     setApprovalMessage("");
     setApprovalMessageError("");
+    setRejectionReason("");
     setConfirmAction({ requestId, status });
   };
 
@@ -533,10 +536,14 @@ export function ReturnDetailPanel({
 
     setSavingStatusChange(true);
     try {
+      const trimmedReason = rejectionReason.trim();
       await onUpdateStatus(
         confirmAction.requestId,
         serverStatus,
         confirmAction.status === "Approved" ? trimmedMessage : undefined,
+        confirmAction.status === "Rejected" && trimmedReason
+          ? trimmedReason
+          : undefined,
       );
     } catch (error) {
       const responseMessage = (
@@ -1076,6 +1083,26 @@ export function ReturnDetailPanel({
                     {approvalMessageError}
                   </p>
                 )}
+              </div>
+            )}
+
+            {confirmAction.status === "Rejected" && (
+              <div className="mt-4">
+                <label
+                  htmlFor="return-rejection-reason"
+                  className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300"
+                >
+                  Reason for rejection (optional)
+                </label>
+                <textarea
+                  id="return-rejection-reason"
+                  rows={2}
+                  maxLength={500}
+                  value={rejectionReason}
+                  onChange={(event) => setRejectionReason(event.target.value)}
+                  placeholder="e.g., Item details do not match the lost report."
+                  className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:bg-neutral-900"
+                />
               </div>
             )}
 

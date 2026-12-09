@@ -132,11 +132,12 @@ export function ReturnItemDetailPage() {
         allRequests={effectiveAllRequests}
         reports={reports}
         physicalItemReceived={physicalItemReceived}
-        onUpdateStatus={(id, status, instructions) =>
+        onUpdateStatus={(id, status, instructions, reason) =>
           updateReturnStatus.mutateAsync({
             id,
             status,
             instructions,
+            reason,
           })
         }
         onUpdateOsaReceipt={(params, options) =>
