@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  changePassword,
   checkEmail,
   forgotPassword,
   login,
@@ -10,6 +11,7 @@ import {
   register,
   resendOtp,
   resetPassword,
+  updateProfile,
   verifyAdminPassword,
   verifyEmail,
 } from '../controllers/auth.controller';
@@ -38,6 +40,8 @@ router.post('/logout', csrfProtection, logout);
 
 // Authenticated
 router.get('/me', authenticate, me);
+router.patch('/profile', authenticate, csrfProtection, updateProfile);
+router.patch('/password', authenticate, authLimiter, csrfProtection, changePassword);
 router.patch('/tutorial-seen', authenticate, markTutorialSeen);
 router.post('/verify-password', authenticate, requireStaff, authLimiter, verifyAdminPassword);
 

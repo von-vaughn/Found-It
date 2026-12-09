@@ -11,6 +11,8 @@ export const ROLE_LEVEL: Record<Role, number> = {
 export interface SafeUser {
   id: string;
   name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   schoolId?: string;
   role: Role;

@@ -3,12 +3,13 @@ import { toClientItems } from "@/lib/itemAdapter";
 import { resolveIdNumber } from "@/lib/idNumber";
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, ChevronDown, Compass, LogOut, Plus } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ChevronDown, Compass, LogOut, Plus, Settings } from "lucide-react";
 import { animate, motion, useReducedMotion } from "motion/react";
 import { FadeIn } from "@/components/FadeIn";
 import { SwitchViewConfirmModal } from "@/components/SwitchViewConfirmModal";
 import { Header } from "@/components/school_user/Header";
 import { ItemCard } from "@/components/school_user/ItemCard";
+import { ProfileAccountSettings } from "@/components/school_user/ProfileAccountSettings";
 import { StaggerGrid, StaggerItem } from "@/components/StaggerGridItem";
 import { useAuth } from "@/context/useAuth";
 import { EMPTY_ITEMS } from "@/data/mockItems";
@@ -98,6 +99,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState("");
+  const activeSection: "reports" | "settings" =
+    searchParams.get("section") === "settings" ? "settings" : "reports";
+  const setActiveSection = (section: "reports" | "settings") => {
+    const next = new URLSearchParams(searchParams);
+    if (section === "settings") {
+      next.set("section", "settings");
+    } else {
+      next.delete("section");
+    }
+    setSearchParams(next, { replace: true });
+  };
+
   const [reportFilter, setReportFilter] = useState<"all" | "lost" | "found">(
     () => {
       const raw = searchParams.get("type");
@@ -346,34 +359,65 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       </dt>
                     </div>
                   </dl>
+
+                  {activeSection === "reports" && (
+                    <div className="mt-6">
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection("settings")}
+                        className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white px-4 text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 dark:focus-visible:ring-offset-neutral-950"
+                      >
+                        <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                        Account settings
+                      </button>
+                    </div>
+                  )}
                 </FadeIn>
               </section>
 
-              {/* Right Reports Column */}
+              {/* Right Content Column */}
               <section
-                aria-labelledby="profile-reports-heading"
+                aria-labelledby="profile-section-heading"
                 className="min-w-0 pb-10"
               >
                 <FadeIn delay={0.05}>
                 <div>
+                  {activeSection === "settings" && (
+                    <div className="mb-3">
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection("reports")}
+                        className="-ml-3 inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                      >
+                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                        Go back
+                      </button>
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <h2
-                      id="profile-reports-heading"
+                      id="profile-section-heading"
                       className="text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100"
                     >
-                      Your item reports
+                      {activeSection === "settings"
+                        ? "Account settings"
+                        : "Your item reports"}
                     </h2>
-                    <button
-                      type="button"
-                      onClick={() => navigate("/dashboard/create")}
-                      className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#E5192D] px-5 text-xs font-bold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
-                    >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      Post an item
-                    </button>
+                    {activeSection === "reports" && (
+                      <button
+                        type="button"
+                        onClick={() => navigate("/dashboard/create")}
+                        className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-[#E5192D] px-5 text-xs font-bold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Post an item
+                      </button>
+                    )}
                   </div>
                 </div>
 
+                {activeSection === "reports" && (
                 <nav
                   aria-label="Filter your reports by type"
                   className="mt-6 flex items-center gap-2 overflow-x-auto border-b border-neutral-200/80 [-ms-overflow-style:none] [scrollbar-width:none] sm:gap-7 dark:border-neutral-800 [&::-webkit-scrollbar]:hidden"
@@ -406,9 +450,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     );
                   })}
                 </nav>
+                )}
                 </FadeIn>
 
-                {isMyItemsLoading && !serverMyItems ? (
+                {activeSection === "settings" ? (
+                  <FadeIn key="account-settings" delay={0.05}>
+                    <ProfileAccountSettings />
+                  </FadeIn>
+                ) : isMyItemsLoading && !serverMyItems ? (
                   <div
                     role="status"
                     aria-label="Loading your reports"

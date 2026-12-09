@@ -334,4 +334,75 @@ describe('Audit Fixes Regression Suite', () => {
     assert.equal(promote.status, 200);
     assert.equal(promote.data.user.suspendedUntil, null);
   });
+
+  it('allows school_user to update only own name and password via /api/auth/profile and /api/auth/password', async () => {
+    const otherDevice = await login(USER_EMAIL);
+    const currentDevice = await login(USER_EMAIL);
+
+    // Rejects unknown/immutable fields like email or schoolId
+    const badExtra = await api('PATCH', '/api/auth/profile', {
+      token: currentDevice.token,
+      body: { firstName: 'Vaughn', lastName: 'Evangelista', email: 'hacked@wmsu.edu.ph' },
+    });
+    assert.equal(badExtra.status, 400);
+
+    // Updates firstName + middleInitial + lastName
+    const updateName = await api<{
+      user: { name: string; firstName: string; lastName: string };
+    }>('PATCH', '/api/auth/profile', {
+      token: currentDevice.token,
+      body: { firstName: 'Maria', middleInitial: 'c', lastName: 'Santos' },
+    });
+    assert.equal(updateName.status, 200);
+    assert.equal(updateName.data.user.firstName, 'Maria C.');
+    assert.equal(updateName.data.user.lastName, 'Santos');
+    assert.equal(updateName.data.user.name, 'Maria C. Santos');
+
+    // Wrong current password -> 403
+    const wrongCurrent = await api('PATCH', '/api/auth/password', {
+      token: currentDevice.token,
+      body: { currentPassword: 'WrongPassword1!', newPassword: 'NewPassword99!' },
+    });
+    assert.equal(wrongCurrent.status, 403);
+
+    // Same password -> 400
+    const samePw = await api('PATCH', '/api/auth/password', {
+      token: currentDevice.token,
+      body: { currentPassword: PASS, newPassword: PASS },
+    });
+    assert.equal(samePw.status, 400);
+
+    // Valid password change -> 200, refreshes current session, revokes other device
+    const newPassword = 'UpdatedUserPass99!';
+    const changed = await api<{ accessToken: string; user: { id: string } }>(
+      'PATCH',
+      '/api/auth/password',
+      {
+        token: currentDevice.token,
+        body: { currentPassword: PASS, newPassword },
+      },
+    );
+    assert.equal(changed.status, 200);
+    assert.ok(changed.data.accessToken);
+
+    // Current device's fresh access token works immediately
+    const meNew = await api('GET', '/api/auth/me', { token: changed.data.accessToken });
+    assert.equal(meNew.status, 200);
+
+    // Other device's old access & refresh tokens are immediately revoked
+    const otherMe = await api('GET', '/api/auth/me', { token: otherDevice.token });
+    assert.equal(otherMe.status, 401);
+    const otherRefresh = await api('POST', '/api/auth/refresh', { cookies: [otherDevice.cookie] });
+    assert.equal(otherRefresh.status, 401);
+
+    // Old password rejected, new password accepted
+    const oldLogin = await api('POST', '/api/auth/login', {
+      body: { email: USER_EMAIL, password: PASS },
+    });
+    assert.equal(oldLogin.status, 401);
+    const newLogin = await api('POST', '/api/auth/login', {
+      body: { email: USER_EMAIL, password: newPassword },
+    });
+    assert.equal(newLogin.status, 200);
+  });
 });

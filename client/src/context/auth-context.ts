@@ -40,6 +40,15 @@ export interface AuthContextType {
   verifyOtp: (code: string) => Promise<{ success: boolean; message?: string; role?: Role }>;
   resendOtp: (email?: string) => Promise<{ success: boolean; message?: string }>;
   markTutorialSeen: () => Promise<void>;
+  updateProfile: (payload: {
+    firstName: string;
+    middleInitial?: string;
+    lastName: string;
+  }) => Promise<{ success: boolean; message?: string }>;
+  changePassword: (payload: {
+    currentPassword: string;
+    newPassword: string;
+  }) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
 }
 

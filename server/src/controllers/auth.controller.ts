@@ -14,6 +14,7 @@ import {
   isUserSuspended,
   markUserTutorialSeen,
   setUserVerified,
+  updateUserName,
   updateUserPassword,
 } from '../repositories/user.repository';
 import { recordAuditLog } from '../repositories/audit-log.repository';
@@ -735,6 +736,124 @@ export async function markTutorialSeen(req: Request, res: Response): Promise<voi
 const verifyPasswordSchema = z.object({
   password: z.string().min(1, 'Password is required.').max(72),
 });
+
+const updateProfileSchema = z
+  .object({
+    firstName: z
+      .string()
+      .trim()
+      .min(1, 'First name is required.')
+      .max(NAME_PART_MAX, `First name must be at most ${NAME_PART_MAX} characters.`),
+    middleInitial: z
+      .string()
+      .trim()
+      .max(1, 'Middle initial must be a single letter.')
+      .regex(/^[A-Za-z]?$/, 'Middle initial must be a letter.')
+      .optional(),
+    lastName: z
+      .string()
+      .trim()
+      .min(1, 'Last name is required.')
+      .max(NAME_PART_MAX, `Last name must be at most ${NAME_PART_MAX} characters.`),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const combinedFirst = data.middleInitial
+      ? `${data.firstName} ${data.middleInitial.toUpperCase()}.`
+      : data.firstName;
+    if (combinedFirst.length > NAME_PART_MAX) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['firstName'],
+        message: `First name with middle initial must be at most ${NAME_PART_MAX} characters.`,
+      });
+    }
+  });
+
+const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, 'Current password is required.')
+      .max(72, 'Password cannot exceed 72 bytes.'),
+    newPassword: passwordSchema,
+  })
+  .strict();
+
+/** PATCH /api/auth/profile — authenticated. Updates only the signed-in user's name. */
+export async function updateProfile(req: Request, res: Response): Promise<void> {
+  if (!req.user) {
+    res.status(401).json({ message: 'Not authenticated.' });
+    return;
+  }
+  const parsed = updateProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    zodError(res, parsed.error);
+    return;
+  }
+  const combinedFirstName = parsed.data.middleInitial
+    ? `${parsed.data.firstName} ${parsed.data.middleInitial.toUpperCase()}.`
+    : parsed.data.firstName;
+  const updated = await updateUserName(req.user.sub, combinedFirstName, parsed.data.lastName);
+  if (!updated) {
+    res.status(404).json({ message: 'User not found.' });
+    return;
+  }
+  await recordAuditLog({
+    actorId: updated.id,
+    actorEmail: updated.email,
+    actorRole: updated.role,
+    action: 'updated',
+    entityType: 'user',
+    entityId: updated.id,
+    summary: `Updated own profile name to "${updated.name}"`,
+  });
+  res.json({ message: 'Profile updated.', user: updated });
+}
+
+/** PATCH /api/auth/password — authenticated. Verifies current password, updates hash, revokes other sessions, and refreshes current session. */
+export async function changePassword(req: Request, res: Response): Promise<void> {
+  if (!req.user) {
+    res.status(401).json({ message: 'Not authenticated.' });
+    return;
+  }
+  const parsed = changePasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    zodError(res, parsed.error);
+    return;
+  }
+  const userWithHash = await findUserWithHashByEmail(req.user.email);
+  if (!userWithHash || userWithHash.id !== req.user.sub) {
+    res.status(404).json({ message: 'User not found.' });
+    return;
+  }
+  const currentOk = await comparePassword(parsed.data.currentPassword, userWithHash.passwordHash);
+  if (!currentOk) {
+    res.status(403).json({ message: 'Current password is incorrect.' });
+    return;
+  }
+  if (parsed.data.newPassword === parsed.data.currentPassword) {
+    res.status(400).json({ message: 'New password must be different from your current password.' });
+    return;
+  }
+
+  const newHash = await hashPassword(parsed.data.newPassword);
+  await updateUserPassword(userWithHash.id, newHash);
+  await revokeAllUserTokens(userWithHash.id);
+
+  const { passwordHash: _passwordHash, ...safeUser } = userWithHash;
+  await recordAuditLog({
+    actorId: safeUser.id,
+    actorEmail: safeUser.email,
+    actorRole: safeUser.role,
+    action: 'updated',
+    entityType: 'user',
+    entityId: safeUser.id,
+    summary: `Changed own account password (${safeUser.email})`,
+  });
+
+  await issueSession(res, safeUser, 'Password updated.');
+}
 
 /** POST /api/auth/verify-password — authenticated admin password confirmation. */
 export async function verifyAdminPassword(req: Request, res: Response): Promise<void> {

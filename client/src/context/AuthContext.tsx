@@ -307,6 +307,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [queryClient, setAuthUser]);
 
+  const updateProfile = async (payload: {
+    firstName: string;
+    middleInitial?: string;
+    lastName: string;
+  }): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const data = await authService.updateProfile(payload);
+      setAuthUser(data.user);
+      toast.success(data.message || "Profile updated.");
+      return { success: true, message: data.message };
+    } catch (err: unknown) {
+      const message = extractApiErrorMessage(
+        err,
+        "Could not update your profile. Please try again.",
+      );
+      return { success: false, message };
+    }
+  };
+
+  const changePassword = async (payload: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const data = await authService.changePassword(payload);
+      setAuthUser(data.user);
+      toast.success(data.message || "Password updated.");
+      return { success: true, message: data.message };
+    } catch (err: unknown) {
+      const message = extractApiErrorMessage(
+        err,
+        "Could not change your password. Please try again.",
+      );
+      return { success: false, message };
+    }
+  };
+
   const logout = async () => {
     setWasExplicitLogout(true);
     try {
@@ -339,6 +376,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         verifyOtp,
         resendOtp,
         markTutorialSeen,
+        updateProfile,
+        changePassword,
         logout,
       }}
     >

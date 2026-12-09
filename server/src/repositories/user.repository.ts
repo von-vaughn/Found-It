@@ -47,6 +47,8 @@ function toSafeUser(row: SafeUserRow): SafeUser {
   return {
     id: row.id,
     name: `${row.first_name} ${row.last_name}`.trim(),
+    firstName: row.first_name,
+    lastName: row.last_name,
     email: row.email,
     ...(resolvedSchoolId ? { schoolId: resolvedSchoolId } : {}),
     role: row.role,
@@ -234,6 +236,21 @@ export async function listUsersPage(
     })),
     hasMore,
   };
+}
+
+export async function updateUserName(
+  id: string,
+  firstName: string,
+  lastName: string,
+): Promise<SafeUser | null> {
+  const { rows } = await pool.query<SafeUserRow>(
+    `UPDATE "user"
+     SET first_name = $2, last_name = $3, updated_at = NOW()
+     WHERE id = $1
+     RETURNING ${SAFE_USER_COLUMNS}`,
+    [id, firstName, lastName],
+  );
+  return rows[0] ? toSafeUser(rows[0]) : null;
 }
 
 export async function updateUserRole(

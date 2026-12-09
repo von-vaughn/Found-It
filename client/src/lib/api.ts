@@ -3,6 +3,8 @@ import axios, { type AxiosInstance, type InternalAxiosRequestConfig } from "axio
 export interface SafeAuthUser {
   id: string;
   name: string;
+  firstName?: string;
+  lastName?: string;
   email: string;
   role: "school_user" | "staff" | "admin";
   isActive: boolean;

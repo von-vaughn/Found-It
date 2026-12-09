@@ -147,4 +147,29 @@ export const authService = {
   async markTutorialSeen(): Promise<void> {
     await api.patch<{ hasSeenTutorial: boolean }>("/auth/tutorial-seen");
   },
+
+  async updateProfile(payload: {
+    firstName: string;
+    middleInitial?: string;
+    lastName: string;
+  }): Promise<{ message: string; user: SafeAuthUser }> {
+    const { data } = await api.patch<{ message: string; user: SafeAuthUser }>(
+      "/auth/profile",
+      payload,
+    );
+    setInMemoryUser(data.user);
+    return data;
+  },
+
+  async changePassword(payload: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<AuthResponse> {
+    const { data } = await api.patch<AuthResponse>("/auth/password", payload);
+    setAccessToken(data.accessToken);
+    setInMemoryUser(data.user);
+    setSessionHint(true);
+    broadcastAuthEvent({ type: "REFRESHED" });
+    return data;
+  },
 };
