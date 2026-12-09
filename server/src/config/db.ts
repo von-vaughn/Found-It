@@ -1,11 +1,19 @@
 import { Pool } from 'pg';
 import { env } from './env';
 
+const useSsl =
+  process.env.DATABASE_SSL?.toLowerCase() === 'false'
+    ? false
+    : env.DATABASE_SSL ||
+      /[?&]sslmode=(require|verify-ca|verify-full)/i.test(env.DATABASE_URL) ||
+      /[?&]ssl=true/i.test(env.DATABASE_URL);
+
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
+  ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   max: 20,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
+  connectionTimeoutMillis: 10000,
   statement_timeout: 15000,
   query_timeout: 20000,
 });
