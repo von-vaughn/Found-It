@@ -7,6 +7,7 @@ import React, {
   useRef,
   useEffect,
   useMemo,
+  useCallback,
   useLayoutEffect,
 } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -70,14 +71,50 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const isMobileView = useIsMobileView();
   const { user, markTutorialSeen } = useAuth();
   const activeTourRef = useRef<Driver | null>(null);
-  const autoTourStartedRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const tourLaunchSeqRef = useRef(0);
+  const autoTourStartedForUserIdRef = useRef<string | null>(null);
   const lastHandledTourIdRef = useRef<number | null>(null);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
+      tourLaunchSeqRef.current += 1;
       activeTourRef.current?.destroy();
       activeTourRef.current = null;
     };
+  }, []);
+
+  const launchTour = useCallback(async (onStarted?: () => void) => {
+    const launchSeq = ++tourLaunchSeqRef.current;
+    activeTourRef.current?.destroy();
+    activeTourRef.current = null;
+
+    let tour: Driver | null;
+    try {
+      tour = await startSchoolUserTour({
+        shouldAbort: () =>
+          !isMountedRef.current || tourLaunchSeqRef.current !== launchSeq,
+        onComplete: () => {
+          if (tourLaunchSeqRef.current === launchSeq) {
+            activeTourRef.current = null;
+          }
+        },
+      });
+    } catch {
+      return;
+    }
+
+    if (!tour) return;
+
+    if (!isMountedRef.current || tourLaunchSeqRef.current !== launchSeq) {
+      tour.destroy();
+      return;
+    }
+
+    activeTourRef.current = tour;
+    onStarted?.();
   }, []);
 
   // Manual launch triggered from "Tutorial tour" in the profile dropdown.
@@ -86,67 +123,47 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       ?.startTour;
     if (!startTour || lastHandledTourIdRef.current === startTour) return;
 
-    let cancelled = false;
     const timer = window.setTimeout(() => {
       lastHandledTourIdRef.current = startTour;
-      activeTourRef.current?.destroy();
-      void startSchoolUserTour({
-        onComplete: () => {
-          activeTourRef.current = null;
-        },
-      }).then((tour) => {
-        if (cancelled) {
-          tour?.destroy();
-          return;
-        }
-        activeTourRef.current = tour;
-      });
+      void launchTour();
       // Clear router state after starting so clearing state never cancels this timer.
       navigate(`${location.pathname}${location.search}`, {
         replace: true,
         state: null,
       });
     }, 150);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [location.state, location.pathname, location.search, navigate]);
+    return () => window.clearTimeout(timer);
+  }, [launchTour, location.state, location.pathname, location.search, navigate]);
 
   // Auto-launch once on a school user's first login after items finish loading.
   useEffect(() => {
     if (
-      autoTourStartedRef.current ||
+      !user?.id ||
+      autoTourStartedForUserIdRef.current === user.id ||
       isItemsLoading ||
-      user?.role !== "school_user" ||
+      user.role !== "school_user" ||
       user.hasSeenTutorial !== false
     ) {
       return;
     }
 
-    let cancelled = false;
+    const userId = user.id;
     const timer = window.setTimeout(() => {
-      if (autoTourStartedRef.current) return;
-      autoTourStartedRef.current = true;
-      void markTutorialSeen();
-      activeTourRef.current?.destroy();
-      void startSchoolUserTour({
-        onComplete: () => {
-          activeTourRef.current = null;
-        },
-      }).then((tour) => {
-        if (cancelled) {
-          tour?.destroy();
-          return;
-        }
-        activeTourRef.current = tour;
+      if (autoTourStartedForUserIdRef.current === userId) return;
+      autoTourStartedForUserIdRef.current = userId;
+      void launchTour(() => {
+        void markTutorialSeen();
       });
     }, 350);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [isItemsLoading, markTutorialSeen, user?.hasSeenTutorial, user?.role]);
+    return () => window.clearTimeout(timer);
+  }, [
+    isItemsLoading,
+    launchTour,
+    markTutorialSeen,
+    user?.hasSeenTutorial,
+    user?.id,
+    user?.role,
+  ]);
 
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {

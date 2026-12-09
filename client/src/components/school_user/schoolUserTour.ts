@@ -113,11 +113,19 @@ function findVisibleElement(selectors: string[]): Element | undefined {
 
 export interface StartTourOptions {
   onComplete?: () => void;
+  shouldAbort?: () => boolean;
 }
 
 export async function startSchoolUserTour(
   options?: StartTourOptions,
 ): Promise<Driver | null> {
+  const [{ driver }] = await Promise.all([
+    import("driver.js"),
+    import("driver.js/dist/driver.css"),
+  ]);
+
+  if (options?.shouldAbort?.()) return null;
+
   syncFeedHighlightRows(2);
   const isMobile = window.matchMedia("(max-width: 767px)").matches;
   const steps: DriveStep[] = [];
@@ -138,11 +146,6 @@ export async function startSchoolUserTour(
   }
 
   if (steps.length === 0) return null;
-
-  const [{ driver }] = await Promise.all([
-    import("driver.js"),
-    import("driver.js/dist/driver.css"),
-  ]);
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tour = driver({
