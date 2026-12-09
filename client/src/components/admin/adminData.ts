@@ -56,6 +56,8 @@ export const serverItemToAdminReport = (item: ServerItem): AdminReport => ({
   flagCount: item.flagCount ?? 0,
   flags: item.flags ?? [],
   isHiddenByAccountStatus: Boolean(item.isHiddenByAccountStatus),
+  hasPendingRequest: Boolean(item.hasPendingRequest),
+  hasApprovedRequest: Boolean(item.hasApprovedRequest),
 });
 
 const navigation: AdminSidebarItem<AdminSection>[] = [

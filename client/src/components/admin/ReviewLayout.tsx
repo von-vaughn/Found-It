@@ -111,6 +111,7 @@ export function OriginalPostCard({
   reporterMeta,
   facts,
   notes,
+  notices,
   footer,
   layout = "stacked",
 }: {
@@ -123,6 +124,7 @@ export function OriginalPostCard({
   reporterMeta: string;
   facts: ReviewFactRow[];
   notes?: string;
+  notices?: ReactNode;
   footer?: ReactNode;
   layout?: "stacked" | "horizontal";
 }) {
@@ -163,6 +165,7 @@ export function OriginalPostCard({
           description={notes}
           emptyDescription="No additional description provided"
           facts={heroFacts}
+          notices={notices}
           actions={footer}
         />
       </div>
@@ -188,6 +191,8 @@ export function OriginalPostCard({
         facts={facts}
         notes={notes}
       />
+
+      {notices}
 
       {footer && <div className="mt-4">{footer}</div>}
     </aside>

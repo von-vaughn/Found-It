@@ -61,4 +61,6 @@ export interface AdminReport {
   flagCount?: number;
   flags?: ItemFlag[];
   isHiddenByAccountStatus?: boolean;
+  hasPendingRequest?: boolean;
+  hasApprovedRequest?: boolean;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Check, ChevronRight, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Trash2 } from "lucide-react";
 import { FadeIn } from "@/components/FadeIn";
 import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
@@ -236,6 +236,19 @@ export function ReportedItemDossier({
   );
   const reporterMeta = reporterIdNumber ? `ID ${reporterIdNumber}` : "ID N/A";
 
+  const hasResolvedRequest = Boolean(
+    activeReport.hasApprovedRequest ||
+      activeReport.status === "Claimed" ||
+      activeReport.status === "Returned",
+  );
+  const hasPendingRequest = Boolean(activeReport.hasPendingRequest);
+  const deleteBlockedReason = hasResolvedRequest
+    ? "This post cannot be deleted because it has an approved, claimed, or returned request."
+    : hasPendingRequest
+      ? "This post cannot be deleted while it has a pending claim or return request. Resolve all pending requests first."
+      : null;
+  const isDeleteBlocked = Boolean(deleteBlockedReason);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 4 }}
@@ -260,6 +273,21 @@ export function ReportedItemDossier({
         reporterMeta={reporterMeta}
         facts={buildCanonicalFacts(activeReport)}
         notes={activeReport.description}
+        notices={
+          deleteBlockedReason ? (
+            <div
+              role="alert"
+              className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{deleteBlockedReason}</span>
+            </div>
+          ) : undefined
+        }
         footer={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -273,8 +301,10 @@ export function ReportedItemDossier({
             </button>
             <button
               type="button"
-              disabled={isDeletingReport || isDismissingFlags}
+              disabled={isDeleteBlocked || isDeletingReport || isDismissingFlags}
+              title={deleteBlockedReason ?? undefined}
               onClick={() => {
+                if (isDeleteBlocked) return;
                 setDeleteError("");
                 setConfirmingDelete(true);
               }}
