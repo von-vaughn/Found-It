@@ -1,0 +1,37 @@
+name: Live Production Smoke Test
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Daily at 00:00 UTC (8:00 AM PHT)
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+jobs:
+  live-smoke:
+    name: Smoke Test https://found-it-pied.vercel.app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Wait for Vercel & Render deploy on push
+        if: github.event_name == 'push'
+        run: sleep 90
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:live
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-smoke-report
+          path: client/playwright-report/
+          retention-days: 7

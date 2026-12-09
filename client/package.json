@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
+    "test:live": "PLAYWRIGHT_BASE_URL=https://found-it-pied.vercel.app playwright test e2e/live-smoke.spec.ts",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -2,7 +2,8 @@ import process from "node:process";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 5173;
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+const EXTERNAL_BASE_URL = process.env.PLAYWRIGHT_BASE_URL?.trim();
+const BASE_URL = EXTERNAL_BASE_URL || `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,14 +22,18 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        channel: "chrome",
+        ...(process.env.CI ? {} : { channel: "chrome" }),
       },
     },
   ],
-  webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${PORT}`,
-    url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  ...(EXTERNAL_BASE_URL
+    ? {}
+    : {
+        webServer: {
+          command: `npm run dev -- --host 127.0.0.1 --port ${PORT}`,
+          url: BASE_URL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 120_000,
+        },
+      }),
 });

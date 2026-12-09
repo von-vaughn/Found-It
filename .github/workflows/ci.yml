@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  server:
+    name: Server (Lint, Build & CRUD Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: foundit
+          POSTGRES_PASSWORD: foundit_ci_password
+          POSTGRES_DB: foundit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://foundit:foundit_ci_password@localhost:5432/foundit_test
+      JWT_ACCESS_SECRET: ci-access-secret-value-at-least-32-bytes-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-value-at-least-32-bytes-long
+      OTP_SECRET: ci-otp-secret-value-at-least-32-bytes-long
+      ADMIN_EMAIL: ci-admin@foundit.local
+      ADMIN_PASSWORD: CiAdminPassword123!
+      ADMIN_NAME: CI Admin
+      SEED_DEMO_USERS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+  client:
+    name: Client (Lint, Unit, Build & E2E Smoke)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - name: Lint (non-blocking until pre-existing route react-refresh warnings are cleaned up)
+        run: npm run lint
+        continue-on-error: true
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test e2e/smoke.spec.ts
