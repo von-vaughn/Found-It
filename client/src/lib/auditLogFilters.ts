@@ -60,8 +60,6 @@ export function getAuditEntityTarget(
       return { to: `/admin/returns/${encodedId}`, label: "Open return" };
     case "item":
       return { to: `/admin/items?item=${encodedId}`, label: "Open item" };
-    case "user":
-      return { to: "/admin/users", label: "Open users" };
     case "category":
     case "building":
       return { to: "/admin/items", label: "Open items" };
