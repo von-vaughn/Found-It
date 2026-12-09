@@ -35,8 +35,8 @@ const refresh_token_repository_1 = require("./repositories/refresh-token.reposit
 const email_otp_repository_1 = require("./repositories/email-otp.repository");
 const app = (0, express_1.default)();
 exports.app = app;
-// Trust first proxy hop (correct client IP for rate-limiting behind docker/nginx proxy)
-app.set('trust proxy', 1);
+// Trust configured proxy hops (1 for single proxy, 2 for Vercel -> Render)
+app.set('trust proxy', env_1.env.TRUST_PROXY_HOPS);
 app.use((0, helmet_1.default)({
     contentSecurityPolicy: env_1.env.NODE_ENV === 'production' ? undefined : false,
 }));

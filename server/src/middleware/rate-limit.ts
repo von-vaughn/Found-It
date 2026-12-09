@@ -58,7 +58,7 @@ export const apiLimiter = rateLimit({
  */
 export const checkEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: env.NODE_ENV === 'production' ? 30 : 500,
+  max: env.NODE_ENV === 'production' ? 200 : 500,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { message: 'Too many email checks. Please wait a few minutes and try again.' },

@@ -36,8 +36,8 @@ import { purgeExpiredEmailOtps } from './repositories/email-otp.repository';
 
 const app = express();
 
-// Trust first proxy hop (correct client IP for rate-limiting behind docker/nginx proxy)
-app.set('trust proxy', 1);
+// Trust configured proxy hops (1 for single proxy, 2 for Vercel -> Render)
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 app.use(
   helmet({

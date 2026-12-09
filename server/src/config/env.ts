@@ -8,9 +8,15 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
+function parseTrustProxyHops(raw: string | undefined): number {
+  const parsed = Number.parseInt(raw ?? '', 10);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : 1;
+}
+
 export const env = {
   PORT: Number(process.env.PORT || 3000),
   NODE_ENV: process.env.NODE_ENV || 'development',
+  TRUST_PROXY_HOPS: parseTrustProxyHops(process.env.TRUST_PROXY_HOPS),
   DATABASE_URL: process.env.DATABASE_URL || 'postgresql://foundit:foundit123@localhost:5432/foundit',
   DATABASE_SSL: (process.env.DATABASE_SSL || '').toLowerCase() === 'true',
   JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET || 'dev-access-secret-change-me',
