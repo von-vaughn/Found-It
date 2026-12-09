@@ -204,6 +204,10 @@ export async function changeUserRole(req: Request, res: Response): Promise<void>
     res.status(400).json({ message: 'You cannot change your own role.' });
     return;
   }
+  if (parsed.data.role === 'admin' && target.role !== 'admin') {
+    res.status(403).json({ message: 'Users cannot be promoted to Admin.' });
+    return;
+  }
   if (!target.isActive && ROLE_RANK[parsed.data.role] > ROLE_RANK[target.role]) {
     res.status(400).json({
       message: 'Deactivated accounts cannot be promoted. Activate the account first.',
@@ -232,6 +236,7 @@ export async function changeUserRole(req: Request, res: Response): Promise<void>
     await createRoleChangedNotification({
       userId: target.id,
       newRoleDisplay: roleDisplay(parsed.data.role),
+      audience: parsed.data.role === 'school_user' ? 'user' : 'admin',
     });
     await recordAuditLog({
       actorId: req.user!.sub,
@@ -254,6 +259,7 @@ export async function changeUserRole(req: Request, res: Response): Promise<void>
     await createRoleChangedNotification({
       userId: target.id,
       newRoleDisplay: roleDisplay(parsed.data.role),
+      audience: parsed.data.role === 'school_user' ? 'user' : 'admin',
     });
     await recordAuditLog({
       actorId: req.user!.sub,
@@ -341,7 +347,10 @@ export async function changeUserSuspension(req: Request, res: Response): Promise
     const wasSuspended = isUserSuspended(target);
     const updated = await setUserSuspension(target.id, null, null);
     if (wasSuspended) {
-      await createSuspensionLiftedNotification({ userId: target.id });
+      await createSuspensionLiftedNotification({
+        userId: target.id,
+        audience: target.role === 'school_user' ? 'user' : 'admin',
+      });
     }
     await recordAuditLog({
       actorId: req.user!.sub,
@@ -486,6 +495,9 @@ function parseSchoolIdsFromCsv(csvText: string): Set<string> {
   let columnIndex = normalizedHeaders.findIndex((header) =>
     KNOWN_SCHOOL_ID_HEADERS.has(header),
   );
+  const emailColumnIndex = normalizedHeaders.findIndex(
+    (header) => header === 'email' || header === 'email_address',
+  );
   let startRow = 0;
 
   if (columnIndex !== -1) {
@@ -504,10 +516,21 @@ function parseSchoolIdsFromCsv(csvText: string): Set<string> {
   for (let i = startRow; i < lines.length; i += 1) {
     const cells = parseCsvRow(lines[i]);
     const raw = (cells[columnIndex] ?? '').trim();
-    if (!validSchoolIdPattern.test(raw)) continue;
-    const normalized = normalizeSchoolId(raw);
-    if (normalized) {
-      ids.add(normalized);
+    if (raw && validSchoolIdPattern.test(raw)) {
+      const normalized = normalizeSchoolId(raw);
+      if (normalized) {
+        ids.add(normalized);
+        continue;
+      }
+    }
+    if (emailColumnIndex !== -1) {
+      const emailCell = (cells[emailColumnIndex] ?? '').trim();
+      const localPart = emailCell.split('@')[0] || '';
+      const digits = localPart.replace(/\D/g, '');
+      const normalizedFromEmail = normalizeSchoolId(digits);
+      if (normalizedFromEmail) {
+        ids.add(normalizedFromEmail);
+      }
     }
   }
 

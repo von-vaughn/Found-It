@@ -124,12 +124,15 @@ describe('Audit Fixes Regression Suite', () => {
     });
     assert.equal(demote.status, 200);
 
-    // Promote back to admin, then deactivate — previously deadlocked forever
+    // Promoting back to admin is disallowed
     const promote = await api('PATCH', `/api/users/${admin2Id}/role`, {
       token: admin1.token,
       body: { role: 'admin' },
     });
-    assert.equal(promote.status, 200);
+    assert.equal(promote.status, 403);
+
+    // Restore admin2 role directly in DB so deactivate test exercises admin deactivation
+    await pool.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [admin2Id]);
 
     const deactivate = await api('PATCH', `/api/users/${admin2Id}/status`, {
       token: admin1.token,
@@ -282,9 +285,16 @@ describe('Audit Fixes Regression Suite', () => {
     assert.equal(missingEntity.status, 404);
   });
 
-  it('blocks promoting suspended staff until suspension is lifted (#30)', async () => {
+  it('blocks promoting suspended school user until suspension is lifted (#30)', async () => {
     const admin1 = await login(ADMIN1_EMAIL);
     const staffId = createdUserIds[2];
+
+    // Demote to school_user so we can test promoting to staff
+    const demoteToUser = await api('PATCH', `/api/users/${staffId}/role`, {
+      token: admin1.token,
+      body: { role: 'school_user' },
+    });
+    assert.equal(demoteToUser.status, 200);
 
     const suspend = await api('PATCH', `/api/users/${staffId}/suspend`, {
       token: admin1.token,
@@ -297,7 +307,7 @@ describe('Audit Fixes Regression Suite', () => {
       `/api/users/${staffId}/role`,
       {
         token: admin1.token,
-        body: { role: 'admin' },
+        body: { role: 'staff' },
       },
     );
     assert.equal(promoteWhileSuspended.status, 400);
@@ -314,16 +324,10 @@ describe('Audit Fixes Regression Suite', () => {
       `/api/users/${staffId}/role`,
       {
         token: admin1.token,
-        body: { role: 'admin' },
+        body: { role: 'staff' },
       },
     );
     assert.equal(promote.status, 200);
     assert.equal(promote.data.user.suspendedUntil, null);
-
-    // Restore back to staff
-    await api('PATCH', `/api/users/${staffId}/role`, {
-      token: admin1.token,
-      body: { role: 'staff' },
-    });
   });
 });

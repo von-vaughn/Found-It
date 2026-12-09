@@ -23,18 +23,23 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   type ListNotificationsPageResult,
+  type NotificationScope,
   type NotificationSummary,
   type ServerNotification,
 } from "@/services/notificationService";
 
 export const notificationKeys = {
   all: ["notifications"] as const,
-  summary: (userId?: string) =>
-    [...notificationKeys.all, "summary", userId ?? "anonymous"] as const,
-  infinitePrefix: (userId?: string) =>
-    [...notificationKeys.all, "infinite", userId ?? "anonymous"] as const,
-  infinite: (userId?: string, pageSize?: number) =>
-    [...notificationKeys.infinitePrefix(userId), pageSize ?? 25] as const,
+  summary: (userId?: string, scope: NotificationScope = "user") =>
+    [...notificationKeys.all, "summary", userId ?? "anonymous", scope] as const,
+  infinitePrefix: (userId?: string, scope: NotificationScope = "user") =>
+    [...notificationKeys.all, "infinite", userId ?? "anonymous", scope] as const,
+  infinite: (
+    userId?: string,
+    pageSize?: number,
+    scope: NotificationScope = "user",
+  ) =>
+    [...notificationKeys.infinitePrefix(userId, scope), pageSize ?? 25] as const,
 };
 
 type NotificationSnapshot = Array<[QueryKey, unknown]>;
@@ -42,13 +47,14 @@ type NotificationSnapshot = Array<[QueryKey, unknown]>;
 function snapshotUserNotifications(
   queryClient: QueryClient,
   userId?: string,
+  scope: NotificationScope = "user",
 ): NotificationSnapshot {
   return [
     ...queryClient.getQueriesData({
-      queryKey: notificationKeys.summary(userId),
+      queryKey: notificationKeys.summary(userId, scope),
     }),
     ...queryClient.getQueriesData({
-      queryKey: notificationKeys.infinitePrefix(userId),
+      queryKey: notificationKeys.infinitePrefix(userId, scope),
     }),
   ];
 }
@@ -66,12 +72,13 @@ function restoreUserNotifications(
 function updateInfiniteNotifications(
   queryClient: QueryClient,
   userId: string | undefined,
+  scope: NotificationScope,
   transform: (
     data: InfiniteData<ListNotificationsPageResult>,
   ) => InfiniteData<ListNotificationsPageResult>,
 ) {
   queryClient.setQueriesData<InfiniteData<ListNotificationsPageResult>>(
-    { queryKey: notificationKeys.infinitePrefix(userId) },
+    { queryKey: notificationKeys.infinitePrefix(userId, scope) },
     (current) =>
       isInfiniteData<ListNotificationsPageResult>(current)
         ? transform(current)
@@ -82,30 +89,35 @@ function updateInfiniteNotifications(
 function updateNotificationSummary(
   queryClient: QueryClient,
   userId: string | undefined,
+  scope: NotificationScope,
   transform: (current: NotificationSummary) => NotificationSummary,
 ) {
   queryClient.setQueryData<NotificationSummary>(
-    notificationKeys.summary(userId),
+    notificationKeys.summary(userId, scope),
     (current) => (current ? transform(current) : current),
   );
 }
 
-export function useNotificationSummary(options?: { enablePolling?: boolean }) {
+export function useNotificationSummary(options?: {
+  enablePolling?: boolean;
+  scope?: NotificationScope;
+}) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const userId = user?.id;
+  const scope = options?.scope ?? "user";
   const enablePolling = options?.enablePolling ?? true;
 
   const query = useQuery({
-    queryKey: notificationKeys.summary(userId),
+    queryKey: notificationKeys.summary(userId, scope),
     queryFn: async () => {
-      const summaryKey = notificationKeys.summary(userId);
+      const summaryKey = notificationKeys.summary(userId, scope);
       const previous = queryClient.getQueryData<NotificationSummary>(summaryKey);
-      const next = await getNotificationSummary();
+      const next = await getNotificationSummary(scope);
 
       if (hasNotificationSummaryChanged(previous, next)) {
         void queryClient.invalidateQueries({
-          queryKey: notificationKeys.infinitePrefix(userId),
+          queryKey: notificationKeys.infinitePrefix(userId, scope),
         });
       }
 
@@ -129,23 +141,25 @@ export function useNotificationSummary(options?: { enablePolling?: boolean }) {
 
 export function useInfiniteNotifications(
   pageSize = 25,
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; scope?: NotificationScope },
 ) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const userId = user?.id;
+  const scope = options?.scope ?? "user";
 
   const query = useInfiniteQuery({
-    queryKey: notificationKeys.infinite(userId, pageSize),
+    queryKey: notificationKeys.infinite(userId, pageSize, scope),
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       const page = await listNotificationsPage({
         limit: pageSize,
         offset: pageParam,
+        scope,
       });
       if (pageParam === 0) {
         queryClient.setQueryData<NotificationSummary>(
-          notificationKeys.summary(userId),
+          notificationKeys.summary(userId, scope),
           {
             unreadCount: page.unreadCount,
             latestNotificationId: page.notifications[0]?.id ?? null,
@@ -188,7 +202,7 @@ export function useInfiniteNotifications(
   };
 }
 
-export function useMarkNotificationRead() {
+export function useMarkNotificationRead(scope: NotificationScope = "user") {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id;
@@ -196,11 +210,16 @@ export function useMarkNotificationRead() {
   return useMutation({
     mutationFn: markNotificationRead,
     onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
-      const snapshot = snapshotUserNotifications(queryClient, userId);
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.summary(userId, scope),
+      });
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.infinitePrefix(userId, scope),
+      });
+      const snapshot = snapshotUserNotifications(queryClient, userId, scope);
 
       let decrementedUnread = false;
-      updateInfiniteNotifications(queryClient, userId, (current) => {
+      updateInfiniteNotifications(queryClient, userId, scope, (current) => {
         const wasUnread = current.pages.some((page) =>
           page.notifications.some((n) => n.id === id && !n.isRead),
         );
@@ -221,7 +240,7 @@ export function useMarkNotificationRead() {
         };
       });
       if (decrementedUnread) {
-        updateNotificationSummary(queryClient, userId, (current) => ({
+        updateNotificationSummary(queryClient, userId, scope, (current) => ({
           ...current,
           unreadCount: Math.max(0, current.unreadCount - 1),
         }));
@@ -233,23 +252,33 @@ export function useMarkNotificationRead() {
       restoreUserNotifications(queryClient, context?.snapshot);
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.summary(userId, scope),
+      });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.infinitePrefix(userId, scope),
+      });
     },
   });
 }
 
-export function useMarkAllNotificationsRead() {
+export function useMarkAllNotificationsRead(scope: NotificationScope = "user") {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id;
 
   return useMutation({
-    mutationFn: markAllNotificationsRead,
+    mutationFn: () => markAllNotificationsRead(scope),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
-      const snapshot = snapshotUserNotifications(queryClient, userId);
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.summary(userId, scope),
+      });
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.infinitePrefix(userId, scope),
+      });
+      const snapshot = snapshotUserNotifications(queryClient, userId, scope);
 
-      updateInfiniteNotifications(queryClient, userId, (current) => ({
+      updateInfiniteNotifications(queryClient, userId, scope, (current) => ({
         ...current,
         pages: current.pages.map((page) => ({
           ...page,
@@ -260,7 +289,7 @@ export function useMarkAllNotificationsRead() {
           })),
         })),
       }));
-      updateNotificationSummary(queryClient, userId, (current) => ({
+      updateNotificationSummary(queryClient, userId, scope, (current) => ({
         ...current,
         unreadCount: 0,
       }));
@@ -271,12 +300,17 @@ export function useMarkAllNotificationsRead() {
       restoreUserNotifications(queryClient, context?.snapshot);
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.summary(userId, scope),
+      });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.infinitePrefix(userId, scope),
+      });
     },
   });
 }
 
-export function useDeleteNotification() {
+export function useDeleteNotification(scope: NotificationScope = "user") {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id;
@@ -284,12 +318,17 @@ export function useDeleteNotification() {
   return useMutation({
     mutationFn: deleteNotification,
     onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
-      const snapshot = snapshotUserNotifications(queryClient, userId);
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.summary(userId, scope),
+      });
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.infinitePrefix(userId, scope),
+      });
+      const snapshot = snapshotUserNotifications(queryClient, userId, scope);
 
       let decrementedUnread = false;
       let nextLatestId: string | null | undefined;
-      updateInfiniteNotifications(queryClient, userId, (current) => {
+      updateInfiniteNotifications(queryClient, userId, scope, (current) => {
         const wasUnread = current.pages.some((page) =>
           page.notifications.some((n) => n.id === id && !n.isRead),
         );
@@ -309,7 +348,7 @@ export function useDeleteNotification() {
           pages: nextPages,
         };
       });
-      updateNotificationSummary(queryClient, userId, (current) => ({
+      updateNotificationSummary(queryClient, userId, scope, (current) => ({
         unreadCount: decrementedUnread
           ? Math.max(0, current.unreadCount - 1)
           : current.unreadCount,
@@ -327,24 +366,34 @@ export function useDeleteNotification() {
       restoreUserNotifications(queryClient, context?.snapshot);
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.summary(userId, scope),
+      });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.infinitePrefix(userId, scope),
+      });
     },
   });
 }
 
-export function useDeleteReadNotifications() {
+export function useDeleteReadNotifications(scope: NotificationScope = "user") {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id;
 
   return useMutation({
-    mutationFn: deleteReadNotifications,
+    mutationFn: () => deleteReadNotifications(scope),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
-      const snapshot = snapshotUserNotifications(queryClient, userId);
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.summary(userId, scope),
+      });
+      await queryClient.cancelQueries({
+        queryKey: notificationKeys.infinitePrefix(userId, scope),
+      });
+      const snapshot = snapshotUserNotifications(queryClient, userId, scope);
 
       let nextLatestId: string | null | undefined;
-      updateInfiniteNotifications(queryClient, userId, (current) => {
+      updateInfiniteNotifications(queryClient, userId, scope, (current) => {
         const nextPages = current.pages.map((page) => ({
           ...page,
           notifications: page.notifications.filter(
@@ -358,7 +407,7 @@ export function useDeleteReadNotifications() {
         };
       });
       if (nextLatestId !== undefined) {
-        updateNotificationSummary(queryClient, userId, (current) => ({
+        updateNotificationSummary(queryClient, userId, scope, (current) => ({
           ...current,
           latestNotificationId: nextLatestId ?? null,
         }));
@@ -370,7 +419,12 @@ export function useDeleteReadNotifications() {
       restoreUserNotifications(queryClient, context?.snapshot);
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.summary(userId, scope),
+      });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.infinitePrefix(userId, scope),
+      });
     },
   });
 }

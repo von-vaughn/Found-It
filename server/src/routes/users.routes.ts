@@ -17,9 +17,13 @@ const router = Router();
 
 const ALLOWED_CSV_MIMES = new Set([
   'text/csv',
+  'text/x-csv',
   'application/csv',
+  'application/x-csv',
   'application/vnd.ms-excel',
+  'application/octet-stream',
   'text/plain',
+  '',
 ]);
 
 const csvUpload = multer({

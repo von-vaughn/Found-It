@@ -303,8 +303,44 @@ export const Sidebar: FC<SidebarProps> = ({
       });
     }
     setNotificationsOpen(false);
+    if (notification.kind === "account") {
+      navigate("/dashboard/profile");
+      return;
+    }
+    const isLostItemOwnerReturnNotice =
+      notification.kind === "return" &&
+      (notification.title === "Someone returned your lost item" ||
+        notification.title === "Approved return cancelled" ||
+        notification.title === "Lost item returned");
+    if (isLostItemOwnerReturnNotice && notification.itemId) {
+      navigate(`/dashboard/items/${notification.itemId}`);
+      return;
+    }
+    const isClaimOrReturnOutcome =
+      (notification.kind === "claim" || notification.kind === "return") &&
+      notification.event !== "submitted" &&
+      notification.event !== "received";
+    if (isClaimOrReturnOutcome) {
+      const statusTab =
+        notification.event === "claimed" ||
+        notification.title === "Item claimed"
+          ? "Claimed"
+          : notification.event === "approved"
+            ? "Approved"
+            : notification.event === "rejected"
+              ? "Rejected"
+              : notification.event === "returned"
+                ? "Returned"
+                : "Pending";
+      navigate(`/dashboard/claims?status=${encodeURIComponent(statusTab)}`);
+      return;
+    }
     if (notification.itemId) {
       navigate(`/dashboard/items/${notification.itemId}`);
+      return;
+    }
+    if (notification.kind === "claim" || notification.kind === "return") {
+      navigate("/dashboard/claims");
     }
   };
 

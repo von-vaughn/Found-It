@@ -79,6 +79,14 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const evidenceUrlsRef = useRef<string[]>([]);
 
+  const isRequiredFieldsFilled = Boolean(
+    claimTitle.trim() &&
+      dateLost &&
+      timeLost &&
+      locationLost.trim() &&
+      importantDetails.trim(),
+  );
+
   const clearFieldError = (
     fieldId:
       | "claim-title"
@@ -613,8 +621,12 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
               <button
                 key="submit-claim"
                 type="submit"
-                disabled={isSubmitting}
-                className="h-11 rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+                disabled={isSubmitting || !isRequiredFieldsFilled}
+                className={`h-11 rounded-xl bg-[#E5192D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#c91424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-50 ${
+                  isSubmitting
+                    ? "disabled:cursor-wait"
+                    : "disabled:cursor-not-allowed"
+                }`}
               >
                 {isSubmitting ? "Submitting..." : "Submit Claim"}
               </button>

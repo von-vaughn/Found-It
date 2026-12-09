@@ -41,11 +41,14 @@ function toSafeUser(row: SafeUserRow): SafeUser {
     : null;
   const isCurrentlySuspended =
     suspendedUntilIso !== null && new Date(suspendedUntilIso).getTime() > Date.now();
+  const resolvedSchoolId =
+    row.school_id?.trim() ||
+    (row.role === 'school_user' ? extractIdNumberFromEmail(row.email) : null);
   return {
     id: row.id,
     name: `${row.first_name} ${row.last_name}`.trim(),
     email: row.email,
-    ...(row.school_id ? { schoolId: row.school_id } : {}),
+    ...(resolvedSchoolId ? { schoolId: resolvedSchoolId } : {}),
     role: row.role,
     isActive: row.is_active,
     isVerified: row.is_verified,

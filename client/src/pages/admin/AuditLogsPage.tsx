@@ -61,10 +61,6 @@ export function AuditLogsPage() {
   const [entityFilter, setEntityFilter] = useState(
     () => searchParams.get("entity") ?? "All types",
   );
-  const [roleFilter, setRoleFilter] = useState(() => {
-    const raw = searchParams.get("role");
-    return raw === "admin" || raw === "staff" ? raw : "All roles";
-  });
   const [dateFrom, setDateFrom] = useState(
     () => searchParams.get("from") ?? "",
   );
@@ -96,8 +92,7 @@ export function AuditLogsPage() {
     else next.delete("action");
     if (entityFilter !== "All types") next.set("entity", entityFilter);
     else next.delete("entity");
-    if (roleFilter !== "All roles") next.set("role", roleFilter);
-    else next.delete("role");
+    next.delete("role");
     if (dateFrom) next.set("from", dateFrom);
     else next.delete("from");
     if (dateTo) next.set("to", dateTo);
@@ -113,7 +108,6 @@ export function AuditLogsPage() {
     dateTo,
     entityFilter,
     query,
-    roleFilter,
     searchParams,
     setSearchParams,
   ]);
@@ -122,15 +116,18 @@ export function AuditLogsPage() {
 
   const filtered = useMemo(
     () =>
-      filterAuditLogs(logs, {
-        query,
-        action: actionFilter,
-        entityType: entityFilter,
-        role: roleFilter,
-        dateFrom,
-        dateTo,
-      }),
-    [logs, query, actionFilter, entityFilter, roleFilter, dateFrom, dateTo],
+      filterAuditLogs(
+        logs.filter((log) => log.actorRole !== "admin"),
+        {
+          query,
+          action: actionFilter,
+          entityType: entityFilter,
+          role: "All roles",
+          dateFrom,
+          dateTo,
+        },
+      ),
+    [logs, query, actionFilter, entityFilter, dateFrom, dateTo],
   );
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -177,7 +174,6 @@ export function AuditLogsPage() {
     Boolean(query.trim()) ||
     actionFilter !== "All actions" ||
     entityFilter !== "All types" ||
-    roleFilter !== "All roles" ||
     Boolean(dateFrom) ||
     Boolean(dateTo);
 
@@ -185,7 +181,6 @@ export function AuditLogsPage() {
     setQuery("");
     setActionFilter("All actions");
     setEntityFilter("All types");
-    setRoleFilter("All roles");
     setDateFrom("");
     setDateTo("");
     setCurrentPage(1);
@@ -258,23 +253,6 @@ export function AuditLogsPage() {
             className="w-full sm:w-64 lg:w-72"
           />
           <div className="flex flex-wrap gap-2">
-            <label className="sr-only" htmlFor="audit-role-filter">
-              Filter by role
-            </label>
-            <select
-              id="audit-role-filter"
-              value={roleFilter}
-              onChange={(event) => {
-                setRoleFilter(event.target.value);
-                setCurrentPage(1);
-              }}
-              className="h-9 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 text-xs text-neutral-700 dark:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
-            >
-              <option value="All roles">All roles</option>
-              <option value="admin">Admin</option>
-              <option value="staff">Staff</option>
-            </select>
-
             <label className="sr-only" htmlFor="audit-action-filter">
               Filter by action
             </label>

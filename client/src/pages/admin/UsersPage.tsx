@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
-import { MoreVertical, RotateCcw, Upload } from "lucide-react";
+import { Download, MoreVertical, RotateCcw, Upload } from "lucide-react";
 import toast from "react-hot-toast";
+import { localTodayDate } from "@/lib/date";
 import {
   useInfiniteQuery,
   useMutation,
@@ -33,7 +34,7 @@ const PAGE_SIZE = 10;
 const FETCH_PAGE_SIZE = 200;
 const ADMIN_USERS_QUERY_KEY = ["admin-users"] as const;
 
-type RoleFilter = "all" | "school_user" | "staff" | "admin";
+type RoleFilter = "all" | "school_user" | "staff";
 const STATUS_FILTERS = [
   "All statuses",
   "Active",
@@ -76,7 +77,6 @@ function initialRoleFromParam(rawTab: string | null, isAdmin: boolean): RoleFilt
   if (!isAdmin) return "school_user";
   if (rawTab === "school_user") return "school_user";
   if (rawTab === "staff") return "staff";
-  if (rawTab === "admin" || rawTab === "admins") return "admin";
   return "all";
 }
 
@@ -239,6 +239,11 @@ export function UsersPage() {
   });
 
   const [pendingUser, setPendingUser] = useState<AdminUser | null>(null);
+  const [pendingRoleChange, setPendingRoleChange] = useState<{
+    user: AdminUser;
+    nextRole: AdminUserRole;
+    actionLabel: string;
+  } | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<AdminUser | null>(null);
   const [liftSuspendTarget, setLiftSuspendTarget] = useState<AdminUser | null>(null);
   const [pendingCsvFile, setPendingCsvFile] = useState<File | null>(null);
@@ -250,6 +255,8 @@ export function UsersPage() {
   } | null>(null);
   const openMenuRef = useRef<HTMLDivElement>(null);
   const openMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState<number | null>(null);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -285,6 +292,7 @@ export function UsersPage() {
     const seen = new Set<string>();
     for (const page of usersQuery.data?.pages ?? []) {
       for (const user of page.users) {
+        if (user.role === "admin") continue;
         if (!seen.has(user.id)) {
           seen.add(user.id);
           flattened.push(user);
@@ -302,19 +310,13 @@ export function UsersPage() {
     () => allUsers.filter((u) => u.role === "staff"),
     [allUsers],
   );
-  const adminUsers = useMemo(
-    () => allUsers.filter((u) => u.role === "admin"),
-    [allUsers],
-  );
 
   const roleUsers =
     activeRole === "all"
       ? allUsers
       : activeRole === "school_user"
         ? schoolUsers
-        : activeRole === "staff"
-          ? staffUsers
-          : adminUsers;
+        : staffUsers;
 
   const filteredUsers = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -326,7 +328,10 @@ export function UsersPage() {
         return false;
       }
       if (!q) return true;
-      return [user.name, user.email].join(" ").toLowerCase().includes(q);
+      return [user.name, user.email, user.schoolId ?? ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
     });
   }, [query, statusFilter, roleUsers]);
 
@@ -336,6 +341,24 @@ export function UsersPage() {
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
   );
+
+  useEffect(() => {
+    const container = tableContainerRef.current;
+    if (!container) return;
+
+    const updateRowHeight = () => {
+      const headerHeight =
+        container.querySelector("thead")?.getBoundingClientRect().height ?? 38;
+      const available = container.clientHeight - headerHeight;
+      if (available <= 0) return;
+      setRowHeight(Math.max(48, Math.floor(available / PAGE_SIZE)));
+    };
+
+    updateRowHeight();
+    const observer = new ResizeObserver(updateRowHeight);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [pageUsers.length]);
   const rangeStart =
     filteredUsers.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(page * PAGE_SIZE, filteredUsers.length);
@@ -401,6 +424,7 @@ export function UsersPage() {
     setCurrentPage(1);
     setOpenMenu(null);
     setPendingUser(null);
+    setPendingRoleChange(null);
     setSuspendTarget(null);
     setLiftSuspendTarget(null);
   };
@@ -509,6 +533,13 @@ export function UsersPage() {
     }
   };
 
+  const confirmRoleChange = async () => {
+    if (!pendingRoleChange) return;
+    const { user, nextRole } = pendingRoleChange;
+    await handleChangeRole(user, nextRole);
+    setPendingRoleChange(null);
+  };
+
   const csvInputRef = useRef<HTMLInputElement>(null);
 
   const syncCsvMutation = useMutation({
@@ -523,6 +554,58 @@ export function UsersPage() {
       );
     },
   });
+
+  const exportableUsers = useMemo(
+    () => filteredUsers.filter((user) => user.role !== "admin"),
+    [filteredUsers],
+  );
+
+  const exportUsersCsv = () => {
+    if (exportableUsers.length === 0) return;
+    const escapeCsvCell = (value: unknown) => {
+      const raw = String(value ?? "").replace(/\r?\n/g, " ").trim();
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const header = [
+      "school_id",
+      "name",
+      "email",
+      "role",
+      "status",
+      "joined",
+      "reports",
+      "suspended_until",
+      "suspension_reason",
+    ];
+    const rows = exportableUsers.map((user) =>
+      [
+        user.schoolId ?? "",
+        user.name,
+        user.email,
+        roleLabel(user.role),
+        getUserStatusLabel(user),
+        user.joined,
+        user.reportCount,
+        user.suspendedUntil ?? "",
+        user.suspensionReason ?? "",
+      ]
+        .map(escapeCsvCell)
+        .join(","),
+    );
+    const blob = new Blob([[header.join(","), ...rows].join("\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `foundit-users-${localTodayDate()}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(
+      `Exported ${exportableUsers.length} ${exportableUsers.length === 1 ? "user" : "users"} to CSV.`,
+    );
+  };
 
   const handleCsvFileChange = (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -629,6 +712,19 @@ export function UsersPage() {
                   />
                   <button
                     type="button"
+                    disabled={exportableUsers.length === 0}
+                    onClick={exportUsersCsv}
+                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-not-allowed disabled:opacity-60 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  >
+                    <Download
+                      className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    Export CSV
+                  </button>
+                  <button
+                    type="button"
                     disabled={syncCsvMutation.isPending}
                     onClick={() => csvInputRef.current?.click()}
                     className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:cursor-wait disabled:opacity-60 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
@@ -677,9 +773,6 @@ export function UsersPage() {
                       <option value="staff">
                         Staff ({staffUsers.length})
                       </option>
-                      <option value="admin">
-                        Admins ({adminUsers.length})
-                      </option>
                     </select>
                   </>
                 )}
@@ -720,7 +813,10 @@ export function UsersPage() {
                 </p>
               </div>
             ) : (
-              <div className="min-h-0 flex-1 overflow-auto">
+              <div
+                ref={tableContainerRef}
+                className="min-h-0 flex-1 overflow-auto"
+              >
                 <table className="w-full min-w-[920px] text-left text-xs">
                   <thead className="sticky top-0 z-10 bg-neutral-50 dark:bg-neutral-800 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                     <tr>
@@ -729,6 +825,9 @@ export function UsersPage() {
                       </th>
                       <th scope="col" className="px-4 py-3">
                         Email
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        School ID
                       </th>
                       <th scope="col" className="px-4 py-3">
                         Role
@@ -747,28 +846,32 @@ export function UsersPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                  <tbody>
                     {pageUsers.map((user) => {
                       const menuOpen = openMenu?.userId === user.id;
                       return (
                       <tr
                         key={user.id}
-                        className="text-neutral-700 dark:text-neutral-300"
+                        style={rowHeight ? { height: `${rowHeight}px` } : undefined}
+                        className="border-b border-neutral-100 text-neutral-700 dark:border-neutral-800 dark:text-neutral-300"
                       >
-                        <td className="px-5 py-3.5">
+                        <td className="px-5 py-2">
                           <span className="block truncate font-semibold text-neutral-900 dark:text-neutral-100">
                             {user.name}
                           </span>
                         </td>
-                        <td className="max-w-56 px-4 py-3.5">
+                        <td className="max-w-56 px-4 py-2">
                           <span className="block truncate">{user.email}</span>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="whitespace-nowrap px-4 py-2 tabular-nums text-neutral-500 dark:text-neutral-400">
+                          {user.schoolId || "—"}
+                        </td>
+                        <td className="px-4 py-2">
                           <span className="whitespace-nowrap">
                             {roleLabel(user.role)}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-4 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <StatusBadge status={getUserStatusLabel(user)} />
                             {user.isActive &&
@@ -783,13 +886,13 @@ export function UsersPage() {
                               )}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5">
+                        <td className="whitespace-nowrap px-4 py-2">
                           {user.joined}
                         </td>
-                        <td className="px-4 py-3.5 tabular-nums">
+                        <td className="px-4 py-2 tabular-nums">
                           {user.reportCount}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td className="px-5 py-2">
                           {user.id !== currentUser?.id && (
                             <div className="flex justify-end">
                               <button
@@ -816,6 +919,20 @@ export function UsersPage() {
                       </tr>
                       );
                     })}
+                    {Array.from(
+                      { length: Math.max(0, PAGE_SIZE - pageUsers.length) },
+                      (_, index) => (
+                        <tr
+                          key={`empty-row-${index}`}
+                          aria-hidden="true"
+                          style={
+                            rowHeight ? { height: `${rowHeight}px` } : undefined
+                          }
+                        >
+                          <td colSpan={8} />
+                        </tr>
+                      ),
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -870,7 +987,11 @@ export function UsersPage() {
                   disabled={updateRoleMutation.isPending}
                   onClick={() => {
                     setOpenMenu(null);
-                    void handleChangeRole(openMenuUser, "staff");
+                    setPendingRoleChange({
+                      user: openMenuUser,
+                      nextRole: "staff",
+                      actionLabel: "Promote to Staff",
+                    });
                   }}
                   className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                 >
@@ -879,34 +1000,22 @@ export function UsersPage() {
               )}
             {openMenuUser.id !== currentUser?.id &&
               openMenuUser.role === "staff" && (
-                <>
-                  {openMenuUser.isActive && !isUserSuspended(openMenuUser) && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={updateRoleMutation.isPending}
-                      onClick={() => {
-                        setOpenMenu(null);
-                        void handleChangeRole(openMenuUser, "admin");
-                      }}
-                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                    >
-                      Promote to Admin
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={updateRoleMutation.isPending}
-                    onClick={() => {
-                      setOpenMenu(null);
-                      void handleChangeRole(openMenuUser, "school_user");
-                    }}
-                    className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                  >
-                    Demote to School User
-                  </button>
-                </>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={updateRoleMutation.isPending}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setPendingRoleChange({
+                      user: openMenuUser,
+                      nextRole: "school_user",
+                      actionLabel: "Demote to School User",
+                    });
+                  }}
+                  className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                >
+                  Demote to School User
+                </button>
               )}
             {openMenuUser.id !== currentUser?.id &&
               openMenuUser.role === "admin" && (
@@ -916,7 +1025,11 @@ export function UsersPage() {
                   disabled={updateRoleMutation.isPending}
                   onClick={() => {
                     setOpenMenu(null);
-                    void handleChangeRole(openMenuUser, "staff");
+                    setPendingRoleChange({
+                      user: openMenuUser,
+                      nextRole: "staff",
+                      actionLabel: "Demote to Staff",
+                    });
                   }}
                   className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                 >
@@ -1043,6 +1156,69 @@ export function UsersPage() {
         </div>
       )}
 
+      {pendingRoleChange && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-950/50 p-4"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !updateRoleMutation.isPending
+            ) {
+              setPendingRoleChange(null);
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="user-role-change-title"
+            aria-describedby="user-role-change-description"
+            className="w-full max-w-sm rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 shadow-xl"
+          >
+            <h2
+              id="user-role-change-title"
+              className="text-base font-bold text-neutral-900 dark:text-neutral-100"
+            >
+              {pendingRoleChange.actionLabel}?
+            </h2>
+            <p
+              id="user-role-change-description"
+              className="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400"
+            >
+              Change{" "}
+              <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                {pendingRoleChange.user.name}
+              </span>
+              &rsquo;s role to{" "}
+              <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                {roleLabel(pendingRoleChange.nextRole)}
+              </span>
+              ?
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingRoleChange(null)}
+                disabled={updateRoleMutation.isPending}
+                className="h-9 rounded-lg border border-neutral-200 dark:border-neutral-800 px-3.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmRoleChange()}
+                disabled={updateRoleMutation.isPending}
+                className="h-9 rounded-lg bg-[#E5192D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#c81424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 disabled:opacity-50"
+              >
+                {updateRoleMutation.isPending
+                  ? "Saving…"
+                  : pendingRoleChange.actionLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {pendingCsvFile && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-neutral-950/50 p-4"
@@ -1072,13 +1248,11 @@ export function UsersPage() {
               id="csv-sync-description"
               className="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400"
             >
-              Uploading{" "}
+              School users not in{" "}
               <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                 {pendingCsvFile.name}
               </span>{" "}
-              will immediately deactivate and sign out any active school user
-              whose School ID is not listed in this file. Staff and admin
-              accounts will not be affected.
+              will be deactivated. Staff and admins are unaffected.
             </p>
             <div className="mt-6 flex justify-end gap-2">
               <button

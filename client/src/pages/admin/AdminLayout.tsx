@@ -57,20 +57,25 @@ export function AdminLayout() {
   );
   const closeMobileNav = useCallback(() => setMobileNavPath(null), []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const { unreadCount: summaryUnreadCount } = useNotificationSummary();
+  const { unreadCount: summaryUnreadCount } = useNotificationSummary({
+    scope: "admin",
+  });
   const {
     notifications: serverNotifications,
     unreadCount: listUnreadCount,
     isLoading: isLoadingNotifications,
-  } = useInfiniteNotifications(100, { enabled: notificationsOpen });
+  } = useInfiniteNotifications(100, {
+    enabled: notificationsOpen,
+    scope: "admin",
+  });
   const unreadCount =
     notificationsOpen && !isLoadingNotifications
       ? listUnreadCount
       : summaryUnreadCount;
-  const deleteReadNotifications = useDeleteReadNotifications();
-  const deleteNotification = useDeleteNotification();
-  const markNotificationRead = useMarkNotificationRead();
-  const markAllNotificationsRead = useMarkAllNotificationsRead();
+  const deleteReadNotifications = useDeleteReadNotifications("admin");
+  const deleteNotification = useDeleteNotification("admin");
+  const markNotificationRead = useMarkNotificationRead("admin");
+  const markAllNotificationsRead = useMarkAllNotificationsRead("admin");
 
   const notifications = useMemo(
     () =>

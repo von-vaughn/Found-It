@@ -9,7 +9,11 @@ import type { ItemFlag } from "@/services/itemService";
 import { OsaReceiptStatus } from "./OsaReceiptStatus";
 import { Panel, PanelSearchInput } from "./Panel";
 import { formatAdminEventDate, formatAdminEventTime } from "./requestComparison";
-import { ReviewPager, type ReviewFactRow } from "./ReviewLayout";
+import {
+  OriginalPostCard,
+  ReviewPager,
+  type ReviewFactRow,
+} from "./ReviewLayout";
 import type { AdminReport } from "./types";
 
 const REPORTED_PAGE_SIZE = 8;
@@ -226,6 +230,12 @@ export function ReportedItemDossier({
     });
   };
 
+  const reporterIdNumber = resolveIdNumber(
+    activeReport.reporterSchoolId,
+    activeReport.reporterEmail,
+  );
+  const reporterMeta = reporterIdNumber ? `ID ${reporterIdNumber}` : "ID N/A";
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 4 }}
@@ -233,14 +243,24 @@ export function ReportedItemDossier({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
     >
-      <Panel
-        title={activeReport.type === "Lost" ? "Lost item post" : "Found item post"}
-        titleAdornment={
-          <span className="font-mono text-xs font-normal text-neutral-500 tabular-nums dark:text-neutral-400">
-            · {flagCount} {flagCount === 1 ? "flag" : "flags"}
-          </span>
+      <OriginalPostCard
+        layout="horizontal"
+        itemTitle={activeReport.title}
+        reportTypeLabel={
+          activeReport.type === "Lost" ? "Lost item report" : "Found item report"
         }
-        action={
+        postedDateLabel={
+          activeReport.reportedAt || activeReport.date
+            ? `Posted ${formatAdminEventDate(activeReport.reportedAt || activeReport.date)}`
+            : "Original post"
+        }
+        image={activeReport.image}
+        imageAlt={`${activeReport.title} item`}
+        reporterName={activeReport.reportedBy || "Unavailable"}
+        reporterMeta={reporterMeta}
+        facts={buildCanonicalFacts(activeReport)}
+        notes={activeReport.description}
+        footer={
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -265,92 +285,25 @@ export function ReportedItemDossier({
             </button>
           </div>
         }
-      >
-        <div className="p-5 sm:p-6">
-          {/* Item Dossier */}
-          <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)] md:items-start">
-            <div className="min-w-0">
-              {activeReport.image ? (
-                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-neutral-200/80 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-800">
-                  <img
-                    src={activeReport.image}
-                    alt={`${activeReport.title} photo`}
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              ) : (
-                <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-lg border border-neutral-300/80 bg-neutral-200/70 dark:border-neutral-700 dark:bg-neutral-800">
-                  <NoItemImage
-                    title="No image attached"
-                    subtitle="No photos were included with this report"
-                    className="h-full w-full border-0 bg-transparent dark:bg-transparent"
-                  />
-                </div>
-              )}
-            </div>
+      />
 
-            <article className="min-w-0">
-              <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
-                {activeReport.title}
-              </h2>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                Posted by{" "}
-                <span className="font-medium text-neutral-700 dark:text-neutral-300">
-                  {activeReport.reportedBy}
-                </span>{" "}
-                · ID{" "}
-                <span className="font-mono tabular-nums">
-                  {resolveIdNumber(
-                    activeReport.reporterSchoolId,
-                    activeReport.reporterEmail,
-                  ) || "N/A"}
-                </span>{" "}
-                · {formatDateReported(activeReport.reportedAt || activeReport.date)}
-              </p>
-
-              <div className="mt-4">
-                <h3 className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  Description
-                </h3>
-                <p className="mt-1 break-words text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
-                  {activeReport.description?.trim() ||
-                    "No additional description provided"}
-                </p>
-              </div>
-
-              <dl className="mt-5 grid grid-cols-1 gap-x-6 border-t border-neutral-100 pt-2 text-xs sm:grid-cols-2 dark:border-neutral-800">
-                {buildCanonicalFacts(activeReport).map((fact) => (
-                  <div key={fact.id} className="min-w-0 py-2.5">
-                    <dt className="font-medium text-neutral-500 dark:text-neutral-400">
-                      {fact.label}
-                    </dt>
-                    <dd className="mt-0.5 break-words font-medium text-neutral-900 dark:text-neutral-100">
-                      {fact.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </article>
-          </div>
-
-          {/* Chronological Flag Reasons Log */}
-          <div className="mt-6 border-t border-neutral-100 pt-5 dark:border-neutral-800">
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                Flag reasons
-              </h3>
-              <span className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-                {flagCount} {flagCount === 1 ? "report" : "reports"}
-              </span>
-            </div>
-            <ul className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">
-              {(activeReport.flags ?? []).map((flag) => (
-                <FlagReasonRow key={flag.id} flag={flag} />
-              ))}
-            </ul>
-          </div>
-        </div>
-      </Panel>
+      {/* Chronological Flag Reasons Log */}
+      <div className="mt-8">
+        <Panel
+          title="Flag reasons"
+          titleAdornment={
+            <span className="font-mono text-xs font-normal text-neutral-500 tabular-nums dark:text-neutral-400">
+              · {flagCount} {flagCount === 1 ? "report" : "reports"}
+            </span>
+          }
+        >
+          <ul className="divide-y divide-neutral-100 p-5 sm:p-6 dark:divide-neutral-800">
+            {(activeReport.flags ?? []).map((flag) => (
+              <FlagReasonRow key={flag.id} flag={flag} />
+            ))}
+          </ul>
+        </Panel>
+      </div>
 
       {confirmingDismiss && (
         <dialog
@@ -605,7 +558,6 @@ export function ReportedItemsView({
           <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 dark:divide-neutral-800">
             {pagedReports.map((report) => {
               const flagCount = report.flags?.length ?? report.flagCount ?? 0;
-              const latestFlag = report.flags?.[0];
               return (
                 <button
                   key={report.id}
@@ -627,25 +579,17 @@ export function ReportedItemsView({
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                        {report.title}
-                      </span>
-                      <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                        {report.type} · {report.reportedBy} ·{" "}
-                        {formatDateReported(report.reportedAt || report.date)}
-                      </span>
-                    </div>
-                    {latestFlag?.reason && (
-                      <p className="mt-1 line-clamp-1 text-xs text-neutral-600 dark:text-neutral-300">
-                        {latestFlag.reason}
-                      </p>
-                    )}
+                    <span className="block truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                      {report.title}
+                    </span>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="font-mono text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
                       {flagCount} {flagCount === 1 ? "flag" : "flags"}
+                    </span>
+                    <span className="text-xs text-neutral-500 whitespace-nowrap dark:text-neutral-400">
+                      {formatDateReported(report.reportedAt || report.date)}
                     </span>
                     <ChevronRight
                       className="h-4 w-4 text-neutral-400 dark:text-neutral-500"

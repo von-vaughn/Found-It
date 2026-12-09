@@ -1,6 +1,7 @@
 import api from "@/lib/api";
 
 export type NotificationKind = "claim" | "return" | "item" | "flag" | "account";
+export type NotificationScope = "user" | "admin";
 export type NotificationEvent =
   | "submitted"
   | "approved"
@@ -73,9 +74,12 @@ export interface NotificationSummary {
 }
 
 /** GET /api/notifications/unread-count — lightweight unread count + latest ID for the signed-in user. */
-export async function getNotificationSummary(): Promise<NotificationSummary> {
+export async function getNotificationSummary(
+  scope?: NotificationScope,
+): Promise<NotificationSummary> {
   const { data } = await api.get<NotificationSummary>(
     "/notifications/unread-count",
+    scope ? { params: { scope } } : undefined,
   );
   return {
     unreadCount: data.unreadCount,
@@ -87,10 +91,12 @@ export async function getNotificationSummary(): Promise<NotificationSummary> {
 export async function listNotificationsPage(params?: {
   limit?: number;
   offset?: number;
+  scope?: NotificationScope;
 }): Promise<ListNotificationsPageResult> {
   const query: Record<string, string> = {};
   if (params?.limit !== undefined) query.limit = String(params.limit);
   if (params?.offset !== undefined) query.offset = String(params.offset);
+  if (params?.scope !== undefined) query.scope = params.scope;
   const { data } = await api.get<ListNotificationsResponse>("/notifications", {
     params: query,
   });
@@ -106,9 +112,15 @@ export async function markNotificationRead(id: string): Promise<void> {
   await api.patch<{ message: string }>(`/notifications/${id}/read`);
 }
 
-/** PATCH /api/notifications/read-all — persist all read states for this user. */
-export async function markAllNotificationsRead(): Promise<void> {
-  await api.patch<{ message: string }>("/notifications/read-all");
+/** PATCH /api/notifications/read-all — persist all read states for this user (optionally scoped by view). */
+export async function markAllNotificationsRead(
+  scope?: NotificationScope,
+): Promise<void> {
+  await api.patch<{ message: string }>(
+    "/notifications/read-all",
+    undefined,
+    scope ? { params: { scope } } : undefined,
+  );
 }
 
 /** DELETE /api/notifications/:id — clear one of the signed-in user's notifications. */
@@ -116,7 +128,12 @@ export async function deleteNotification(id: string): Promise<void> {
   await api.delete<{ message: string }>(`/notifications/${id}`);
 }
 
-/** DELETE /api/notifications/read — clear all notifications already read by this user. */
-export async function deleteReadNotifications(): Promise<void> {
-  await api.delete<{ message: string }>("/notifications/read");
+/** DELETE /api/notifications/read — clear all notifications already read by this user (optionally scoped by view). */
+export async function deleteReadNotifications(
+  scope?: NotificationScope,
+): Promise<void> {
+  await api.delete<{ message: string }>(
+    "/notifications/read",
+    scope ? { params: { scope } } : undefined,
+  );
 }

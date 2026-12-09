@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../config/db";
 
 export type NotificationKind = "claim" | "return" | "item" | "flag" | "account";
+export type NotificationAudience = "user" | "admin";
 export type NotificationEvent =
   | "submitted"
   | "approved"
@@ -59,9 +60,9 @@ export async function createAdminSubmissionNotifications(
 ): Promise<void> {
   await client.query(
     `INSERT INTO notification (
-       user_id, item_id, request_id, kind, event, title, message
+       user_id, item_id, request_id, kind, event, audience, title, message
      )
-     SELECT admin.id, rq.item_id, rq.id, rq.kind, 'submitted',
+     SELECT admin.id, rq.item_id, rq.id, rq.kind, 'submitted', 'admin',
             CASE rq.kind
               WHEN 'claim' THEN 'New claim request'
               ELSE 'New return request'
@@ -402,7 +403,10 @@ export interface NotificationSummary {
 
 export async function getNotificationSummaryForUser(
   userId: string,
+  audience?: NotificationAudience,
 ): Promise<NotificationSummary> {
+  const audienceClause = audience ? "AND audience = $2" : "";
+  const params = audience ? [userId, audience] : [userId];
   const { rows } = await pool.query<{
     unread_count: number;
     latest_id: string | null;
@@ -410,13 +414,13 @@ export async function getNotificationSummaryForUser(
     `SELECT
        (SELECT COUNT(*)::int
         FROM notification
-        WHERE user_id = $1 AND is_read = FALSE) AS unread_count,
+        WHERE user_id = $1 AND is_read = FALSE ${audienceClause}) AS unread_count,
        (SELECT id
         FROM notification
-        WHERE user_id = $1
+        WHERE user_id = $1 ${audienceClause}
         ORDER BY created_at DESC, id DESC
         LIMIT 1) AS latest_id`,
-    [userId],
+    params,
   );
   return {
     unreadCount: rows[0]?.unread_count ?? 0,
@@ -427,22 +431,33 @@ export async function getNotificationSummaryForUser(
 export async function listNotificationsPageForUser(
   userId: string,
   pagination: { limit: number; offset: number } = { limit: 100, offset: 0 },
+  audience?: NotificationAudience,
 ): Promise<{ notifications: Notification[]; hasMore: boolean; unreadCount: number }> {
+  const listParams: unknown[] = [userId, pagination.limit + 1, pagination.offset];
+  const unreadParams: unknown[] = [userId];
+  let listAudienceClause = "";
+  let unreadAudienceClause = "";
+  if (audience) {
+    listParams.push(audience);
+    listAudienceClause = "AND audience = $4";
+    unreadParams.push(audience);
+    unreadAudienceClause = "AND audience = $2";
+  }
   const [listResult, unreadResult] = await Promise.all([
     pool.query<NotificationRow>(
       `SELECT id, item_id, request_id, kind, event, title, message,
               is_read, created_at
        FROM notification
-       WHERE user_id = $1
+       WHERE user_id = $1 ${listAudienceClause}
        ORDER BY created_at DESC, id DESC
        LIMIT $2 OFFSET $3`,
-      [userId, pagination.limit + 1, pagination.offset],
+      listParams,
     ),
     pool.query<{ count: number }>(
       `SELECT COUNT(*)::int AS count
        FROM notification
-       WHERE user_id = $1 AND is_read = FALSE`,
-      [userId],
+       WHERE user_id = $1 AND is_read = FALSE ${unreadAudienceClause}`,
+      unreadParams,
     ),
   ]);
 
@@ -459,8 +474,13 @@ export async function listNotificationsPageForUser(
 
 export async function listNotificationsForUser(
   userId: string,
+  audience?: NotificationAudience,
 ): Promise<Notification[]> {
-  const { notifications } = await listNotificationsPageForUser(userId);
+  const { notifications } = await listNotificationsPageForUser(
+    userId,
+    { limit: 100, offset: 0 },
+    audience,
+  );
   return notifications;
 }
 
@@ -477,7 +497,19 @@ export async function markNotificationRead(
   return rowCount === 1;
 }
 
-export async function markAllNotificationsRead(userId: string): Promise<void> {
+export async function markAllNotificationsRead(
+  userId: string,
+  audience?: NotificationAudience,
+): Promise<void> {
+  if (audience) {
+    await pool.query(
+      `UPDATE notification
+       SET is_read = TRUE
+       WHERE user_id = $1 AND audience = $2 AND is_read = FALSE`,
+      [userId, audience],
+    );
+    return;
+  }
   await pool.query(
     `UPDATE notification
      SET is_read = TRUE
@@ -499,7 +531,15 @@ export async function deleteNotificationForUser(
 
 export async function deleteReadNotificationsForUser(
   userId: string,
+  audience?: NotificationAudience,
 ): Promise<void> {
+  if (audience) {
+    await pool.query(
+      "DELETE FROM notification WHERE user_id = $1 AND audience = $2 AND is_read = TRUE",
+      [userId, audience],
+    );
+    return;
+  }
   await pool.query(
     "DELETE FROM notification WHERE user_id = $1 AND is_read = TRUE",
     [userId],
@@ -514,9 +554,9 @@ export async function createAdminItemFlagNotifications(input: {
 }): Promise<void> {
   await pool.query(
     `INSERT INTO notification (
-       user_id, item_id, request_id, kind, event, title, message
+       user_id, item_id, request_id, kind, event, audience, title, message
      )
-     SELECT admin.id, $1, NULL, 'flag', 'flagged',
+     SELECT admin.id, $1, NULL, 'flag', 'flagged', 'admin',
             'Item report flagged for review',
             flagger.first_name || ' ' || flagger.last_name ||
               ' flagged "' || $2 || '": ' || $4
@@ -616,13 +656,15 @@ export async function createItemUpdatedByStaffNotification(input: {
 export async function createRoleChangedNotification(input: {
   userId: string;
   newRoleDisplay: string;
+  audience?: NotificationAudience;
 }): Promise<void> {
   await pool.query(
     `INSERT INTO notification (
-       user_id, item_id, request_id, kind, event, title, message
-     ) VALUES ($1, NULL, NULL, 'account', 'updated', 'Account role updated', $2)`,
+       user_id, item_id, request_id, kind, event, audience, title, message
+     ) VALUES ($1, NULL, NULL, 'account', 'updated', $2, 'Account role updated', $3)`,
     [
       input.userId,
+      input.audience ?? "user",
       `Your account role has been updated to ${input.newRoleDisplay} by an administrator.`,
     ],
   );
@@ -630,13 +672,15 @@ export async function createRoleChangedNotification(input: {
 
 export async function createSuspensionLiftedNotification(input: {
   userId: string;
+  audience?: NotificationAudience;
 }): Promise<void> {
   await pool.query(
     `INSERT INTO notification (
-       user_id, item_id, request_id, kind, event, title, message
-     ) VALUES ($1, NULL, NULL, 'account', 'updated', 'Account suspension lifted', $2)`,
+       user_id, item_id, request_id, kind, event, audience, title, message
+     ) VALUES ($1, NULL, NULL, 'account', 'updated', $2, 'Account suspension lifted', $3)`,
     [
       input.userId,
+      input.audience ?? "user",
       "Your account suspension has been lifted by an administrator. You now have full access again.",
     ],
   );
@@ -654,14 +698,7 @@ export async function purgeAdminNotificationsForUser(
   await executor.query(
     `DELETE FROM notification
      WHERE user_id = $1
-       AND (
-         kind = 'flag'
-         OR (
-           kind IN ('claim', 'return')
-           AND event = 'submitted'
-           AND title IN ('New claim request', 'New return request')
-         )
-       )`,
+       AND audience = 'admin'`,
     [userId],
   );
 }

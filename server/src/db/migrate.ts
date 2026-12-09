@@ -167,6 +167,7 @@ export async function migrate(): Promise<void> {
       kind VARCHAR(10) NOT NULL CHECK (kind IN ('claim', 'return', 'item', 'flag', 'account')),
       event VARCHAR(20) NOT NULL
         CHECK (event IN ('submitted', 'approved', 'rejected', 'claimed', 'returned', 'deleted', 'flagged', 'published', 'received', 'updated', 'expiring')),
+      audience VARCHAR(10) NOT NULL DEFAULT 'user' CHECK (audience IN ('user', 'admin')),
       title TEXT NOT NULL,
       message TEXT NOT NULL,
       is_read BOOLEAN NOT NULL DEFAULT FALSE,
@@ -360,6 +361,7 @@ export async function migrate(): Promise<void> {
           FROM pg_constraint
           WHERE conrelid = 'notification'::regclass
             AND contype = 'c'
+            AND conname IN ('notification_kind_check', 'notification_event_check')
         LOOP
           EXECUTE format('ALTER TABLE notification DROP CONSTRAINT IF EXISTS %I', c.conname);
         END LOOP;
@@ -368,6 +370,36 @@ export async function migrate(): Promise<void> {
           ADD CONSTRAINT notification_event_check CHECK (event IN ('submitted', 'approved', 'rejected', 'claimed', 'returned', 'deleted', 'flagged', 'published', 'received', 'updated', 'expiring'));
       END IF;
     END $$;
+
+    ALTER TABLE notification
+      ADD COLUMN IF NOT EXISTS audience VARCHAR(10) NOT NULL DEFAULT 'user';
+
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'notification'::regclass
+          AND conname = 'notification_audience_check'
+      ) THEN
+        ALTER TABLE notification
+          ADD CONSTRAINT notification_audience_check CHECK (audience IN ('user', 'admin'));
+      END IF;
+    END $$;
+
+    UPDATE notification
+    SET audience = 'admin'
+    WHERE audience = 'user'
+      AND (
+        kind = 'flag'
+        OR (
+          kind IN ('claim', 'return')
+          AND event = 'submitted'
+          AND title IN ('New claim request', 'New return request')
+        )
+      );
+
+    CREATE INDEX IF NOT EXISTS idx_notification_user_audience_created
+      ON notification(user_id, audience, created_at DESC, id DESC);
   `);
 
   await pool.query(`

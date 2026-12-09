@@ -5,6 +5,7 @@ interface ServerAdminUser {
   id: string;
   name: string;
   email: string;
+  schoolId?: string | null;
   role: AdminUserRole;
   isActive: boolean;
   suspendedUntil?: string | null;
@@ -40,6 +41,7 @@ function toAdminUser(user: ServerAdminUser): AdminUser {
     id: user.id,
     name: user.name,
     email: user.email,
+    schoolId: user.schoolId ?? null,
     role: user.role,
     isActive: user.isActive,
     suspendedUntil: user.suspendedUntil ?? null,

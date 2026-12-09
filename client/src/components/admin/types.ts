@@ -18,6 +18,7 @@ export interface AdminUser {
   id: string;
   name: string;
   email: string;
+  schoolId?: string | null;
   role: AdminUserRole;
   isActive: boolean;
   suspendedUntil?: string | null;
