@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -47,6 +47,7 @@ import type {
 } from "@/types/claim";
 import { PhotoCarousel } from "@/components/PhotoCarousel";
 import {
+  getItemDetailSubmissionPill,
   simplifiedClaimStatusStyles,
   simplifyClaimStatus,
   submissionStatusLabel,
@@ -109,6 +110,13 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
     null,
   );
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const mySubmissionsSectionRef = useRef<HTMLElement | null>(null);
+  const scrollToMySubmission = () => {
+    mySubmissionsSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
   const updateClaim = useUpdateClaim();
   const deleteClaim = useDeleteClaim();
   const updateReturnRequest = useUpdateReturnRequest();
@@ -279,13 +287,31 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
     return rejectedReports.length >= 2 ? rejectedReports[0] : null;
   }, [item, foundReports]);
 
-  const foundReportStatus = existingFoundReport
-    ? submissionStatusLabel(existingFoundReport)
-    : null;
-  const foundReportStatusStyle =
-    foundReportStatus !== null
-      ? simplifiedClaimStatusStyles[foundReportStatus]
-      : "";
+  const headerSubmissionPill = useMemo(() => {
+    if (!item || isOwnItem) return null;
+    if (existingFoundReport && existingFoundReport.status !== "Rejected") {
+      return getItemDetailSubmissionPill(
+        "return",
+        submissionStatusLabel(existingFoundReport),
+      );
+    }
+    if (existingClaim) {
+      return getItemDetailSubmissionPill(
+        "claim",
+        simplifyClaimStatus(existingClaim.status),
+      );
+    }
+    if (item.isClaimed || item.isReturned) {
+      return null;
+    }
+    if (existingFoundReport) {
+      return getItemDetailSubmissionPill(
+        "return",
+        submissionStatusLabel(existingFoundReport),
+      );
+    }
+    return null;
+  }, [existingClaim, existingFoundReport, isOwnItem, item]);
 
   const mySubmissionsForItem = useMemo(() => {
     if (!item || isOwnItem) return [];
@@ -537,24 +563,23 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
                 </p>
               </div>
               {!isOwnItem &&
-                (existingFoundReport ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate("/dashboard/claims")}
-                    title="You already submitted a found report for this item."
-                    className={`shrink-0 inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-bold transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 cursor-pointer ${foundReportStatusStyle}`}
-                  >
-                    {foundReportStatus} found report
-                  </button>
-                ) : existingClaim ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate("/dashboard/claims")}
-                    title="You already submitted a claim for this item."
-                    className={`shrink-0 inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-bold transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 cursor-pointer ${simplifiedClaimStatusStyles[simplifyClaimStatus(existingClaim.status)]}`}
-                  >
-                    {simplifyClaimStatus(existingClaim.status)} claim request
-                  </button>
+                (headerSubmissionPill ? (
+                  headerSubmissionPill.interactive ? (
+                    <button
+                      type="button"
+                      onClick={scrollToMySubmission}
+                      title={headerSubmissionPill.title}
+                      className={`shrink-0 inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-bold transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] focus-visible:ring-offset-2 cursor-pointer ${headerSubmissionPill.className}`}
+                    >
+                      {headerSubmissionPill.label}
+                    </button>
+                  ) : (
+                    <span
+                      className={`shrink-0 inline-flex h-10 items-center justify-center rounded-full px-4 text-xs font-bold ${headerSubmissionPill.className}`}
+                    >
+                      {headerSubmissionPill.label}
+                    </span>
+                  )
                 ) : item.isClaimed || item.isReturned ? (
                   <span className="shrink-0 inline-flex h-10 items-center justify-center rounded-full bg-neutral-100 px-4 text-xs font-bold text-neutral-500 dark:bg-neutral-900 dark:text-neutral-400">
                     {isLost ? "Already returned" : "Already claimed"}
@@ -654,7 +679,11 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
           {/* Current user's submitted claim request or found report for this item */}
           {!isOwnItem && mySubmissionsForItem.length > 0 && (
             <FadeIn key={`my-submissions-${item.id}`} delay={0.12}>
-              <section aria-labelledby="my-submissions-heading">
+              <section
+                ref={mySubmissionsSectionRef}
+                aria-labelledby="my-submissions-heading"
+                className="scroll-mt-20"
+              >
                 <h2
                   id="my-submissions-heading"
                   className="text-sm font-extrabold text-neutral-900 dark:text-neutral-100 text-balance"
