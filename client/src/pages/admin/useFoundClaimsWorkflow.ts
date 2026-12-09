@@ -24,19 +24,20 @@ const ADMIN_STATUS: Partial<
 };
 
 /** Shared data and mutations for the admin claims list and claim detail pages. */
-export function useFoundClaimsWorkflow() {
+export function useFoundClaimsWorkflow(options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
   const {
     data: serverClaims = [],
     isLoading: claimsLoading,
     isError: claimsError,
     refetch: refetchClaims,
-  } = useAdminClaims();
+  } = useAdminClaims({ enabled });
   const {
     data: serverItems = [],
     isLoading: itemsLoading,
     isError: itemsError,
     refetch: refetchItems,
-  } = useItems();
+  } = useItems(undefined, { enabled });
   const updateClaimStatus = useUpdateAdminClaimStatus();
   const updateOsaReceipt = useUpdateOsaReceipt();
   const remindFinderMutation = useRemindFinder();

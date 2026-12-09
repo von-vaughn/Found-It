@@ -1,11 +1,4 @@
-import {
-  driver,
-  type Alignment,
-  type DriveStep,
-  type Driver,
-  type Side,
-} from "driver.js";
-import "driver.js/dist/driver.css";
+import type { Alignment, DriveStep, Driver, Side } from "driver.js";
 
 interface TourStepConfig {
   selectors: string[];
@@ -122,7 +115,9 @@ export interface StartTourOptions {
   onComplete?: () => void;
 }
 
-export function startSchoolUserTour(options?: StartTourOptions): Driver | null {
+export async function startSchoolUserTour(
+  options?: StartTourOptions,
+): Promise<Driver | null> {
   syncFeedHighlightRows(2);
   const isMobile = window.matchMedia("(max-width: 767px)").matches;
   const steps: DriveStep[] = [];
@@ -143,6 +138,11 @@ export function startSchoolUserTour(options?: StartTourOptions): Driver | null {
   }
 
   if (steps.length === 0) return null;
+
+  const [{ driver }] = await Promise.all([
+    import("driver.js"),
+    import("driver.js/dist/driver.css"),
+  ]);
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tour = driver({

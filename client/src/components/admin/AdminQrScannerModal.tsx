@@ -1,8 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import jsQR from "jsqr";
 import { Camera, CameraOff, ScanLine, X } from "lucide-react";
 import { parsePickupQrPayload } from "@/lib/pickupQr";
+
+type JsQrFn = typeof import("jsqr").default;
+let cachedJsQr: JsQrFn | null = null;
+let jsQrPromise: Promise<JsQrFn> | null = null;
+
+function loadJsQr(): Promise<JsQrFn> {
+  if (cachedJsQr) return Promise.resolve(cachedJsQr);
+  if (!jsQrPromise) {
+    jsQrPromise = import("jsqr").then((mod) => {
+      cachedJsQr = mod.default;
+      return mod.default;
+    });
+  }
+  return jsQrPromise;
+}
+
+const MAX_SCAN_DIMENSION = 640;
 
 interface AdminQrScannerModalProps {
   open: boolean;
@@ -152,11 +168,24 @@ function AdminQrScannerDialog({
       }
 
       if (!context) return;
-      canvas.width = width;
-      canvas.height = height;
-      context.drawImage(video, 0, 0, width, height);
-      const imageData = context.getImageData(0, 0, width, height);
-      const decoded = jsQR(imageData.data, width, height, {
+      const jsQr = cachedJsQr;
+      if (!jsQr) {
+        isDetectingFrame = true;
+        void loadJsQr().finally(() => {
+          isDetectingFrame = false;
+        });
+        return;
+      }
+      const scale = Math.min(1, MAX_SCAN_DIMENSION / Math.max(width, height));
+      const scanWidth = Math.max(1, Math.round(width * scale));
+      const scanHeight = Math.max(1, Math.round(height * scale));
+      if (canvas.width !== scanWidth || canvas.height !== scanHeight) {
+        canvas.width = scanWidth;
+        canvas.height = scanHeight;
+      }
+      context.drawImage(video, 0, 0, scanWidth, scanHeight);
+      const imageData = context.getImageData(0, 0, scanWidth, scanHeight);
+      const decoded = jsQr(imageData.data, scanWidth, scanHeight, {
         inversionAttempts: "attemptBoth",
       });
       if (decoded?.data) {

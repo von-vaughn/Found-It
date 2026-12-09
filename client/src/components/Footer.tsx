@@ -39,8 +39,12 @@ export const Footer: React.FC = () => {
               className="flex items-center gap-2.5 group"
             >
               <img
-                src="/logo.jpeg"
+                src="/logo.webp"
                 alt="FoundIt logo"
+                width={36}
+                height={36}
+                loading="lazy"
+                decoding="async"
                 className="w-9 h-9 object-cover rounded-none shadow-none ring-0 group-hover:scale-105 transition-transform"
               />
               <span className="text-2xl font-extrabold tracking-tight text-white">

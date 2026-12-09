@@ -373,7 +373,7 @@ export function AdminSidebar<TSection extends string>({
               className="group absolute left-2.5 top-5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl hover:bg-neutral-50 dark:hover:bg-neutral-800 md:left-4.5"
             >
               <img
-                src="/logo.jpeg"
+                src="/logo.webp"
                 alt=""
                 width={40}
                 height={40}
@@ -407,7 +407,7 @@ export function AdminSidebar<TSection extends string>({
             className="group absolute left-2.5 top-5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 md:left-4.5"
           >
             <img
-              src="/logo.jpeg"
+              src="/logo.webp"
               alt=""
               width={40}
               height={40}
@@ -576,7 +576,7 @@ export function AdminSidebar<TSection extends string>({
                   className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
                 >
                   <img
-                    src="/logo.jpeg"
+                    src="/logo.webp"
                     alt=""
                     width={36}
                     height={36}

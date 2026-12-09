@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ScanLine } from "lucide-react";
-import { AdminQrScannerModal } from "@/components/admin/AdminQrScannerModal";
 import { ClaimsListPanel } from "@/components/admin/ClaimsView";
+
+const AdminQrScannerModal = lazy(() =>
+  import("@/components/admin/AdminQrScannerModal").then((m) => ({
+    default: m.AdminQrScannerModal,
+  })),
+);
 import { ItemDetailsDialog } from "@/components/admin/ItemDetailsDialog";
 import { Panel } from "@/components/admin/Panel";
 import { ReturnsListPanel } from "@/components/admin/ReturnsView";
@@ -43,8 +48,8 @@ export function ClaimsPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const claimsWorkflow = useFoundClaimsWorkflow();
-  const returnsWorkflow = useAdminReturnsWorkflow();
+  const claimsWorkflow = useFoundClaimsWorkflow({ enabled: activeTab === "claims" });
+  const returnsWorkflow = useAdminReturnsWorkflow({ enabled: activeTab === "returns" });
 
   const claimIdFromUrl = searchParams.get("claimId");
   if (claimIdFromUrl) {
@@ -212,15 +217,17 @@ export function ClaimsPage() {
           onPreviewItem={setSelectedReport}
         />
       )}
-      {!isMobileView && (
-        <AdminQrScannerModal
-          open={scannerOpen}
-          onClose={() => setScannerOpen(false)}
-          onScanSuccess={(targetPath) => {
-            setScannerOpen(false);
-            navigate(targetPath);
-          }}
-        />
+      {!isMobileView && scannerOpen && (
+        <Suspense fallback={null}>
+          <AdminQrScannerModal
+            open={scannerOpen}
+            onClose={() => setScannerOpen(false)}
+            onScanSuccess={(targetPath) => {
+              setScannerOpen(false);
+              navigate(targetPath);
+            }}
+          />
+        </Suspense>
       )}
       <ItemDetailsDialog
         report={selectedReport}

@@ -170,7 +170,7 @@ export async function getUserById(req: Request, res: Response): Promise<void> {
     res.status(403).json({ message: 'Forbidden.' });
     return;
   }
-  const target = await findUserById(id);
+  const target = isSelf && req.authUser ? req.authUser : await findUserById(id);
   if (!target) {
     res.status(404).json({ message: 'User not found.' });
     return;

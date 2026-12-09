@@ -10,14 +10,22 @@ const createBuildingSchema = z.object({
   name: z.string().trim().min(1, 'Building name is required.').max(100, 'Building name cannot exceed 100 characters.'),
 });
 
+const CACHE_TTL_MS = 60_000;
+let cachedBuildings: { rows: Array<{ id: string; name: string }>; expiresAt: number } | null = null;
+
 /** GET /api/buildings — public active building options. */
 router.get('/', async (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+  if (cachedBuildings && Date.now() < cachedBuildings.expiresAt) {
+    res.json({ buildings: cachedBuildings.rows });
+    return;
+  }
   const { rows } = await pool.query<{ building_id: string; name: string }>(
     `SELECT building_id, name FROM building WHERE is_active = TRUE ORDER BY name`,
   );
-  res.json({
-    buildings: rows.map(({ building_id, name }) => ({ id: building_id, name })),
-  });
+  const buildings = rows.map(({ building_id, name }) => ({ id: building_id, name }));
+  cachedBuildings = { rows: buildings, expiresAt: Date.now() + CACHE_TTL_MS };
+  res.json({ buildings });
 });
 
 /** POST /api/buildings — staff + admin; creates or reactivates building. */
@@ -61,6 +69,7 @@ router.post('/', authenticate, requireStaff, async (req, res) => {
     throw err;
   }
 
+  cachedBuildings = null;
   const building = { id: rows[0].building_id, name: rows[0].name };
   await recordAuditLog({
     actorId: req.user!.sub,
@@ -94,6 +103,7 @@ router.delete('/:id', authenticate, requireStaff, async (req, res) => {
     res.status(404).json({ message: 'Building not found.' });
     return;
   }
+  cachedBuildings = null;
   const building = { id: rows[0].building_id, name: rows[0].name };
   await recordAuditLog({
     actorId: req.user!.sub,

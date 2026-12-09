@@ -43,13 +43,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     () => serverItems.filter((item) => !item.isHiddenByAccountStatus),
     [serverItems],
   );
-  const items =
-    visibleServerItems.length > 0
-      ? toClientItems(visibleServerItems)
-      : EMPTY_ITEMS;
+  const items = useMemo(
+    () =>
+      visibleServerItems.length > 0
+        ? toClientItems(visibleServerItems)
+        : EMPTY_ITEMS,
+    [visibleServerItems],
+  );
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeNavTab = "home";
   const [selectedCategory, setSelectedCategory] = useState<string>(
     () => searchParams.get("category") ?? "all",
   );
@@ -84,13 +86,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       ?.startTour;
     if (!startTour || lastHandledTourIdRef.current === startTour) return;
 
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       lastHandledTourIdRef.current = startTour;
       activeTourRef.current?.destroy();
-      activeTourRef.current = startSchoolUserTour({
+      void startSchoolUserTour({
         onComplete: () => {
           activeTourRef.current = null;
         },
+      }).then((tour) => {
+        if (cancelled) {
+          tour?.destroy();
+          return;
+        }
+        activeTourRef.current = tour;
       });
       // Clear router state after starting so clearing state never cancels this timer.
       navigate(`${location.pathname}${location.search}`, {
@@ -98,7 +107,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         state: null,
       });
     }, 150);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [location.state, location.pathname, location.search, navigate]);
 
   // Auto-launch once on a school user's first login after items finish loading.
@@ -112,18 +124,28 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       return;
     }
 
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       if (autoTourStartedRef.current) return;
       autoTourStartedRef.current = true;
       void markTutorialSeen();
       activeTourRef.current?.destroy();
-      activeTourRef.current = startSchoolUserTour({
+      void startSchoolUserTour({
         onComplete: () => {
           activeTourRef.current = null;
         },
+      }).then((tour) => {
+        if (cancelled) {
+          tour?.destroy();
+          return;
+        }
+        activeTourRef.current = tour;
       });
     }, 350);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [isItemsLoading, markTutorialSeen, user?.hasSeenTutorial, user?.role]);
 
   // Global Ctrl+K / Cmd+K listener
@@ -389,7 +411,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             // one-shot animation's finished hidden state.
             <>
             <StaggerGrid
-              key={`${activeNavTab}-${selectedCategory}-${JSON.stringify(filters)}-${filteredItems.length}-${filteredItems[0]?.id ?? ""}`}
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
             >
               {filteredItems.map((item) => (

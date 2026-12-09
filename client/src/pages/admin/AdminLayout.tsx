@@ -183,7 +183,7 @@ export function AdminLayout() {
             className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
           >
             <img
-              src="/logo.jpeg"
+              src="/logo.webp"
               alt=""
               width={32}
               height={32}

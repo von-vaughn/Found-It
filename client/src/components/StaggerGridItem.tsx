@@ -63,7 +63,12 @@ export const StaggerItem: React.FC<StaggerItemProps> = ({
     return <div className={className}>{children}</div>;
   }
   return (
-    <motion.div className={className} variants={itemVariants}>
+    <motion.div
+      className={className}
+      variants={itemVariants}
+      initial="hidden"
+      animate="show"
+    >
       {children}
     </motion.div>
   );

@@ -1,11 +1,14 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { useTheme } from "@/context/useTheme";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
-import { AuthModal } from "@/components/auth/AuthModal";
+
+const AuthModal = lazy(() =>
+  import("@/components/auth/AuthModal").then((m) => ({ default: m.AuthModal })),
+);
 
 const ThemeToggleButton: React.FC<{
   theme: "light" | "dark";
@@ -110,7 +113,9 @@ export const Navbar: React.FC = () => {
         setActiveLandingSection("how-it-works");
       });
     }
-    const handleScroll = () => {
+    let scrollRafId: number | null = null;
+    const measureScroll = () => {
+      scrollRafId = null;
       setScrolled(window.scrollY > 24);
       if (!isLanding || suppressScrollSpyRef.current) return;
       const howItWorksEl = document.getElementById("how-it-works");
@@ -120,10 +125,15 @@ export const Navbar: React.FC = () => {
         setActiveLandingSection("home");
       }
     };
-    handleScroll();
+    const handleScroll = () => {
+      if (scrollRafId !== null) return;
+      scrollRafId = window.requestAnimationFrame(measureScroll);
+    };
+    measureScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (scrollRafId !== null) window.cancelAnimationFrame(scrollRafId);
       window.removeEventListener("scroll", handleScroll);
     };
   }, [isLanding, location.hash, location.pathname]);
@@ -231,8 +241,11 @@ export const Navbar: React.FC = () => {
           className="flex items-center gap-2.5 cursor-pointer text-left"
         >
           <img
-            src="/logo.jpeg"
+            src="/logo.webp"
             alt="FoundIt logo"
+            width={36}
+            height={36}
+            decoding="async"
             className="w-9 h-9 object-cover rounded-none shadow-none ring-0"
           />
           <span className="text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100">
@@ -373,11 +386,13 @@ export const Navbar: React.FC = () => {
       </AnimatePresence>
     </header>
     {authModalMode && (
-      <AuthModal
-        key={authModalMode}
-        initialMode={authModalMode}
-        onClose={() => setAuthModalMode(null)}
-      />
+      <Suspense fallback={null}>
+        <AuthModal
+          key={authModalMode}
+          initialMode={authModalMode}
+          onClose={() => setAuthModalMode(null)}
+        />
+      </Suspense>
     )}
     </>
   );

@@ -390,30 +390,24 @@ export async function listNotificationsPageForUser(
   userId: string,
   pagination: { limit: number; offset: number } = { limit: 100, offset: 0 },
 ): Promise<{ notifications: Notification[]; hasMore: boolean; unreadCount: number }> {
-  const listResult = await pool.query<NotificationRow>(
-    `SELECT id, item_id, request_id, kind, event, title, message,
-            is_read, created_at
-     FROM notification
-     WHERE user_id = $1
-     ORDER BY created_at DESC, id DESC
-     LIMIT $2 OFFSET $3`,
-    [userId, pagination.limit + 1, pagination.offset],
-  );
+  const [listResult, unreadResult] = await Promise.all([
+    pool.query<NotificationRow>(
+      `SELECT id, item_id, request_id, kind, event, title, message,
+              is_read, created_at
+       FROM notification
+       WHERE user_id = $1
+       ORDER BY created_at DESC, id DESC
+       LIMIT $2 OFFSET $3`,
+      [userId, pagination.limit + 1, pagination.offset],
+    ),
+    pool.query<{ count: number }>(
+      `SELECT COUNT(*)::int AS count
+       FROM notification
+       WHERE user_id = $1 AND is_read = FALSE`,
+      [userId],
+    ),
+  ]);
 
-  if (pagination.offset === 0 && listResult.rows.length === 0) {
-    return {
-      notifications: [],
-      hasMore: false,
-      unreadCount: 0,
-    };
-  }
-
-  const unreadResult = await pool.query<{ count: number }>(
-    `SELECT COUNT(*)::int AS count
-     FROM notification
-     WHERE user_id = $1 AND is_read = FALSE`,
-    [userId],
-  );
   const hasMore = listResult.rows.length > pagination.limit;
   const pageRows = hasMore
     ? listResult.rows.slice(0, pagination.limit)
@@ -439,16 +433,10 @@ export async function markNotificationRead(
   const { rowCount } = await pool.query(
     `UPDATE notification
      SET is_read = TRUE
-     WHERE id = $1 AND user_id = $2 AND is_read = FALSE`,
+     WHERE id = $1 AND user_id = $2`,
     [notificationId, userId],
   );
-  if (rowCount === 1) return true;
-
-  const { rowCount: existingCount } = await pool.query(
-    "SELECT 1 FROM notification WHERE id = $1 AND user_id = $2",
-    [notificationId, userId],
-  );
-  return existingCount === 1;
+  return rowCount === 1;
 }
 
 export async function markAllNotificationsRead(userId: string): Promise<void> {

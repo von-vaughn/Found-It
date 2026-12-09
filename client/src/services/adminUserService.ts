@@ -29,6 +29,12 @@ interface UserResponse {
   user: ServerAdminUser;
 }
 
+const JOINED_DATE_FORMATTER = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
 function toAdminUser(user: ServerAdminUser): AdminUser {
   return {
     id: user.id,
@@ -38,11 +44,7 @@ function toAdminUser(user: ServerAdminUser): AdminUser {
     isActive: user.isActive,
     suspendedUntil: user.suspendedUntil ?? null,
     suspensionReason: user.suspensionReason ?? null,
-    joined: new Intl.DateTimeFormat("en", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    }).format(new Date(user.createdAt)),
+    joined: JOINED_DATE_FORMATTER.format(new Date(user.createdAt)),
     reportCount: user.reportCount,
   };
 }

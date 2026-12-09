@@ -10,11 +10,20 @@ const createCategorySchema = z.object({
   name: z.string().trim().min(1, 'Category name is required.').max(50, 'Category name cannot exceed 50 characters.'),
 });
 
+const CACHE_TTL_MS = 60_000;
+let cachedCategories: { rows: Array<{ id: string; name: string }>; expiresAt: number } | null = null;
+
 /** GET /api/categories — public active category options. */
 router.get('/', async (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+  if (cachedCategories && Date.now() < cachedCategories.expiresAt) {
+    res.json({ categories: cachedCategories.rows });
+    return;
+  }
   const { rows } = await pool.query<{ id: string; name: string }>(
     `SELECT id, name FROM category WHERE is_active = TRUE ORDER BY name`,
   );
+  cachedCategories = { rows, expiresAt: Date.now() + CACHE_TTL_MS };
   res.json({ categories: rows });
 });
 
@@ -59,6 +68,7 @@ router.post('/', authenticate, requireStaff, async (req, res) => {
     throw err;
   }
 
+  cachedCategories = null;
   const category = rows[0];
   await recordAuditLog({
     actorId: req.user!.sub,
@@ -92,6 +102,7 @@ router.delete('/:id', authenticate, requireStaff, async (req, res) => {
     res.status(404).json({ message: 'Category not found.' });
     return;
   }
+  cachedCategories = null;
   await recordAuditLog({
     actorId: req.user!.sub,
     actorEmail: req.user!.email,

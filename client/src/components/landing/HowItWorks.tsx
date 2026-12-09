@@ -24,8 +24,8 @@ const stepsData: StepData[] = [
     subtitle: "Join with your @wmsu.edu.ph email.",
     ctaText: "Join with WMSU Email",
     ctaAction: "signup",
-    mockupImage: "/mockups/step1-signup.png",
-    fallbackImage: "/1.Sign-up.png",
+    mockupImage: "/mockups/step1-signup.webp",
+    fallbackImage: "/mockups/step1-signup.png",
     bgTint: "bg-[#F7F5F0] dark:bg-neutral-900/95",
   },
   {
@@ -35,8 +35,8 @@ const stepsData: StepData[] = [
     subtitle: "Search and filter campus items.",
     ctaText: "Browse Campus Items",
     ctaAction: "browse",
-    mockupImage: "/mockups/step2-browse.png",
-    fallbackImage: "/2.Browse.png",
+    mockupImage: "/mockups/step2-browse.webp",
+    fallbackImage: "/mockups/step2-browse.png",
     bgTint: "bg-[#EFF4EE] dark:bg-emerald-950/35",
   },
   {
@@ -44,8 +44,8 @@ const stepsData: StepData[] = [
     number: "03",
     title: "Post",
     subtitle: "Report a lost or found item with photos.",
-    mockupImage: "/mockups/step3-post.png",
-    fallbackImage: "/3.post-item.png",
+    mockupImage: "/mockups/step3-post.webp",
+    fallbackImage: "/mockups/step3-post.png",
     bgTint: "bg-[#FDF2EC] dark:bg-orange-950/30",
   },
   {
@@ -53,8 +53,8 @@ const stepsData: StepData[] = [
     number: "04",
     title: "Claim",
     subtitle: "Prove ownership with details and photos.",
-    mockupImage: "/mockups/step4-claim.png",
-    fallbackImage: "/4.Claim.png",
+    mockupImage: "/mockups/step4-claim.webp",
+    fallbackImage: "/mockups/step4-claim.png",
     bgTint: "bg-[#EFF3F7] dark:bg-slate-900/80",
   },
   {
@@ -62,8 +62,8 @@ const stepsData: StepData[] = [
     number: "05",
     title: "Track",
     subtitle: "Pick up approved claims at OSA.",
-    mockupImage: "/mockups/step5-track.png",
-    fallbackImage: "/5.Track.png",
+    mockupImage: "/mockups/step5-track.webp",
+    fallbackImage: "/mockups/step5-track.png",
     bgTint: "bg-[#F9F4EB] dark:bg-amber-950/30",
   },
 ];
@@ -140,9 +140,14 @@ export const HowItWorks: React.FC = () => {
                         <img
                           src={step.mockupImage}
                           alt={`${step.title} preview`}
+                          width={522}
+                          height={840}
+                          loading="lazy"
+                          decoding="async"
                           onError={(e) => {
-                            const target = e.target as HTMLImageElement;
-                            if (target.src !== step.fallbackImage) {
+                            const target = e.currentTarget;
+                            if (!target.dataset.fallbackApplied) {
+                              target.dataset.fallbackApplied = "true";
                               target.src = step.fallbackImage;
                             }
                           }}

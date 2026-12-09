@@ -58,7 +58,12 @@ export function assertMailConfigured(): void {
 // scope that SMTP XOAUTH2 requires. shortcut: tokens must be re-issued with
 // that scope if SMTP is ever needed.
 
+let cachedGmailToken: { token: string; expiresAt: number } | null = null;
+
 async function getAccessToken(): Promise<string> {
+  if (cachedGmailToken && Date.now() < cachedGmailToken.expiresAt) {
+    return cachedGmailToken.token;
+  }
   const res = await fetchGoogle('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -72,7 +77,9 @@ async function getAccessToken(): Promise<string> {
   if (!res.ok) {
     throw new Error(`Gmail token refresh failed: ${res.status} ${await res.text()}`);
   }
-  const data = (await res.json()) as { access_token: string };
+  const data = (await res.json()) as { access_token: string; expires_in?: number };
+  const ttlMs = Math.max(60, (data.expires_in ?? 3600) - 60) * 1000;
+  cachedGmailToken = { token: data.access_token, expiresAt: Date.now() + ttlMs };
   return data.access_token;
 }
 

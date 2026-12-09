@@ -18,11 +18,16 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   }
   const token = header.slice(7);
   let payload: ReturnType<typeof verifyAccessToken>;
-  try {
-    payload = verifyAccessToken(token);
-  } catch {
-    res.status(401).json({ message: 'Invalid or expired access token.' });
-    return;
+  if (req.jwtPayload) {
+    payload = req.jwtPayload;
+  } else {
+    try {
+      payload = verifyAccessToken(token);
+      req.jwtPayload = payload;
+    } catch {
+      res.status(401).json({ message: 'Invalid or expired access token.' });
+      return;
+    }
   }
 
   const user = await findUserById(payload.sub);
@@ -43,6 +48,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     return;
   }
   req.user = { ...payload, role: user.role }; // always use fresh role from DB
+  req.authUser = user;
   next();
 }
 
@@ -59,10 +65,12 @@ export async function optionalAuthenticate(req: Request, _res: Response, next: N
   }
   const token = header.slice(7);
   try {
-    const payload = verifyAccessToken(token);
+    const payload = req.jwtPayload ?? verifyAccessToken(token);
+    req.jwtPayload = payload;
     const user = await findUserById(payload.sub);
     if (user && user.isActive && user.isVerified && !isUserSuspended(user)) {
       req.user = { ...payload, role: user.role };
+      req.authUser = user;
     }
   } catch {
     // Invalid token — proceed as guest

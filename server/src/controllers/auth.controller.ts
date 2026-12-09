@@ -270,13 +270,14 @@ export async function register(req: Request, res: Response): Promise<void> {
   }
   const { name, firstName: structuredFirst, middleInitial, lastName: structuredLast, email, schoolId, password } = parsed.data;
 
-  const existing = await findUserByEmail(email);
+  const [existing, existingSchoolId] = await Promise.all([
+    findUserByEmail(email),
+    findVerifiedUserBySchoolId(schoolId),
+  ]);
   if (existing?.isVerified) {
     res.status(409).json({ message: 'An account with this email already exists.' });
     return;
   }
-
-  const existingSchoolId = await findVerifiedUserBySchoolId(schoolId);
   if (existingSchoolId) {
     res.status(409).json({ message: 'An account with this School ID already exists.' });
     return;
@@ -686,7 +687,7 @@ export async function me(req: Request, res: Response): Promise<void> {
     res.status(401).json({ message: 'Not authenticated.' });
     return;
   }
-  const user = await findUserById(req.user.sub);
+  const user = req.authUser ?? (await findUserById(req.user.sub));
   if (!user) {
     res.status(404).json({ message: 'User not found.' });
     return;

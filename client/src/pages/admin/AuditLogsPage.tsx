@@ -17,22 +17,26 @@ import {
 
 const PAGE_SIZE = 10;
 
+const AUDIT_SHORT_FORMATTER = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+const AUDIT_FULL_FORMATTER = new Intl.DateTimeFormat("en", {
+  dateStyle: "long",
+  timeStyle: "medium",
+});
+
 function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return AUDIT_SHORT_FORMATTER.format(date);
 }
 
 function formatFullTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "long",
-    timeStyle: "medium",
-  }).format(date);
+  return AUDIT_FULL_FORMATTER.format(date);
 }
 
 const UUID_PATTERN =

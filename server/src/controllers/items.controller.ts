@@ -690,6 +690,7 @@ export async function getBlurredItemImage(req: Request, res: Response): Promise<
     imgData.blurredImageUrl.startsWith('https://') &&
     isTrustedImageUrl(imgData.blurredImageUrl)
   ) {
+    res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
     res.redirect(imgData.blurredImageUrl);
     return;
   }

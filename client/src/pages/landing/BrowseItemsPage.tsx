@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Search, SearchX, SlidersHorizontal, Loader2 } from "lucide-react";
 import { ITEM_CATEGORIES } from "@/data/itemCategories";
 import { formatCategoryLabel, useCategories } from "@/hooks/useCategories";
@@ -61,13 +61,17 @@ export const BrowseItemsPage: React.FC = () => {
 
   // Fetch real items from the API (works for both guests and authenticated users)
   const { data: serverItems = [], isLoading } = useItems();
-  const visibleServerItems = serverItems.filter(
-    (item) => !item.isHiddenByAccountStatus,
+  const visibleServerItems = useMemo(
+    () => serverItems.filter((item) => !item.isHiddenByAccountStatus),
+    [serverItems],
   );
-  const items =
-    visibleServerItems.length > 0
-      ? toClientItems(visibleServerItems)
-      : EMPTY_ITEMS;
+  const items = useMemo(
+    () =>
+      visibleServerItems.length > 0
+        ? toClientItems(visibleServerItems)
+        : EMPTY_ITEMS,
+    [visibleServerItems],
+  );
 
   const updateParams = (patch: { type?: BrowseTab; q?: string }) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -186,18 +190,23 @@ export const BrowseItemsPage: React.FC = () => {
     return () => observer.disconnect();
   }, [categories.length]);
 
-  const filteredItems = applyAdvancedFilters(
-    items.filter((item) => {
-      if (activeTab !== "all" && item.type !== activeTab) return false;
-      const matchesCategory =
-        filters.categories.length > 0 || selectedCategory === "all"
-          ? true
-          : item.category === selectedCategory;
-      const query = searchQuery.toLowerCase().trim();
-      const matchesQuery = !query || item.title.toLowerCase().includes(query);
-      return matchesCategory && matchesQuery;
-    }),
-    filters,
+  const filteredItems = useMemo(
+    () =>
+      applyAdvancedFilters(
+        items.filter((item) => {
+          if (activeTab !== "all" && item.type !== activeTab) return false;
+          const matchesCategory =
+            filters.categories.length > 0 || selectedCategory === "all"
+              ? true
+              : item.category === selectedCategory;
+          const query = searchQuery.toLowerCase().trim();
+          const matchesQuery =
+            !query || item.title.toLowerCase().includes(query);
+          return matchesCategory && matchesQuery;
+        }),
+        filters,
+      ),
+    [items, activeTab, filters, selectedCategory, searchQuery],
   );
 
   const activeFilterCount = countActiveFilters(filters);
@@ -345,7 +354,6 @@ export const BrowseItemsPage: React.FC = () => {
         ) : filteredItems.length > 0 ? (
           <>
           <StaggerGrid
-            key={`${activeTab}-${selectedCategory}-${JSON.stringify(filters)}-${filteredItems.length}-${filteredItems[0]?.id ?? ""}`}
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
           >
             {filteredItems.map((item) => (

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import gsap from "gsap";
+import React, { useState } from "react";
+import { motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { useFittedCategories } from "@/hooks/useFittedCategories";
 import { useTheme } from "@/context/useTheme";
@@ -41,10 +41,6 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
   const navigate = useNavigate();
   const { theme } = useTheme();
 
-  const heroRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const badgeRef = useRef<HTMLDivElement>(null);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
   const {
     categories,
     visibleCategories,
@@ -53,33 +49,6 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
     categoryMeasureRef,
     moreCategoryMeasureRef,
   } = useFittedCategories();
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-
-      tl.fromTo(
-        badgeRef.current,
-          { opacity: 0, y: 30 },
-          { opacity: 1, y: 0, duration: 0.8, delay: 0.1 },
-          "<",
-        )
-        .fromTo(
-          titleRef.current,
-          { opacity: 0, y: 30 },
-          { opacity: 1, y: 0, duration: 0.8, delay: 0.1 },
-          "<",
-        )
-        .fromTo(
-          searchContainerRef.current,
-          { opacity: 0, y: 25, scale: 0.97 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.8, ease: "back.out(1.1)" },
-          "-=0.4",
-        );
-    }, heroRef);
-
-    return () => ctx.revert();
-  }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,28 +64,34 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
   return (
     <section
       id="home"
-      ref={heroRef}
       style={{
         backgroundImage: theme === "dark" ? DARK_HERO_GRADIENT : LIGHT_HERO_GRADIENT,
       }}
       className="relative pt-20 pb-4 md:pt-22 md:pb-6 overflow-hidden flex flex-col items-center justify-center min-h-[calc(100svh-5rem)] sm:min-h-[calc(100svh-6.25rem)] bg-[#f7f7f8] dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 select-none"
     >
       <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center">
-        <div
-          ref={badgeRef}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
           className="mb-3 sm:mb-4 flex w-fit max-w-full items-center justify-center gap-2.5 sm:gap-3.5"
         >
           <img
-            src="/WMSU_LOGO.JPG"
+            src="/wmsu-logo.webp"
             alt="Western Mindanao State University logo"
+            width={56}
+            height={56}
+            decoding="async"
             className="h-10 w-10 shrink-0 rounded-full object-cover sm:h-14 sm:w-14"
           />
           <span className="whitespace-nowrap text-[clamp(0.75rem,3.1vw,0.95rem)] font-bold uppercase tracking-[0.05em] text-neutral-700 dark:text-neutral-300 sm:text-lg sm:tracking-[0.16em] md:text-xl">
             Western Mindanao State University
           </span>
-        </div>
-        <h1
-          ref={titleRef}
+        </motion.div>
+        <motion.h1
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
           className="w-full text-center font-bold tracking-[-0.04em] text-neutral-900 dark:text-neutral-50 leading-[1.02] mb-5 md:mb-6 text-[clamp(2.5rem,11vw,3.35rem)] sm:text-[clamp(3rem,8.5vw,7.75rem)]"
         >
           <span className="whitespace-nowrap">Lost Something?</span>
@@ -125,9 +100,14 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
           <span className="inline-block pr-1 sm:pr-2 font-semibold italic tracking-normal text-[#E5192D] [font-family:var(--font-serif-display)]">
             FOUND IT.
           </span>
-        </h1>
+        </motion.h1>
 
-        <div ref={searchContainerRef} className="w-[90%] max-w-3xl mb-4 flex flex-col gap-3">
+        <motion.div
+          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.65, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="w-[90%] max-w-3xl mb-4 flex flex-col gap-3"
+        >
           <ItemSearchBar
             searchQuery={searchQuery}
             searchType={searchType}
@@ -219,7 +199,7 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
               </button>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         <div aria-hidden="true" className="mt-4 flex w-full items-center justify-center gap-4">
           <span className="h-2 w-2 rounded-full bg-[#E5192D]/30 dark:bg-[#E5192D]/50" />

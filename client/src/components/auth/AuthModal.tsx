@@ -545,7 +545,7 @@ export function AuthModal({ initialMode, onClose }: AuthModalProps) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <img
-                src="/logo.jpeg"
+                src="/logo.webp"
                 alt=""
                 aria-hidden="true"
                 className="h-6 w-6 object-cover rounded-none"

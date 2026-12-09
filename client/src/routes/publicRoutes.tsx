@@ -1,12 +1,26 @@
+import { lazy } from "react";
 import type { RouteObject } from "react-router-dom";
 import { HomePage } from "@/pages/landing/HomePage";
-import { BrowseItemsPage } from "@/pages/landing/BrowseItemsPage";
-import { BrowseFiltersPage } from "@/pages/landing/BrowseFiltersPage";
-import { BrowseItemDetailPage } from "@/pages/landing/BrowseItemDetailPage";
 import { RedirectIfAuthenticated } from "@/components/auth/RedirectIfAuthenticated";
 import { RedirectIfSchoolUser } from "@/components/auth/RedirectIfSchoolUser";
 import { LegacyItemsRedirect } from "./LegacyItemsRedirect";
 import { paths } from "./paths";
+
+const BrowseItemsPage = lazy(() =>
+  import("@/pages/landing/BrowseItemsPage").then((m) => ({
+    default: m.BrowseItemsPage,
+  })),
+);
+const BrowseFiltersPage = lazy(() =>
+  import("@/pages/landing/BrowseFiltersPage").then((m) => ({
+    default: m.BrowseFiltersPage,
+  })),
+);
+const BrowseItemDetailPage = lazy(() =>
+  import("@/pages/landing/BrowseItemDetailPage").then((m) => ({
+    default: m.BrowseItemDetailPage,
+  })),
+);
 
 interface PublicRoutesOptions {
   onBrowseLost: () => void;

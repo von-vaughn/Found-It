@@ -130,10 +130,12 @@ export function ClaimsListPanel({
     );
   }, [claimRequests, query]);
 
+  const reportsById = useMemo(
+    () => new Map(reports.map((report) => [report.id, report])),
+    [reports],
+  );
+
   const claimGroups = useMemo(() => {
-    const reportStatusById = new Map(
-      reports.map((report) => [report.id, report.status]),
-    );
     const groups = new Map<string, ClaimRequest[]>();
     for (const claim of queryMatchedClaims) {
       const group = groups.get(claim.itemId) ?? [];
@@ -145,13 +147,13 @@ export function ClaimsListPanel({
         representative: claims[0],
         claims,
         isClaimed:
-          reportStatusById.get(claims[0].itemId) === "Claimed" ||
+          reportsById.get(claims[0].itemId)?.status === "Claimed" ||
           claims.some((entry) => entry.status === "Claimed"),
       }))
       .filter((group) =>
         statusFilter === "completed" ? group.isClaimed : !group.isClaimed,
       );
-  }, [queryMatchedClaims, reports, statusFilter]);
+  }, [queryMatchedClaims, reportsById, statusFilter]);
 
   const [prevListKey, setPrevListKey] = useState({
     query: "",
@@ -211,9 +213,7 @@ export function ClaimsListPanel({
             <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 lg:grid lg:grid-rows-12 lg:overflow-hidden dark:divide-neutral-800">
               {pagedClaims.map((group) => {
                 const claim = group.representative;
-                const itemReport = reports.find(
-                  (report) => report.id === claim.itemId,
-                );
+                const itemReport = reportsById.get(claim.itemId);
                 const itemImage = itemReport?.image ?? "";
                 const claimantNames = group.claims
                   .map((request) => request.claimant)

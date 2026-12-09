@@ -5,6 +5,12 @@ import { ColorValue } from "@/components/ColorPickerField";
 import { NoItemImage } from "@/components/NoItemImage";
 import type { AdminReport } from "./types";
 
+const TABLE_DATE_FORMATTER = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
 function formatTableDate(value: string): string {
   if (!value) return "—";
   const trimmed = value.trim();
@@ -12,11 +18,7 @@ function formatTableDate(value: string): string {
     ? new Date(`${trimmed}T12:00:00`)
     : new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return trimmed || "—";
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(parsed);
+  return TABLE_DATE_FORMATTER.format(parsed);
 }
 
 export function ItemTable({

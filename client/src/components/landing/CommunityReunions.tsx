@@ -23,16 +23,6 @@ export const CommunityReunions: React.FC = () => {
             FOUND
           </span>
         </motion.h2>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.35 }}
-          className="mt-8 sm:mt-10 flex items-center justify-center px-4"
-        >
-
-        </motion.div>
       </div>
     </section>
   );

@@ -13,19 +13,20 @@ import { useItems } from "@/hooks/useItems";
 import type { ClaimRequest } from "@/types/claim";
 
 /** Shared data and mutations for the admin return items list and detail pages. */
-export function useAdminReturnsWorkflow() {
+export function useAdminReturnsWorkflow(options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
   const {
     data: serverReturns = [],
     isLoading: returnsLoading,
     isError: returnsError,
     refetch: refetchReturns,
-  } = useAdminReturns();
+  } = useAdminReturns({ enabled });
   const {
     data: serverItems = [],
     isLoading: itemsLoading,
     isError: itemsError,
     refetch: refetchItems,
-  } = useItems();
+  } = useItems(undefined, { enabled });
   const updateReturnStatus = useUpdateAdminReturnStatus();
   const updateOsaReceipt = useUpdateAdminReturnOsaReceipt();
   const publishRejected = usePublishRejectedReturn();

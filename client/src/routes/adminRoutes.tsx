@@ -1,18 +1,52 @@
+import { lazy } from "react";
 import type { RouteObject } from "react-router-dom";
 import { Navigate } from "react-router-dom";
-import { AdminLayout } from "@/pages/admin/AdminLayout";
-import { OverviewPage } from "@/pages/admin/OverviewPage";
-import { ReportsPage } from "@/pages/admin/ReportsPage";
-import { ReportedItemsPage } from "@/pages/admin/ReportedItemsPage";
-import { AdminCreatePostPage } from "@/pages/admin/AdminCreatePostPage";
-import { ClaimsPage } from "@/pages/admin/ClaimsPage";
-import { ClaimDetailPage } from "@/pages/admin/ClaimDetailPage";
-import { ReturnItemDetailPage } from "@/pages/admin/ReturnItemDetailPage";
-import { WalkInPage } from "@/pages/admin/WalkInPage";
-import { UsersPage } from "@/pages/admin/UsersPage";
-import { AuditLogsPage } from "@/pages/admin/AuditLogsPage";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { paths } from "./paths";
+
+const AdminLayout = lazy(() =>
+  import("@/pages/admin/AdminLayout").then((m) => ({ default: m.AdminLayout })),
+);
+const OverviewPage = lazy(() =>
+  import("@/pages/admin/OverviewPage").then((m) => ({ default: m.OverviewPage })),
+);
+const ReportsPage = lazy(() =>
+  import("@/pages/admin/ReportsPage").then((m) => ({ default: m.ReportsPage })),
+);
+const ReportedItemsPage = lazy(() =>
+  import("@/pages/admin/ReportedItemsPage").then((m) => ({
+    default: m.ReportedItemsPage,
+  })),
+);
+const AdminCreatePostPage = lazy(() =>
+  import("@/pages/admin/AdminCreatePostPage").then((m) => ({
+    default: m.AdminCreatePostPage,
+  })),
+);
+const ClaimsPage = lazy(() =>
+  import("@/pages/admin/ClaimsPage").then((m) => ({ default: m.ClaimsPage })),
+);
+const ClaimDetailPage = lazy(() =>
+  import("@/pages/admin/ClaimDetailPage").then((m) => ({
+    default: m.ClaimDetailPage,
+  })),
+);
+const ReturnItemDetailPage = lazy(() =>
+  import("@/pages/admin/ReturnItemDetailPage").then((m) => ({
+    default: m.ReturnItemDetailPage,
+  })),
+);
+const WalkInPage = lazy(() =>
+  import("@/pages/admin/WalkInPage").then((m) => ({ default: m.WalkInPage })),
+);
+const UsersPage = lazy(() =>
+  import("@/pages/admin/UsersPage").then((m) => ({ default: m.UsersPage })),
+);
+const AuditLogsPage = lazy(() =>
+  import("@/pages/admin/AuditLogsPage").then((m) => ({
+    default: m.AuditLogsPage,
+  })),
+);
 
 export function getAdminRoutes(): RouteObject[] {
   return [

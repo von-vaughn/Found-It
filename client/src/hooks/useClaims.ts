@@ -160,11 +160,12 @@ export function useAdminClaimById(id: string, enabled = true) {
 }
 
 /** Every claim, for the admin claims workspace. */
-export function useAdminClaims() {
+export function useAdminClaims(options?: { enabled?: boolean }) {
   return useQuery<ServerClaim[], Error>({
     queryKey: claimKeys.admin(),
     queryFn: listAllClaims,
     staleTime: 15_000,
+    enabled: options?.enabled ?? true,
   });
 }
 

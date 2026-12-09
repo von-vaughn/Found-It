@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 
@@ -97,6 +98,8 @@ export function useDeleteCategory() {
  */
 export function useCategoryMap(): Map<string, string> | undefined {
   const { data } = useCategories();
-  if (!data) return undefined;
-  return new Map(data.map((c) => [c.name, c.id]));
+  return useMemo(
+    () => (data ? new Map(data.map((c) => [c.name, c.id])) : undefined),
+    [data],
+  );
 }

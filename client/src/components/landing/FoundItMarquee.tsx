@@ -1,12 +1,14 @@
 import React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+
+const MARQUEE_WORDS = Array.from({ length: 16 });
 
 export const FoundItMarquee: React.FC = () => {
-  const words = Array.from({ length: 16 });
+  const reduceMotion = useReducedMotion();
 
   return (
     <motion.section
-      initial={{ opacity: 0, y: 24 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
       className="relative w-full overflow-hidden py-4 sm:py-5 bg-neutral-50/70 dark:bg-neutral-900/70 border-y border-neutral-100/90 dark:border-neutral-800/80 select-none"
@@ -16,15 +18,19 @@ export const FoundItMarquee: React.FC = () => {
 
       <div className="flex w-fit overflow-hidden">
         <motion.div
-          animate={{ x: ["0%", "-50%"] }}
-          transition={{
-            duration: 38,
-            repeat: Infinity,
-            ease: "linear",
-          }}
+          animate={reduceMotion ? undefined : { x: ["0%", "-50%"] }}
+          transition={
+            reduceMotion
+              ? undefined
+              : {
+                  duration: 38,
+                  repeat: Infinity,
+                  ease: "linear",
+                }
+          }
           className="flex items-center gap-8 sm:gap-12 shrink-0 whitespace-nowrap"
         >
-          {words.map((_, i) => (
+          {MARQUEE_WORDS.map((_, i) => (
             <div
               key={`marquee-1-${i}`}
               className="flex items-center gap-8 sm:gap-12"

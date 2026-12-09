@@ -9,12 +9,16 @@ import { verifyAccessToken } from '../utils/jwt';
  * to client IP for unauthenticated or invalid-token requests.
  */
 export function keyByUserOrIp(req: Request): string {
+  if (req.jwtPayload?.sub) {
+    return `user:${req.jwtPayload.sub}`;
+  }
   const header = req.headers.authorization;
   if (header?.startsWith('Bearer ')) {
     const token = header.slice(7);
     try {
       const payload = verifyAccessToken(token);
       if (payload.sub) {
+        req.jwtPayload = payload;
         return `user:${payload.sub}`;
       }
     } catch {

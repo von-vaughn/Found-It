@@ -456,6 +456,34 @@ export async function migrate(): Promise<void> {
     ALTER TABLE request ADD COLUMN IF NOT EXISTS approval_instructions TEXT;
     ALTER TABLE request ADD COLUMN IF NOT EXISTS last_finder_reminder_at TIMESTAMPTZ;
     ALTER TABLE request ADD COLUMN IF NOT EXISTS recorded_by UUID REFERENCES "user"(id) ON DELETE SET NULL;
+
+    -- Performance indexes for hot queries, pagination, foreign keys, and cleanup jobs.
+    CREATE INDEX IF NOT EXISTS idx_item_created_id ON item(created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_item_unsurrendered_created ON item(created_at) WHERE received_by_osa = FALSE;
+    CREATE INDEX IF NOT EXISTS idx_request_item_kind_status ON request(item_id, kind, status);
+    CREATE INDEX IF NOT EXISTS idx_request_kind_created_id ON request(kind, created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_request_user_kind_created ON request(user_id, kind, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_request_released_by ON request(released_by) WHERE released_by IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_request_recorded_by ON request(recorded_by) WHERE recorded_by IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_request_published_item_id ON request(published_item_id) WHERE published_item_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_user_created_id ON "user"(created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_user_normalized_school_id
+      ON "user"(REGEXP_REPLACE(LOWER(TRIM(school_id)), '[^a-z0-9]', '', 'g'))
+      WHERE school_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_image_item_created ON image(item_id, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_report_type ON report(report_type);
+    CREATE INDEX IF NOT EXISTS idx_email_otp_active_lookup
+      ON email_otp(user_id, purpose, created_at DESC)
+      WHERE consumed = FALSE;
+    CREATE INDEX IF NOT EXISTS idx_email_otp_expires_at ON email_otp(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_refresh_token_expires_at ON refresh_token(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_pending_registration_created_at ON pending_registration(created_at);
+    CREATE INDEX IF NOT EXISTS idx_notification_item_id ON notification(item_id) WHERE item_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_notification_request_id ON notification(request_id) WHERE request_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_item_flag_reporter_id ON item_flag(reporter_id);
+    CREATE INDEX IF NOT EXISTS idx_item_flag_dismissed_by ON item_flag(dismissed_by) WHERE dismissed_by IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_audit_log_actor_id ON audit_log(actor_id);
+    DROP INDEX IF EXISTS idx_notification_user_id;
   `);
 
   } finally {

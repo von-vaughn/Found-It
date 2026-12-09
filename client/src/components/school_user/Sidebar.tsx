@@ -395,7 +395,7 @@ export const Sidebar: FC<SidebarProps> = ({
             className="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5192D]"
           >
             <img
-              src="/logo.jpeg"
+              src="/logo.webp"
               alt=""
               width={36}
               height={36}

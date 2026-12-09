@@ -150,10 +150,12 @@ export function ReturnsListPanel({
     );
   }, [query, visibleRequests]);
 
+  const reportsById = useMemo(
+    () => new Map(reports.map((report) => [report.id, report])),
+    [reports],
+  );
+
   const requestGroups = useMemo(() => {
-    const reportStatusById = new Map(
-      reports.map((report) => [report.id, report.status]),
-    );
     const groups = new Map<string, ClaimRequest[]>();
     for (const request of queryMatchedRequests) {
       const group = groups.get(request.itemId) ?? [];
@@ -165,13 +167,13 @@ export function ReturnsListPanel({
         representative: requests[0],
         requests,
         isReturned:
-          reportStatusById.get(requests[0].itemId) === "Returned" ||
+          reportsById.get(requests[0].itemId)?.status === "Returned" ||
           requests.some((entry) => entry.status === "Returned"),
       }))
       .filter((group) =>
         statusFilter === "completed" ? group.isReturned : !group.isReturned,
       );
-  }, [queryMatchedRequests, reports, statusFilter]);
+  }, [queryMatchedRequests, reportsById, statusFilter]);
 
   const [prevListKey, setPrevListKey] = useState({
     query: "",
@@ -231,9 +233,7 @@ export function ReturnsListPanel({
             <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100 lg:grid lg:grid-rows-12 lg:overflow-hidden dark:divide-neutral-800">
               {pageGroups.map((group) => {
                 const request = group.representative;
-                const lostReport = reports.find(
-                  (report) => report.id === request.itemId,
-                );
+                const lostReport = reportsById.get(request.itemId);
                 const preview = lostReport?.image || request.evidence?.[0] || "";
                 const finderNames = group.requests
                   .map((entry) => entry.claimant)

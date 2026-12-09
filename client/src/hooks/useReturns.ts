@@ -182,11 +182,12 @@ export function useAdminReturnById(id: string, enabled = true) {
 }
 
 /** Every return request, for the admin returns workspace. */
-export function useAdminReturns() {
+export function useAdminReturns(options?: { enabled?: boolean }) {
   return useQuery<ServerClaim[], Error>({
     queryKey: returnKeys.admin(),
     queryFn: listAllReturns,
     staleTime: 15_000,
+    enabled: options?.enabled ?? true,
   });
 }
 

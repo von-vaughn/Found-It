@@ -75,54 +75,12 @@ function toDateOnly(value: Date | string): string {
 }
 
 // report is the parent of item: who reported, where, when.
-const ITEM_COLUMNS = `
-  i.id, r.user_id AS reporter_id, r.report_type, r.posted_as_staff,
-  i.received_by_osa, i.last_finder_reminder_at,
-  EXISTS (
-    SELECT 1 FROM request claim_request
-    WHERE claim_request.item_id = i.id
-      AND claim_request.kind = 'claim'
-      AND claim_request.status IN ('claimed', 'returned')
-  ) AS is_claimed,
-  EXISTS (
-    SELECT 1 FROM request completed_request
-    WHERE completed_request.item_id = i.id
-      AND (
-        (completed_request.kind = 'claim'
-          AND completed_request.status IN ('claimed', 'returned'))
-        OR (completed_request.kind = 'return'
-          AND completed_request.status = 'returned')
-      )
-  ) AS is_returned,
-  (
-    SELECT COUNT(*)::int FROM request rr
-    WHERE rr.item_id = i.id
-      AND rr.kind = 'return'
-      AND rr.status IN ('approved', 'returned')
-  ) AS return_response_count,
-  EXISTS (
-    SELECT 1 FROM request rr
-    WHERE rr.item_id = i.id
-      AND rr.kind = 'return'
-      AND rr.status = 'approved'
-  ) AS has_approved_return,
-  EXISTS (
-    SELECT 1 FROM request pr
-    WHERE pr.item_id = i.id
-      AND pr.status = 'pending'
-  ) AS has_pending_request,
-  EXISTS (
-    SELECT 1 FROM request ar
-    WHERE ar.item_id = i.id
-      AND ar.status = 'approved'
-  ) AS has_approved_request,
-  i.name, i.description, r.date AS item_date,
-  r.time AS item_time, i.primary_color AS color,
-  r.important_details,
-  loc.description AS location, b.name AS building,
-  c.id AS category_id, c.name AS category_name, i.custom_category,
-  u.first_name || ' ' || u.last_name AS reporter_name, u.email AS reporter_email, u.school_id AS reporter_school_id,
-  r.walkin_owner_name, r.walkin_owner_school_id, r.walkin_owner_contact,
+function buildItemQuery(isAdmin: boolean, includeViewerFlags: boolean): {
+  columns: string;
+  join: string;
+} {
+  const adminColumns = isAdmin
+    ? `
   (
     SELECT json_build_object(
       'id', ru.id,
@@ -167,46 +125,102 @@ const ITEM_COLUMNS = `
     ORDER BY completed_request.released_at DESC NULLS LAST, completed_request.created_at DESC
     LIMIT 1
   ) AS released_by,
-  COALESCE(
-    (SELECT json_agg(
-      json_build_object('url', img.image_url, 'blurred_url', img.blurred_image_url)
-      ORDER BY img.created_at ASC
-    ) FROM image img WHERE img.item_id = i.id),
-    '[]'::json
-  ) AS images,
-  COALESCE(
-    (SELECT json_agg(
-      json_build_object(
-        'id', f.id,
-        'reporterId', f.reporter_id,
-        'reporterName', fu.first_name || ' ' || fu.last_name,
-        'reporterEmail', fu.email,
-        'reason', f.reason,
-        'createdAt', to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
-      ) ORDER BY f.created_at DESC
-    )
-    FROM item_flag f
-    JOIN "user" fu ON fu.id = f.reporter_id
-    WHERE f.item_id = i.id AND f.dismissed_at IS NULL),
-    '[]'::json
-  ) AS flags,
-  COALESCE(
+  COALESCE(flag_agg.flags, '[]'::json) AS flags,
+  COALESCE(flag_agg.flag_reporter_ids, ARRAY[]::text[]) AS flag_reporter_ids,`
+    : `
+  NULL::json AS resolved_by,
+  NULL::json AS released_by,
+  '[]'::json AS flags,
+  ${
+    includeViewerFlags
+      ? `COALESCE(
     (SELECT array_agg(DISTINCT f_all.reporter_id::text)
      FROM item_flag f_all
      WHERE f_all.item_id = i.id),
     ARRAY[]::text[]
-  ) AS flag_reporter_ids,
+  )`
+      : `ARRAY[]::text[]`
+  } AS flag_reporter_ids,`;
+
+  const columns = `
+  i.id, r.user_id AS reporter_id, r.report_type, r.posted_as_staff,
+  i.received_by_osa, i.last_finder_reminder_at,
+  COALESCE(req_agg.is_claimed, FALSE) AS is_claimed,
+  COALESCE(req_agg.is_returned, FALSE) AS is_returned,
+  COALESCE(req_agg.return_response_count, 0) AS return_response_count,
+  COALESCE(req_agg.has_approved_return, FALSE) AS has_approved_return,
+  COALESCE(req_agg.has_pending_request, FALSE) AS has_pending_request,
+  COALESCE(req_agg.has_approved_request, FALSE) AS has_approved_request,
+  i.name, i.description, r.date AS item_date,
+  r.time AS item_time, i.primary_color AS color,
+  r.important_details,
+  loc.description AS location, b.name AS building,
+  c.id AS category_id, c.name AS category_name, i.custom_category,
+  u.first_name || ' ' || u.last_name AS reporter_name, u.email AS reporter_email, u.school_id AS reporter_school_id,
+  r.walkin_owner_name, r.walkin_owner_school_id, r.walkin_owner_contact,
+  ${adminColumns}
+  COALESCE(img_agg.images, '[]'::json) AS images,
   (NOT ${ACCOUNT_VISIBLE_ITEM_CONDITION}) AS is_hidden_by_account_status,
   i.created_at, i.updated_at
 `;
-const ITEM_JOIN = `
+
+  const adminFlagJoin = isAdmin
+    ? `
+  LEFT JOIN LATERAL (
+    SELECT
+      COALESCE(
+        json_agg(
+          json_build_object(
+            'id', f.id,
+            'reporterId', f.reporter_id,
+            'reporterName', fu.first_name || ' ' || fu.last_name,
+            'reporterEmail', fu.email,
+            'reason', f.reason,
+            'createdAt', to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+          ) ORDER BY f.created_at DESC
+        ) FILTER (WHERE f.dismissed_at IS NULL),
+        '[]'::json
+      ) AS flags,
+      array_agg(DISTINCT f.reporter_id::text) AS flag_reporter_ids
+    FROM item_flag f
+    JOIN "user" fu ON fu.id = f.reporter_id
+    WHERE f.item_id = i.id
+  ) flag_agg ON TRUE`
+    : '';
+
+  const join = `
   FROM item i
   JOIN report r ON r.id = i.report_id
   LEFT JOIN location loc ON loc.id = r.location_id
   LEFT JOIN building b ON b.building_id = loc.building_id
   JOIN category c ON c.id = i.category_id
   JOIN "user" u ON u.id = r.user_id
+  LEFT JOIN LATERAL (
+    SELECT
+      BOOL_OR(rq.kind = 'claim' AND rq.status IN ('claimed', 'returned')) AS is_claimed,
+      BOOL_OR(
+        (rq.kind = 'claim' AND rq.status IN ('claimed', 'returned'))
+        OR (rq.kind = 'return' AND rq.status = 'returned')
+      ) AS is_returned,
+      COUNT(*) FILTER (WHERE rq.kind = 'return' AND rq.status IN ('approved', 'returned'))::int AS return_response_count,
+      BOOL_OR(rq.kind = 'return' AND rq.status = 'approved') AS has_approved_return,
+      BOOL_OR(rq.status = 'pending') AS has_pending_request,
+      BOOL_OR(rq.status = 'approved') AS has_approved_request
+    FROM request rq
+    WHERE rq.item_id = i.id
+  ) req_agg ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT json_agg(
+      json_build_object('url', img.image_url, 'blurred_url', img.blurred_image_url)
+      ORDER BY img.created_at ASC
+    ) AS images
+    FROM image img
+    WHERE img.item_id = i.id
+  ) img_agg ON TRUE${adminFlagJoin}
 `;
+
+  return { columns, join };
+}
 
 /**
  * Builds the public Item shape.
@@ -498,8 +512,9 @@ export async function findItemById(
   viewerId: string,
 ): Promise<Item | null> {
   const visibilityClause = isAdmin ? '' : ` AND ${ACCOUNT_VISIBLE_ITEM_CONDITION}`;
+  const { columns, join } = buildItemQuery(isAdmin, Boolean(viewerId));
   const { rows } = await pool.query<ItemRow>(
-    `SELECT ${ITEM_COLUMNS} ${ITEM_JOIN} WHERE i.id = $1${visibilityClause} LIMIT 1`,
+    `SELECT ${columns} ${join} WHERE i.id = $1${visibilityClause} LIMIT 1`,
     [id],
   );
   return rows[0] ? toItem(rows[0], isAdmin, viewerId) : null;
@@ -566,8 +581,9 @@ export async function listItemsPage(
   const limitParam = `$${params.length}`;
   params.push(pagination.offset);
   const offsetParam = `$${params.length}`;
+  const { columns, join } = buildItemQuery(isAdmin, Boolean(viewerId));
   const { rows } = await pool.query<ItemRow>(
-    `SELECT ${ITEM_COLUMNS} ${ITEM_JOIN} ${where} ORDER BY i.created_at DESC, i.id DESC LIMIT ${limitParam} OFFSET ${offsetParam}`,
+    `SELECT ${columns} ${join} ${where} ORDER BY i.created_at DESC, i.id DESC LIMIT ${limitParam} OFFSET ${offsetParam}`,
     params,
   );
   const hasMore = rows.length > pagination.limit;

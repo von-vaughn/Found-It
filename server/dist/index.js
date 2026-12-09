@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.app = void 0;
 require("dotenv/config");
 const express_1 = __importDefault(require("express"));
+const compression_1 = __importDefault(require("compression"));
 const cors_1 = __importDefault(require("cors"));
 const helmet_1 = __importDefault(require("helmet"));
 const morgan_1 = __importDefault(require("morgan"));
@@ -67,7 +68,8 @@ app.use((0, cors_1.default)({
     },
     credentials: true,
 }));
-app.use((0, morgan_1.default)('dev'));
+app.use((0, compression_1.default)({ threshold: 1024 }));
+app.use((0, morgan_1.default)(env_1.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use((0, cookie_parser_1.default)());
 app.use(express_1.default.json({ limit: '10kb' }));
 app.use(express_1.default.urlencoded({ extended: true, limit: '10kb' }));

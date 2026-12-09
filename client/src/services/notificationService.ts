@@ -21,19 +21,24 @@ export interface ServerNotification {
   createdAt: string;
 }
 
+const RELATIVE_TIME_FORMATTER = new Intl.RelativeTimeFormat("en", {
+  numeric: "auto",
+});
+
 export function formatNotificationTime(value: string): string {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return "Just now";
   const seconds = Math.round((timestamp - Date.now()) / 1000);
-  const formatter = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  if (Math.abs(seconds) < 60) return formatter.format(seconds, "second");
+  if (Math.abs(seconds) < 60) {
+    return RELATIVE_TIME_FORMATTER.format(seconds, "second");
+  }
   if (Math.abs(seconds) < 3600) {
-    return formatter.format(Math.round(seconds / 60), "minute");
+    return RELATIVE_TIME_FORMATTER.format(Math.round(seconds / 60), "minute");
   }
   if (Math.abs(seconds) < 86400) {
-    return formatter.format(Math.round(seconds / 3600), "hour");
+    return RELATIVE_TIME_FORMATTER.format(Math.round(seconds / 3600), "hour");
   }
-  return formatter.format(Math.round(seconds / 86400), "day");
+  return RELATIVE_TIME_FORMATTER.format(Math.round(seconds / 86400), "day");
 }
 
 export function notificationStatusLabel(
