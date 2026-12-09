@@ -28,5 +28,6 @@ export interface JwtPayload {
   email: string;
   role: Role;
   type: 'access' | 'refresh';
+  tv?: number; // access tokens only: matches user.token_version for immediate revocation
   jti?: string; // refresh tokens only: unique id per token
 }

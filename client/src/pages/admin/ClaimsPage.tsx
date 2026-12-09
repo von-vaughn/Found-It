@@ -48,8 +48,8 @@ export function ClaimsPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const claimsWorkflow = useFoundClaimsWorkflow({ enabled: activeTab === "claims" });
-  const returnsWorkflow = useAdminReturnsWorkflow({ enabled: activeTab === "returns" });
+  const claimsWorkflow = useFoundClaimsWorkflow({ enabled: true });
+  const returnsWorkflow = useAdminReturnsWorkflow({ enabled: true });
 
   const claimIdFromUrl = searchParams.get("claimId");
   if (claimIdFromUrl) {

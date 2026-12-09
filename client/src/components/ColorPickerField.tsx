@@ -463,7 +463,57 @@ export function ColorPickerField({
   );
 }
 
-/** Renders a color swatch + hex label for color values. */
+const HEX_TO_COLOR_NAME: Record<string, string> = {
+  "#111111": "Black",
+  "#FFFFFF": "White",
+  "#6B7280": "Gray",
+  "#C0C0C0": "Silver",
+  "#374151": "Charcoal",
+  "#DC2626": "Red",
+  "#DC143C": "Crimson",
+  "#800000": "Maroon",
+  "#800020": "Burgundy",
+  "#F43F5E": "Rose",
+  "#EC4899": "Pink",
+  "#F97316": "Orange",
+  "#F59E0B": "Amber",
+  "#D4AF37": "Gold",
+  "#EAB308": "Yellow",
+  "#D6C7B2": "Beige",
+  "#FFFDD0": "Cream",
+  "#D2B48C": "Tan",
+  "#C3B091": "Khaki",
+  "#78350F": "Brown",
+  "#16A34A": "Green",
+  "#65A30D": "Olive",
+  "#10B981": "Emerald",
+  "#6EE7B7": "Mint",
+  "#0D9488": "Teal",
+  "#06B6D4": "Cyan",
+  "#0EA5E9": "Sky Blue",
+  "#38BDF8": "Light Blue",
+  "#2563EB": "Blue",
+  "#1D4ED8": "Royal Blue",
+  "#1E3A5F": "Navy Blue",
+  "#4F46E5": "Indigo",
+  "#9333EA": "Purple",
+  "#7C3AED": "Violet",
+  "#A78BFA": "Lavender",
+  "#D946EF": "Magenta",
+};
+
+function formatColorLabel(raw: string, resolvedHex: string): string {
+  const isHex = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(raw);
+  if (!isHex) {
+    return raw
+      .split(/\s+/)
+      .map((word) => (word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : ""))
+      .join(" ");
+  }
+  return HEX_TO_COLOR_NAME[resolvedHex] ?? resolvedHex;
+}
+
+/** Renders a color swatch + human-readable label (or hex fallback) for color values. */
 export function ColorValue({
   value,
   fallback = "Not provided",
@@ -475,8 +525,10 @@ export function ColorValue({
   if (!trimmed) return <>{fallback}</>;
   const resolvedHex = resolveColorHex(trimmed);
   if (!resolvedHex) {
-    return <span className="font-mono uppercase">{trimmed}</span>;
+    return <span>{trimmed}</span>;
   }
+  const label = formatColorLabel(trimmed, resolvedHex);
+  const isHexLabel = label.startsWith("#");
   return (
     <span className="inline-flex items-center gap-1.5 align-middle">
       <span
@@ -484,7 +536,9 @@ export function ColorValue({
         style={{ backgroundColor: resolvedHex }}
         className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-black/15 dark:border-white/20"
       />
-      <span className="font-mono uppercase">{resolvedHex}</span>
+      <span className={isHexLabel ? "font-mono uppercase" : undefined}>
+        {label}
+      </span>
     </span>
   );
 }

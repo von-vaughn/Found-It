@@ -1,14 +1,14 @@
 import type { NextFunction, Request, Response } from 'express';
 import { verifyAccessToken } from '../utils/jwt';
 import {
-  findUserById,
+  findAuthUserById,
   formatSuspensionMessage,
   isUserSuspended,
 } from '../repositories/user.repository';
 
 /**
  * Verifies the Bearer access token and attaches the payload to req.user.
- * Also rejects deactivated accounts.
+ * Also rejects revoked sessions, deactivated accounts, and suspended accounts.
  */
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
@@ -30,11 +30,12 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     }
   }
 
-  const user = await findUserById(payload.sub);
-  if (!user) {
+  const authUser = await findAuthUserById(payload.sub);
+  if (!authUser) {
     res.status(401).json({ message: 'User no longer exists.' });
     return;
   }
+  const { tokenVersion: _tv, ...user } = authUser;
   if (!user.isActive) {
     res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
     return;
@@ -45,6 +46,11 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   }
   if (!user.isVerified) {
     res.status(403).json({ message: 'Email not verified. Enter the 6-digit code sent to your inbox.' });
+    return;
+  }
+  const tokenVersion = payload.tv ?? 0;
+  if (tokenVersion !== authUser.tokenVersion) {
+    res.status(401).json({ message: 'Session has been revoked. Please sign in again.' });
     return;
   }
   req.user = { ...payload, role: user.role }; // always use fresh role from DB
@@ -67,8 +73,16 @@ export async function optionalAuthenticate(req: Request, _res: Response, next: N
   try {
     const payload = req.jwtPayload ?? verifyAccessToken(token);
     req.jwtPayload = payload;
-    const user = await findUserById(payload.sub);
-    if (user && user.isActive && user.isVerified && !isUserSuspended(user)) {
+    const authUser = await findAuthUserById(payload.sub);
+    const tokenVersion = payload.tv ?? 0;
+    if (
+      authUser &&
+      tokenVersion === authUser.tokenVersion &&
+      authUser.isActive &&
+      authUser.isVerified &&
+      !isUserSuspended(authUser)
+    ) {
+      const { tokenVersion: _tv, ...user } = authUser;
       req.user = { ...payload, role: user.role };
       req.authUser = user;
     }

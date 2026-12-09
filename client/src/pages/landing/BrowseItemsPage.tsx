@@ -376,7 +376,9 @@ export const BrowseItemsPage: React.FC = () => {
               <SearchX className="w-8 h-8 stroke-[1.5]" />
             </div>
             <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100 mb-1">
-              No matching {activeTabLabel} items found
+              {activeTab === "all"
+                ? "No matching items found"
+                : `No matching ${activeTabLabel} items found`}
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-sm mb-4">
               Try another search or reset filters.
@@ -404,15 +406,20 @@ export const BrowseItemsPage: React.FC = () => {
         initialQuery={searchQuery}
         onSubmitSearch={(query) => handleSearchQueryChange(query)}
         items={items}
-        filters={filters}
+        filters={
+          filters.categories.length === 0 && selectedCategory !== "all"
+            ? { ...filters, categories: [selectedCategory] }
+            : filters
+        }
         onFiltersChange={(nextFilters) => {
-          if (nextFilters.categories.length > 0 && selectedCategory !== "all") {
+          if (selectedCategory !== "all") {
             setSelectedCategory("all");
           }
           setFilters(nextFilters);
         }}
         onClearFilters={() => {
           updateParams({ type: "all" });
+          setSelectedCategory("all");
           setFilters(defaultFilters);
         }}
         filterResultCount={filteredItems.length}

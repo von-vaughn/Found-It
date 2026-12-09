@@ -470,6 +470,7 @@ export async function migrate(): Promise<void> {
     ALTER TABLE report ADD COLUMN IF NOT EXISTS walkin_owner_contact VARCHAR(150);
     ALTER TABLE "user" ADD COLUMN IF NOT EXISTS suspended_until TIMESTAMPTZ;
     ALTER TABLE "user" ADD COLUMN IF NOT EXISTS suspension_reason TEXT;
+    ALTER TABLE "user" ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0;
     ALTER TABLE category ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE building ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
 

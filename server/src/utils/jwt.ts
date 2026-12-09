@@ -8,12 +8,18 @@ function toSignOptions(expiresIn: string): SignOptions {
   return { expiresIn: expiresIn as SignOptions['expiresIn'] };
 }
 
-export function signAccessToken(user: { id: string; email: string; role: Role }): string {
+export function signAccessToken(user: {
+  id: string;
+  email: string;
+  role: Role;
+  tokenVersion?: number;
+}): string {
   const payload: JwtPayload = {
     sub: user.id,
     email: user.email,
     role: user.role,
     type: 'access',
+    ...(typeof user.tokenVersion === 'number' ? { tv: user.tokenVersion } : {}),
   };
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
     ...toSignOptions(env.JWT_ACCESS_EXPIRES_IN),

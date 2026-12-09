@@ -123,12 +123,47 @@ export async function findUserWithHashByEmail(email: string): Promise<UserWithHa
   };
 }
 
+interface AuthUserRow extends SafeUserRow {
+  token_version: number;
+}
+
+export interface AuthUser extends SafeUser {
+  tokenVersion: number;
+}
+
 export async function findUserById(id: string): Promise<SafeUser | null> {
   const { rows } = await pool.query<SafeUserRow>(
     `SELECT ${SAFE_USER_COLUMNS} FROM "user" WHERE id = $1 LIMIT 1`,
     [id],
   );
   return rows[0] ? toSafeUser(rows[0]) : null;
+}
+
+export async function findAuthUserById(id: string): Promise<AuthUser | null> {
+  const { rows } = await pool.query<AuthUserRow>(
+    `SELECT ${SAFE_USER_COLUMNS}, token_version FROM "user" WHERE id = $1 LIMIT 1`,
+    [id],
+  );
+  if (!rows[0]) return null;
+  return {
+    ...toSafeUser(rows[0]),
+    tokenVersion: rows[0].token_version,
+  };
+}
+
+export async function getUserTokenVersion(id: string): Promise<number> {
+  const { rows } = await pool.query<{ token_version: number }>(
+    `SELECT token_version FROM "user" WHERE id = $1 LIMIT 1`,
+    [id],
+  );
+  return rows[0]?.token_version ?? 0;
+}
+
+export async function incrementUserTokenVersion(id: string): Promise<void> {
+  await pool.query(
+    `UPDATE "user" SET token_version = token_version + 1 WHERE id = $1`,
+    [id],
+  );
 }
 
 export async function createUser(input: {
@@ -364,7 +399,7 @@ export async function deactivateUnlistedSchoolUsers(
     if (idsToDeactivate.length > 0) {
       await client.query(
         `UPDATE "user"
-         SET is_active = FALSE, updated_at = NOW()
+         SET is_active = FALSE, token_version = token_version + 1, updated_at = NOW()
          WHERE id = ANY($1::uuid[]) AND role = 'school_user' AND is_active = TRUE`,
         [idsToDeactivate],
       );

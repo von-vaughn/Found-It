@@ -107,7 +107,6 @@ export async function listAuditLogs(limit = 500): Promise<AuditLogEntry[]> {
   const { rows } = await pool.query<AuditLogRow>(
     `SELECT id, actor_id, actor_name, actor_role, action, entity_type, entity_id, summary, created_at
      FROM audit_log
-     WHERE actor_role <> 'admin'
      ORDER BY created_at DESC
      LIMIT $1`,
     [safeLimit],

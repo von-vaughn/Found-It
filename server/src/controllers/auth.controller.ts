@@ -3,11 +3,14 @@ import { z } from 'zod';
 import { env } from '../config/env';
 import type { SafeUser } from '../types/roles';
 import {
+  findAuthUserById,
   findUserByEmail,
   findUserById,
   findUserWithHashByEmail,
   findVerifiedUserBySchoolId,
   formatSuspensionMessage,
+  getUserTokenVersion,
+  incrementUserTokenVersion,
   isUserSuspended,
   markUserTutorialSeen,
   setUserVerified,
@@ -35,7 +38,7 @@ import {
   type OtpPurpose,
 } from '../repositories/email-otp.repository';
 import { comparePassword, dummyComparePassword, hashPassword } from '../utils/password';
-import { refreshExpiryDate, signAccessToken, signRefreshToken, verifyRefreshToken } from '../utils/jwt';
+import { refreshExpiryDate, signAccessToken, signRefreshToken, verifyAccessToken, verifyRefreshToken } from '../utils/jwt';
 import { sendOtpEmail, sendPasswordResetOtpEmail } from '../utils/mailer';
 
 function isStrictSchoolEmail(email: string): boolean {
@@ -323,7 +326,8 @@ export async function register(req: Request, res: Response): Promise<void> {
 }
 
 async function issueSession(res: Response, user: SafeUser, message: string): Promise<void> {
-  const accessToken = signAccessToken(user);
+  const tokenVersion = await getUserTokenVersion(user.id);
+  const accessToken = signAccessToken({ ...user, tokenVersion });
   const refreshToken = signRefreshToken(user);
   const expiresAt = refreshExpiryDate();
   await storeRefreshToken(user.id, refreshToken, expiresAt);
@@ -593,12 +597,13 @@ export async function refresh(req: Request, res: Response): Promise<void> {
       record.revokedAt &&
       Date.now() - record.revokedAt.getTime() < 25000
     ) {
-      const user = await findUserById(record.userId);
-      if (!user || !user.isVerified) {
+      const authUser = await findAuthUserById(record.userId);
+      if (!authUser || !authUser.isVerified) {
         clearRefreshTokenCookie(res);
         res.status(401).json({ message: 'User session is not valid.' });
         return;
       }
+      const { tokenVersion, ...user } = authUser;
       if (!user.isActive) {
         clearRefreshTokenCookie(res);
         res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
@@ -609,7 +614,7 @@ export async function refresh(req: Request, res: Response): Promise<void> {
         res.status(403).json({ message: formatSuspensionMessage(user) });
         return;
       }
-      const accessToken = signAccessToken(user);
+      const accessToken = signAccessToken({ ...user, tokenVersion });
       res.json({ user, accessToken });
       return;
     }
@@ -628,12 +633,13 @@ export async function refresh(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const user = await findUserById(payload.sub);
-  if (!user || !user.isVerified) {
+  const authUser = await findAuthUserById(payload.sub);
+  if (!authUser || !authUser.isVerified) {
     clearRefreshTokenCookie(res);
     res.status(401).json({ message: 'User session is not valid.' });
     return;
   }
+  const { tokenVersion, ...user } = authUser;
   if (!user.isActive) {
     clearRefreshTokenCookie(res);
     res.status(403).json({ message: 'Account is deactivated. Contact an administrator.' });
@@ -657,7 +663,7 @@ export async function refresh(req: Request, res: Response): Promise<void> {
       latest.revokedAt &&
       Date.now() - latest.revokedAt.getTime() < 25000
     ) {
-      const accessToken = signAccessToken(user);
+      const accessToken = signAccessToken({ ...user, tokenVersion });
       res.json({ user, accessToken });
       return;
     }
@@ -667,15 +673,36 @@ export async function refresh(req: Request, res: Response): Promise<void> {
   }
 
   setRefreshTokenCookie(res, newRefreshToken, newExpiresAt);
-  const accessToken = signAccessToken(user);
+  const accessToken = signAccessToken({ ...user, tokenVersion });
   res.json({ user, accessToken });
 }
 
-/** POST /api/auth/logout — Cookie-only */
+/** POST /api/auth/logout — Revokes refresh token cookie and bumps token_version to invalidate access tokens. */
 export async function logout(req: Request, res: Response): Promise<void> {
+  let userId: string | null = null;
   const token = req.cookies?.refreshToken;
   if (token) {
-    await revokeRefreshToken(token, 'logout');
+    userId = await revokeRefreshToken(token, 'logout');
+    if (!userId) {
+      try {
+        userId = verifyRefreshToken(token).sub;
+      } catch {
+        // Invalid/expired refresh cookie — fall back to Bearer header below if present
+      }
+    }
+  }
+  if (!userId) {
+    const header = req.headers.authorization;
+    if (header?.startsWith('Bearer ')) {
+      try {
+        userId = verifyAccessToken(header.slice(7)).sub;
+      } catch {
+        // Invalid/expired access token — still clear cookie
+      }
+    }
+  }
+  if (userId) {
+    await incrementUserTokenVersion(userId);
   }
   clearRefreshTokenCookie(res);
   res.json({ message: 'Logged out.' });

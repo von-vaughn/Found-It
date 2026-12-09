@@ -85,7 +85,7 @@ export async function rotateRefreshToken(
 export async function revokeRefreshToken(
   refreshToken: string,
   reason: 'logout' | 'rotated' | 'theft' = 'logout',
-): Promise<void> {
+): Promise<string | null> {
   const { rows } = await pool.query<{ user_id: string }>(
     `UPDATE refresh_token
      SET revoked = TRUE, revoked_at = NOW(), revoked_reason = $2
@@ -93,9 +93,10 @@ export async function revokeRefreshToken(
      RETURNING user_id`,
     [hashToken(refreshToken), reason],
   );
+  const userId = rows[0]?.user_id ?? null;
   // On logout, invalidate any recently-rotated predecessor tokens in the 25s grace window
   // so replaying a pre-rotation token cannot mint a new access token post-logout.
-  if (reason === 'logout' && rows[0]?.user_id) {
+  if (reason === 'logout' && userId) {
     await pool.query(
       `UPDATE refresh_token
        SET revoked_reason = 'logout'
@@ -103,9 +104,10 @@ export async function revokeRefreshToken(
          AND revoked = TRUE
          AND revoked_reason = 'rotated'
          AND revoked_at > NOW() - INTERVAL '1 minute'`,
-      [rows[0].user_id],
+      [userId],
     );
   }
+  return userId;
 }
 
 export async function revokeAllUserTokens(userId: string): Promise<void> {
@@ -113,6 +115,10 @@ export async function revokeAllUserTokens(userId: string): Promise<void> {
     `UPDATE refresh_token
      SET revoked = TRUE, revoked_at = NOW(), revoked_reason = 'revoked_all'
      WHERE user_id = $1`,
+    [userId],
+  );
+  await pool.query(
+    `UPDATE "user" SET token_version = token_version + 1 WHERE id = $1`,
     [userId],
   );
 }

@@ -116,17 +116,14 @@ export function AuditLogsPage() {
 
   const filtered = useMemo(
     () =>
-      filterAuditLogs(
-        logs.filter((log) => log.actorRole !== "admin"),
-        {
-          query,
-          action: actionFilter,
-          entityType: entityFilter,
-          role: "All roles",
-          dateFrom,
-          dateTo,
-        },
-      ),
+      filterAuditLogs(logs, {
+        query,
+        action: actionFilter,
+        entityType: entityFilter,
+        role: "All roles",
+        dateFrom,
+        dateTo,
+      }),
     [logs, query, actionFilter, entityFilter, dateFrom, dateTo],
   );
 

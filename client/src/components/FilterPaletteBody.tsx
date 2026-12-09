@@ -716,7 +716,7 @@ export const FilterPaletteBody: React.FC<FilterPaletteBodyProps> = ({
           {filterResultCount !== undefined ? (
             <span className="tabular-nums">{filterResultCount}</span>
           ) : null}{" "}
-          results
+          {filterResultCount === 1 ? "result" : "results"}
         </button>
       </div>
     </div>

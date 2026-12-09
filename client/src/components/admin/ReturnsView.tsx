@@ -530,20 +530,22 @@ export function ReturnDetailPanel({
       return;
     }
 
+    const trimmedReason = rejectionReason.trim();
+    if (confirmAction.status === "Rejected" && !trimmedReason) {
+      return;
+    }
+
     const wasApprovedBeforeReject =
       confirmAction.status === "Rejected" &&
       confirmTargetRequest.status === "Approved";
 
     setSavingStatusChange(true);
     try {
-      const trimmedReason = rejectionReason.trim();
       await onUpdateStatus(
         confirmAction.requestId,
         serverStatus,
         confirmAction.status === "Approved" ? trimmedMessage : undefined,
-        confirmAction.status === "Rejected" && trimmedReason
-          ? trimmedReason
-          : undefined,
+        confirmAction.status === "Rejected" ? trimmedReason : undefined,
       );
     } catch (error) {
       const responseMessage = (
@@ -767,7 +769,7 @@ export function ReturnDetailPanel({
               label: "Released by",
               value: (
                 <span>
-                  {entry.releasedBy.name}
+                  {entry.releasedBy.name}{" "}
                   <span className="ml-1.5 text-xs font-normal text-neutral-500 dark:text-neutral-400">
                     ({entry.releasedBy.role === "admin" ? "Admin" : "Staff"}
                     {(() => {
@@ -1092,12 +1094,16 @@ export function ReturnDetailPanel({
                   htmlFor="return-rejection-reason"
                   className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300"
                 >
-                  Reason for rejection (optional)
+                  Reason for rejection{" "}
+                  <span className="text-[#E5192D]" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <textarea
                   id="return-rejection-reason"
                   rows={2}
                   maxLength={500}
+                  required
                   value={rejectionReason}
                   onChange={(event) => setRejectionReason(event.target.value)}
                   placeholder="e.g., Item details do not match the lost report."
@@ -1117,7 +1123,7 @@ export function ReturnDetailPanel({
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                autoFocus={confirmAction.status !== "Approved"}
+                autoFocus={confirmAction.status !== "Approved" && confirmAction.status !== "Rejected"}
                 disabled={savingStatusChange}
                 onClick={() => setConfirmAction(null)}
                 className="h-10 rounded-xl border border-neutral-200 px-5 text-sm font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:opacity-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800"
@@ -1128,7 +1134,8 @@ export function ReturnDetailPanel({
                 type="button"
                 disabled={
                   savingStatusChange ||
-                  (confirmAction.status === "Approved" && !approvalMessage.trim())
+                  (confirmAction.status === "Approved" && !approvalMessage.trim()) ||
+                  (confirmAction.status === "Rejected" && !rejectionReason.trim())
                 }
                 onClick={() => void confirmStatusChange()}
                 className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 ${

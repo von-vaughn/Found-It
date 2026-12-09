@@ -161,7 +161,7 @@ export const HeroSection: React.FC<HeroSectionProps> = () => {
                     return;
                   }
                   navigate(`/browse?${params.toString()}`, {
-                    state: { openFilters: true },
+                    state: { openFilters: true, category: "all" },
                   });
                 }}
                 aria-label="More category filters"

@@ -291,14 +291,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           onSearchChange={setSearchQuery}
           searchInputRef={searchInputRef}
           activeFilterCount={activeFilterCount}
-          filters={filters}
+          filters={
+            filters.categories.length === 0 && selectedCategory !== "all"
+              ? { ...filters, categories: [selectedCategory] }
+              : filters
+          }
           onFiltersChange={(nextFilters) => {
-            if (nextFilters.categories.length > 0 && selectedCategory !== "all") {
+            if (selectedCategory !== "all") {
               setSelectedCategory("all");
             }
             setFilters(nextFilters);
           }}
-          onClearFilters={() => setFilters(defaultFilters)}
+          onClearFilters={() => {
+            setSelectedCategory("all");
+            setFilters(defaultFilters);
+          }}
           filterResultCount={filteredItems.length}
           isFilterModalOpen={filterModalOpen}
           onFilterModalOpenChange={setFilterModalOpen}

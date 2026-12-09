@@ -247,6 +247,10 @@ describe('Audit Fixes Regression Suite', () => {
     // Replaying the old (pre-rotation) cookie within 25s must be rejected
     const replay = await api('POST', '/api/auth/refresh', { cookies: [session.cookie] });
     assert.equal(replay.status, 401);
+
+    // Existing access token minted before logout must also be immediately rejected
+    const accessAfterLogout = await api('GET', '/api/auth/me', { token: rotated.data.accessToken });
+    assert.equal(accessAfterLogout.status, 401);
   });
 
   it('clamps huge offset (#43), maps malformed JSON to 400 (#46), hides UUID existence (#47), validates audit-log entity (#27)', async () => {

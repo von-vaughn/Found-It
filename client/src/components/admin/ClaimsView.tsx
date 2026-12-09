@@ -674,7 +674,7 @@ export function ClaimDetailPanel({
             label: "Released by",
             value: (
               <span>
-                {requestItem.releasedBy.name}
+                {requestItem.releasedBy.name}{" "}
                 <span className="ml-1.5 text-xs font-normal text-neutral-500 dark:text-neutral-400">
                   ({requestItem.releasedBy.role === "admin" ? "Admin" : "Staff"}
                   {(() => {

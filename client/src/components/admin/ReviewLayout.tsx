@@ -281,7 +281,7 @@ export function ReviewPager({
   showRange?: boolean;
   onPageChange: (nextPage: number) => void;
 }) {
-  if (!showRange && totalPages <= 1) return null;
+  if (totalItems === 0 || (!showRange && totalPages <= 1)) return null;
   const paginationItems = getPaginationItems(page, totalPages);
 
   return (

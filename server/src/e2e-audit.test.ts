@@ -802,7 +802,16 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
       location: 'Main Gate',
       details: 'Picked it up near the bench',
       importantDetails: 'Wooden curved handle',
+      evidence: ['https://lh3.googleusercontent.com/d/sample-return-evidence'],
     };
+
+    // Missing photo evidence on POST /api/returns must fail (400)
+    const { evidence: _omittedEvidence, ...retPayloadWithoutPhoto } = retPayload;
+    const noPhotoReturn = await api('POST', '/api/returns', {
+      token: finderAuth.token,
+      body: retPayloadWithoutPhoto,
+    });
+    assert.equal(noPhotoReturn.status, 400);
 
     // Chronological guard: dateFound earlier than lost item's dateLost must fail (400)
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -835,9 +844,15 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
     );
     assert.equal(remindCooldown.status, 429);
 
-    const rejectRes = await api('PATCH', `/api/returns/admin/${firstReturnId}/status`, {
+    const rejectNoReasonRes = await api('PATCH', `/api/returns/admin/${firstReturnId}/status`, {
       token: adminAuth.token,
       body: { status: 'rejected' },
+    });
+    assert.equal(rejectNoReasonRes.status, 400);
+
+    const rejectRes = await api('PATCH', `/api/returns/admin/${firstReturnId}/status`, {
+      token: adminAuth.token,
+      body: { status: 'rejected', reason: 'Item does not match lost description.' },
     });
     assert.equal(rejectRes.status, 200);
 
@@ -933,7 +948,7 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
       const rejectAttempt = await api(
         'PATCH',
         `/api/returns/admin/${attemptRes.data.returnRequest.id}/status`,
-        { token: adminAuth.token, body: { status: 'rejected' } },
+        { token: adminAuth.token, body: { status: 'rejected', reason: `Attempt ${attempt + 1} mismatch.` } },
       );
       assert.equal(rejectAttempt.status, 200);
     }
@@ -1153,7 +1168,7 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
     );
     assert.equal(cancelToPending.status, 400);
 
-    // Rejecting an approved return (without reason) succeeds without auto-publishing;
+    // Rejecting an approved return (with reason) succeeds without auto-publishing;
     // staff can explicitly publish the rejected return as a public found item.
     const rejectApproved = await api<{
       returnRequest: {
@@ -1163,7 +1178,7 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
       };
     }>('PATCH', `/api/returns/admin/${approvedRejectReturnId}/status`, {
       token: adminAuth.token,
-      body: { status: 'rejected' },
+      body: { status: 'rejected', reason: 'Owner confirmed this is not their bottle.' },
     });
     assert.equal(rejectApproved.status, 200);
     assert.equal(rejectApproved.data.returnRequest.status, 'rejected');
@@ -2046,7 +2061,7 @@ describe('Complete System Workflow & Consistency E2E Audit', () => {
       returnRequest: { status: string; publishedItemId: string | null };
     }>('PATCH', `/api/returns/admin/${guestReturn3.data.returnRequest.id}/status`, {
       token: superAuth.token,
-      body: { status: 'rejected' },
+      body: { status: 'rejected', reason: 'Owner did not recognize the watch.' },
     });
     assert.equal(rejectGuestReturn.status, 200);
     assert.equal(rejectGuestReturn.data.returnRequest.status, 'rejected');

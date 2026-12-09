@@ -80,6 +80,16 @@ const adminReturnStatusSchema = z
         message: "Please provide a message for the lost-item owner before approving.",
       });
     }
+    if (
+      data.status === "rejected" &&
+      (!data.reason || data.reason.length === 0)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "Please provide a reason for rejecting this return request.",
+      });
+    }
   });
 const adminOsaReceiptSchema = z.object({
   receivedByOsa: z.boolean(),
@@ -90,6 +100,10 @@ export async function submitReturn(req: Request, res: Response): Promise<void> {
   const parsed = createClaimSchema.safeParse(req.body);
   if (!parsed.success) {
     zodError(res, parsed.error);
+    return;
+  }
+  if (!parsed.data.evidence || parsed.data.evidence.length === 0) {
+    res.status(400).json({ message: "Please attach at least 1 photo for your found report." });
     return;
   }
 
@@ -284,7 +298,10 @@ export async function updateAdminReturnStatus(
     action: parsed.data.status,
     entityType: "return",
     entityId: returnRequest.id,
-    summary: `Updated return request for "${returnRequest.item}" (${returnRequest.claimant}) to ${parsed.data.status}`,
+    summary:
+      parsed.data.status === "rejected" && parsed.data.reason
+        ? `Updated return request for "${returnRequest.item}" (${returnRequest.claimant}) to rejected: ${parsed.data.reason}`
+        : `Updated return request for "${returnRequest.item}" (${returnRequest.claimant}) to ${parsed.data.status}`,
   });
   res.json({ message: "Return status updated.", returnRequest });
 }

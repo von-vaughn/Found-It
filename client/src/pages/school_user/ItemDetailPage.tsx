@@ -233,8 +233,10 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
       viewerId: user?.id,
     });
   }, [apiItems, isOwnItem, item, user?.id]);
+  const isDeletingItem =
+    deleteItemMutation.isPending || deleteItemMutation.isSuccess;
   const { data: serverItemReturns = [] } = useItemReturns(
-    isOwnLostItem ? item?.id : undefined,
+    isOwnLostItem && !isDeletingItem ? item?.id : undefined,
   );
   const serverReturnClaims = useMemo(
     () => toFoundReportClaims(serverItemReturns),

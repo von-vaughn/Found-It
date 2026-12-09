@@ -37,6 +37,9 @@ export const FoundItemCameraModal: React.FC<FoundItemCameraModalProps> = ({
         className="fixed inset-0 cursor-default"
       />
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Report found item"
         className={`relative z-10 my-6 w-full ${
           step === "camera"
             ? "max-w-xl"
