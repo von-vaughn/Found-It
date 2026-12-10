@@ -15,6 +15,7 @@ import {
   localTodayDate,
 } from "@/lib/date";
 import type { NewClaimRequest } from "@/types/claim";
+import { hasClaimModalInput } from "./requestModalDirty";
 
 interface OwnershipClaimFormProps {
   itemId: string;
@@ -26,6 +27,8 @@ interface OwnershipClaimFormProps {
   onSubmitClaim: (claim: NewClaimRequest) => Promise<void> | void;
   onSubmitted: () => void;
   onCancel: () => void;
+  onDirtyChange?: (isDirty: boolean) => void;
+  onSubmittingChange?: (isSubmitting: boolean) => void;
 }
 
 const labelClass =
@@ -46,6 +49,8 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
   onSubmitClaim,
   onSubmitted,
   onCancel,
+  onDirtyChange,
+  onSubmittingChange,
 }) => {
   const { data: buildings } = useBuildings();
   const buildingOptions = buildings?.map((entry) => entry.name) ?? ITEM_BUILDINGS;
@@ -86,6 +91,28 @@ export const OwnershipClaimForm: React.FC<OwnershipClaimFormProps> = ({
       locationLost.trim() &&
       importantDetails.trim(),
   );
+
+  const hasInput = hasClaimModalInput({
+    initialTitle: itemTitle,
+    initialColor: itemColor,
+    claimTitle,
+    color,
+    building,
+    dateLost,
+    timeLost,
+    locationLost,
+    additionalInfo,
+    importantDetails,
+    evidenceCount: evidenceFiles.length,
+  });
+
+  useEffect(() => {
+    onDirtyChange?.(hasInput);
+  }, [hasInput, onDirtyChange]);
+
+  useEffect(() => {
+    onSubmittingChange?.(isSubmitting);
+  }, [isSubmitting, onSubmittingChange]);
 
   const clearFieldError = (
     fieldId:

@@ -21,6 +21,7 @@ import {
   isDateTimeInFuture,
   localTodayDate,
 } from "@/lib/date";
+import { hasReturnModalInput } from "./requestModalDirty";
 
 interface FoundReportFlowProps {
   active: boolean;
@@ -33,6 +34,8 @@ interface FoundReportFlowProps {
   lostItemColor?: string;
   lostItemDate?: string;
   lostItemTime?: string;
+  onDirtyChange?: (isDirty: boolean) => void;
+  onSubmittingChange?: (isSubmitting: boolean) => void;
 }
 
 type CameraState = "starting" | "ready" | "error";
@@ -95,6 +98,8 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
   lostItemColor,
   lostItemDate = "",
   lostItemTime = "",
+  onDirtyChange,
+  onSubmittingChange,
 }) => {
   const isMobileView = useIsMobileView();
   const { data: buildings } = useBuildings();
@@ -123,6 +128,28 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const canCaptureMore = capturedPhotos.length < MAX_FOUND_PHOTOS;
+
+  const hasInput = hasReturnModalInput({
+    initialTitle: lostItemTitle,
+    initialColor: lostItemColor,
+    itemTitle,
+    color,
+    dateFound,
+    timeFound,
+    description,
+    importantDetails,
+    location,
+    building,
+    photoCount: capturedPhotos.length,
+  });
+
+  useEffect(() => {
+    onDirtyChange?.(hasInput);
+  }, [hasInput, onDirtyChange]);
+
+  useEffect(() => {
+    onSubmittingChange?.(isSubmitting);
+  }, [isSubmitting, onSubmittingChange]);
 
   // Live camera preview (desktop only — mobile uses the native camera
   // input instead).
@@ -401,9 +428,10 @@ export const FoundReportFlow: React.FC<FoundReportFlowProps> = ({
         {framed && (
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onExit}
             aria-label="Close found item flow"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-400 dark:text-neutral-500 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 dark:hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-400 dark:text-neutral-500 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 dark:hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:opacity-50 cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
