@@ -322,11 +322,13 @@ export async function updateAdminReturnOsaReceipt(
     return;
   }
   let returnRequest;
+  const receiptMeta = { changed: false };
   try {
     returnRequest = await updateReturnOsaReceipt(
       requestId,
       parsed.data.receivedByOsa,
       req.user!.sub,
+      receiptMeta,
     );
   } catch (err) {
     if (err instanceof CannotReviewOwnPostError) {
@@ -343,15 +345,17 @@ export async function updateAdminReturnOsaReceipt(
     res.status(404).json({ message: "Found report not found." });
     return;
   }
-  await recordAuditLog({
-    actorId: req.user!.sub,
-    actorEmail: req.user!.email,
-    actorRole: req.user!.role,
-    action: "updated",
-    entityType: "return",
-    entityId: returnRequest.id,
-    summary: `Marked returned item "${returnRequest.item}" as ${parsed.data.receivedByOsa ? "received by OSA" : "awaiting OSA"}`,
-  });
+  if (receiptMeta.changed) {
+    await recordAuditLog({
+      actorId: req.user!.sub,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      action: "updated",
+      entityType: "return",
+      entityId: returnRequest.id,
+      summary: `Marked returned item "${returnRequest.item}" as ${parsed.data.receivedByOsa ? "received by OSA" : "awaiting OSA"}`,
+    });
+  }
   res.json({ message: "Physical item status updated.", returnRequest });
 }
 

@@ -470,18 +470,20 @@ export function ReportsPage() {
           />
         )}
 
-        <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
-          <ReviewPager
-            page={page}
-            totalPages={pageCount}
-            rangeStart={rangeStart}
-            rangeEnd={rangeEnd}
-            totalItems={filteredRows.length}
-            itemUnitLabel={filteredRows.length === 1 ? "report" : "reports"}
-            showRange
-            onPageChange={setCurrentPage}
-          />
-        </div>
+        {filteredRows.length > 0 && (
+          <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+            <ReviewPager
+              page={page}
+              totalPages={pageCount}
+              rangeStart={rangeStart}
+              rangeEnd={rangeEnd}
+              totalItems={filteredRows.length}
+              itemUnitLabel={filteredRows.length === 1 ? "report" : "reports"}
+              showRange
+              onPageChange={setCurrentPage}
+            />
+          </div>
+        )}
       </Panel>
 
       {selectedReport && (

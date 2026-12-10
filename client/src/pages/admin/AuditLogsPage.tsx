@@ -447,18 +447,20 @@ export function AuditLogsPage() {
           </div>
         )}
 
-        <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
-          <ReviewPager
-            page={page}
-            totalPages={pageCount}
-            rangeStart={rangeStart}
-            rangeEnd={rangeEnd}
-            totalItems={filtered.length}
-            itemUnitLabel={filtered.length === 1 ? "event" : "events"}
-            showRange
-            onPageChange={setCurrentPage}
-          />
-        </div>
+        {filtered.length > 0 && (
+          <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+            <ReviewPager
+              page={page}
+              totalPages={pageCount}
+              rangeStart={rangeStart}
+              rangeEnd={rangeEnd}
+              totalItems={filtered.length}
+              itemUnitLabel={filtered.length === 1 ? "event" : "events"}
+              showRange
+              onPageChange={setCurrentPage}
+            />
+          </div>
+        )}
       </Panel>
 
       {selectedLog && (

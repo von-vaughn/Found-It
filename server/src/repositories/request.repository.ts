@@ -715,6 +715,7 @@ export async function updateReturnOsaReceipt(
   requestId: string,
   receivedByOsa: boolean,
   actorUserId?: string,
+  meta?: { changed: boolean },
 ): Promise<Claim | null> {
   const client = await pool.connect();
   let updatedId: string | null = null;
@@ -763,16 +764,23 @@ export async function updateReturnOsaReceipt(
         throw new CannotRevokeOsaReceiptError();
       }
     }
-    const { rows } = await client.query<{ id: string }>(
-      `UPDATE request
-       SET received_by_osa = $2
-       WHERE id = $1 AND kind = 'return'
-       RETURNING id`,
-      [requestId, receivedByOsa],
-    );
-    updatedId = rows[0]?.id ?? null;
+    const changed = existing[0].received_by_osa !== receivedByOsa;
+    if (meta) meta.changed = changed;
+    if (changed) {
+      const { rows } = await client.query<{ id: string }>(
+        `UPDATE request
+         SET received_by_osa = $2
+         WHERE id = $1 AND kind = 'return'
+         RETURNING id`,
+        [requestId, receivedByOsa],
+      );
+      updatedId = rows[0]?.id ?? null;
+    } else {
+      updatedId = requestId;
+    }
     if (
       updatedId &&
+      changed &&
       receivedByOsa &&
       !existing[0].received_by_osa &&
       existing[0].requester_id &&
@@ -1347,6 +1355,8 @@ export async function findActiveSchoolUserBySchoolId(
      FROM "user"
      WHERE role = 'school_user'
        AND is_active = TRUE
+       AND is_verified = TRUE
+       AND (suspended_until IS NULL OR suspended_until <= NOW())
        AND (
          LOWER(TRIM(COALESCE(school_id, ''))) = LOWER($1)
          OR (
@@ -1404,6 +1414,8 @@ export async function searchActiveSchoolUsers(
      FROM "user"
      WHERE role = 'school_user'
        AND is_active = TRUE
+       AND is_verified = TRUE
+       AND (suspended_until IS NULL OR suspended_until <= NOW())
        ${searchClause}
      ORDER BY first_name ASC, last_name ASC
      LIMIT $${params.length}`,
@@ -1540,14 +1552,27 @@ export async function createWalkInClaim(
         id: string;
         role: string;
         is_active: boolean;
+        is_verified: boolean;
+        suspended_until: Date | string | null;
       }>(
-        `SELECT id, role, is_active FROM "user" WHERE id = $1 LIMIT 1`,
+        `SELECT id, role, is_active, is_verified, suspended_until FROM "user" WHERE id = $1 LIMIT 1`,
         [input.userId],
       );
-      if (!userRows[0] || !userRows[0].is_active || userRows[0].role !== "school_user") {
+      const isSuspended =
+        Boolean(userRows[0]?.suspended_until) &&
+        new Date(userRows[0].suspended_until!).getTime() > Date.now();
+      if (
+        !userRows[0] ||
+        !userRows[0].is_active ||
+        !userRows[0].is_verified ||
+        isSuspended ||
+        userRows[0].role !== "school_user"
+      ) {
         throw new WalkInClaimError(
           400,
-          "Selected user must be an active school user account.",
+          isSuspended
+            ? "Suspended accounts cannot be used for walk-in claims."
+            : "Selected user must be an active, verified school user account.",
         );
       }
       if (userRows[0].id === item.reporter_id) {
@@ -1743,18 +1768,27 @@ export async function createWalkInReturn(
         id: string;
         role: string;
         is_active: boolean;
+        is_verified: boolean;
+        suspended_until: Date | string | null;
       }>(
-        `SELECT id, role, is_active FROM "user" WHERE id = $1 LIMIT 1`,
+        `SELECT id, role, is_active, is_verified, suspended_until FROM "user" WHERE id = $1 LIMIT 1`,
         [input.userId],
       );
+      const isSuspended =
+        Boolean(userRows[0]?.suspended_until) &&
+        new Date(userRows[0].suspended_until!).getTime() > Date.now();
       if (
         !userRows[0] ||
         !userRows[0].is_active ||
+        !userRows[0].is_verified ||
+        isSuspended ||
         userRows[0].role !== "school_user"
       ) {
         throw new WalkInReturnError(
           400,
-          "Selected user must be an active school user account.",
+          isSuspended
+            ? "Suspended accounts cannot be used for walk-in returns."
+            : "Selected user must be an active, verified school user account.",
         );
       }
       if (userRows[0].id === item.reporter_id) {

@@ -63,6 +63,13 @@ test("maps claim statuses to natural item detail header pills", () => {
     },
     { label: "Item returned", interactive: false },
   );
+  assert.deepEqual(
+    {
+      label: getItemDetailSubmissionPill("claim", "Rejected").label,
+      interactive: getItemDetailSubmissionPill("claim", "Rejected").interactive,
+    },
+    { label: "Claim rejected", interactive: true },
+  );
 });
 
 test("maps found report statuses to natural item detail header pills", () => {

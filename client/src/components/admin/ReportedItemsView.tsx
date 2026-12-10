@@ -632,18 +632,20 @@ export function ReportedItemsView({
           </div>
         )}
 
-        <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
-          <ReviewPager
-            page={safePage}
-            totalPages={totalPages}
-            rangeStart={rangeStart}
-            rangeEnd={rangeEnd}
-            totalItems={reports.length}
-            itemUnitLabel={reports.length === 1 ? "item" : "items"}
-            showRange
-            onPageChange={setPage}
-          />
-        </div>
+        {reports.length > 0 && (
+          <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+            <ReviewPager
+              page={safePage}
+              totalPages={totalPages}
+              rangeStart={rangeStart}
+              rangeEnd={rangeEnd}
+              totalItems={reports.length}
+              itemUnitLabel={reports.length === 1 ? "item" : "items"}
+              showRange
+              onPageChange={setPage}
+            />
+          </div>
+        )}
       </Panel>
     </FadeIn>
   );

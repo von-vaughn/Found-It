@@ -305,16 +305,18 @@ export async function changeUserStatus(req: Request, res: Response): Promise<voi
     res.status(400).json({ message: 'Cannot deactivate the last active admin.' });
     return;
   }
-  if (!parsed.data.isActive) await revokeAllUserTokens(target.id);
-  await recordAuditLog({
-    actorId: req.user!.sub,
-    actorEmail: req.user!.email,
-    actorRole: req.user!.role,
-    action: 'updated',
-    entityType: 'user',
-    entityId: target.id,
-    summary: `${parsed.data.isActive ? 'Activated' : 'Deactivated'} user ${target.email}`,
-  });
+  if (target.isActive !== parsed.data.isActive) {
+    if (!parsed.data.isActive) await revokeAllUserTokens(target.id);
+    await recordAuditLog({
+      actorId: req.user!.sub,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      action: 'updated',
+      entityType: 'user',
+      entityId: target.id,
+      summary: `${parsed.data.isActive ? 'Activated' : 'Deactivated'} user ${target.email}`,
+    });
+  }
   res.json({ message: parsed.data.isActive ? 'User activated.' : 'User deactivated.', user: updated });
 }
 
@@ -351,16 +353,16 @@ export async function changeUserSuspension(req: Request, res: Response): Promise
         userId: target.id,
         audience: target.role === 'school_user' ? 'user' : 'admin',
       });
+      await recordAuditLog({
+        actorId: req.user!.sub,
+        actorEmail: req.user!.email,
+        actorRole: req.user!.role,
+        action: 'updated',
+        entityType: 'user',
+        entityId: target.id,
+        summary: `Lifted suspension for ${roleDisplay(target.role).toLowerCase()} ${target.email}`,
+      });
     }
-    await recordAuditLog({
-      actorId: req.user!.sub,
-      actorEmail: req.user!.email,
-      actorRole: req.user!.role,
-      action: 'updated',
-      entityType: 'user',
-      entityId: target.id,
-      summary: `Lifted suspension for ${roleDisplay(target.role).toLowerCase()} ${target.email}`,
-    });
     res.json({ message: 'Suspension lifted.', user: updated });
     return;
   }

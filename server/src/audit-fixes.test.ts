@@ -335,6 +335,160 @@ describe('Audit Fixes Regression Suite', () => {
     assert.equal(promote.data.user.suspendedUntil, null);
   });
 
+  it('excludes suspended school users from walk-in lookups, walk-in claims, and walk-in returns', async () => {
+    const admin1 = await login(ADMIN1_EMAIL);
+    const staff = await login(STAFF_EMAIL);
+    const user = await login(USER_EMAIL);
+
+    // Assign a deterministic schoolId to the audit school_user
+    const testSchoolId = `2026-${String(RUN_ID).slice(-5)}`;
+    await pool.query(`UPDATE "user" SET school_id = $1 WHERE id = $2`, [testSchoolId, user.userId]);
+
+    // Create a Found item (staff desk post) and Lost item (staff desk post)
+    const foundRes = await api<{ item: { id: string } }>('POST', '/api/items', {
+      token: staff.token,
+      body: {
+        reportType: 'found',
+        name: 'Suspended Walk-In Found Test',
+        description: 'Testing walk-in claim guard against suspended school users.',
+        itemDate: '2026-04-01',
+        categoryId,
+        postedAsStaff: true,
+      },
+    });
+    assert.equal(foundRes.status, 201);
+    createdItemIds.push(foundRes.data.item.id);
+
+    const lostRes = await api<{ item: { id: string } }>('POST', '/api/items', {
+      token: staff.token,
+      body: {
+        reportType: 'lost',
+        name: 'Suspended Walk-In Lost Test',
+        description: 'Testing walk-in return guard against suspended school users.',
+        itemDate: '2026-04-01',
+        categoryId,
+        postedAsStaff: true,
+      },
+    });
+    assert.equal(lostRes.status, 201);
+    createdItemIds.push(lostRes.data.item.id);
+
+    // Suspend the school_user
+    const suspendRes = await api('PATCH', `/api/users/${user.userId}/suspend`, {
+      token: admin1.token,
+      body: { suspended: true, durationDays: 1, reason: 'Walk-in suspension test' },
+    });
+    assert.equal(suspendRes.status, 200);
+
+    try {
+      const lookupById = await api<{ exists: boolean }>(
+        'GET',
+        `/api/claims/admin/school-users?schoolId=${encodeURIComponent(testSchoolId)}`,
+        { token: staff.token },
+      );
+      assert.equal(lookupById.status, 200);
+      assert.equal(lookupById.data.exists, false);
+
+      const searchById = await api<{ users: Array<{ id: string }> }>(
+        'GET',
+        `/api/claims/admin/school-users?search=${encodeURIComponent(testSchoolId)}`,
+        { token: staff.token },
+      );
+      assert.equal(searchById.status, 200);
+      assert.equal(searchById.data.users.some((u) => u.id === user.userId), false);
+
+      const walkInClaim = await api('POST', '/api/claims/admin/walk-in', {
+        token: staff.token,
+        body: {
+          itemId: foundRes.data.item.id,
+          mode: 'account',
+          userId: user.userId,
+          notes: 'Should be blocked while suspended',
+        },
+      });
+      assert.equal(walkInClaim.status, 400);
+
+      const walkInReturn = await api('POST', '/api/returns/admin/walk-in', {
+        token: staff.token,
+        body: {
+          itemId: lostRes.data.item.id,
+          mode: 'account',
+          userId: user.userId,
+          claimantTitle: 'Suspended Walk-In Lost Test',
+          dateLost: '2026-04-02',
+          timeLost: '10:00',
+          location: 'Library',
+          details: 'Found it',
+          importantDetails: 'Secret mark',
+          approvalInstructions: 'Pick up at OSA',
+        },
+      });
+      assert.equal(walkInReturn.status, 400);
+    } finally {
+      await api('PATCH', `/api/users/${user.userId}/suspend`, {
+        token: admin1.token,
+        body: { suspended: false },
+      });
+    }
+  });
+
+  it('does not create spurious audit logs on no-op user status, unsuspend, or OSA receipt calls', async () => {
+    const admin1 = await login(ADMIN1_EMAIL);
+    const staff = await login(STAFF_EMAIL);
+    const user = await login(USER_EMAIL);
+
+    const beforeStatus = await api<{ logs: Array<{ id: string }> }>('GET', '/api/audit-logs?limit=1', {
+      token: admin1.token,
+    });
+    const noopActive = await api('PATCH', `/api/users/${user.userId}/status`, {
+      token: admin1.token,
+      body: { isActive: true },
+    });
+    assert.equal(noopActive.status, 200);
+    const afterStatus = await api<{ logs: Array<{ id: string }> }>('GET', '/api/audit-logs?limit=1', {
+      token: admin1.token,
+    });
+    assert.equal(afterStatus.data.logs[0]?.id, beforeStatus.data.logs[0]?.id);
+
+    const noopUnsuspend = await api('PATCH', `/api/users/${user.userId}/suspend`, {
+      token: admin1.token,
+      body: { suspended: false },
+    });
+    assert.equal(noopUnsuspend.status, 200);
+    const afterUnsuspend = await api<{ logs: Array<{ id: string }> }>('GET', '/api/audit-logs?limit=1', {
+      token: admin1.token,
+    });
+    assert.equal(afterUnsuspend.data.logs[0]?.id, beforeStatus.data.logs[0]?.id);
+
+    // No-op OSA receipt toggle on a found item already marked receivedByOsa=true
+    const itemRes = await api<{ item: { id: string } }>('POST', '/api/items', {
+      token: staff.token,
+      body: {
+        reportType: 'found',
+        name: 'No-op OSA Audit Check',
+        description: 'Found item to verify no-op OSA receipt does not duplicate audit logs.',
+        itemDate: '2026-04-01',
+        categoryId,
+        postedAsStaff: true,
+      },
+    });
+    assert.equal(itemRes.status, 201);
+    createdItemIds.push(itemRes.data.item.id);
+
+    const beforeOsa = await api<{ logs: Array<{ id: string }> }>('GET', '/api/audit-logs?limit=1', {
+      token: admin1.token,
+    });
+    const noopOsa = await api('PATCH', `/api/items/${itemRes.data.item.id}/osa-receipt`, {
+      token: staff.token,
+      body: { receivedByOsa: true },
+    });
+    assert.equal(noopOsa.status, 200);
+    const afterOsa = await api<{ logs: Array<{ id: string }> }>('GET', '/api/audit-logs?limit=1', {
+      token: admin1.token,
+    });
+    assert.equal(afterOsa.data.logs[0]?.id, beforeOsa.data.logs[0]?.id);
+  });
+
   it('allows school_user to update only own name and password via /api/auth/profile and /api/auth/password', async () => {
     const otherDevice = await login(USER_EMAIL);
     const currentDevice = await login(USER_EMAIL);

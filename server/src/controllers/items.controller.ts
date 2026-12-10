@@ -486,8 +486,9 @@ export async function updateItemOsaReceipt(req: Request, res: Response): Promise
     return;
   }
   let updated;
+  const receiptMeta = { changed: false };
   try {
-    updated = await updateOsaReceipt(id, parsed.data.receivedByOsa, req.user!.sub);
+    updated = await updateOsaReceipt(id, parsed.data.receivedByOsa, req.user!.sub, receiptMeta);
   } catch (err) {
     if (err instanceof CannotRevokeOsaReceiptError) {
       res.status(409).json({ message: err.message });
@@ -499,15 +500,17 @@ export async function updateItemOsaReceipt(req: Request, res: Response): Promise
     res.status(404).json({ message: 'Found item report not found.' });
     return;
   }
-  await recordAuditLog({
-    actorId: req.user!.sub,
-    actorEmail: req.user!.email,
-    actorRole: req.user!.role,
-    action: 'updated',
-    entityType: 'item',
-    entityId: id,
-    summary: `Marked "${updated.name}" as ${parsed.data.receivedByOsa ? 'received by OSA' : 'awaiting OSA'}`,
-  });
+  if (receiptMeta.changed) {
+    await recordAuditLog({
+      actorId: req.user!.sub,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      action: 'updated',
+      entityType: 'item',
+      entityId: id,
+      summary: `Marked "${updated.name}" as ${parsed.data.receivedByOsa ? 'received by OSA' : 'awaiting OSA'}`,
+    });
+  }
   res.json({ message: 'OSA receipt status updated.', item: updated });
 }
 

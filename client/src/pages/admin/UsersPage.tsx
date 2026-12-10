@@ -938,28 +938,30 @@ export function UsersPage() {
               </div>
             )}
 
-            <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
-              <ReviewPager
-                page={page}
-                totalPages={pageCount}
-                rangeStart={rangeStart}
-                rangeEnd={rangeEnd}
-                totalItems={filteredUsers.length}
-                itemUnitLabel={
-                  activeRole === "all" || activeRole === "school_user"
-                    ? filteredUsers.length === 1
-                      ? "user"
-                      : "users"
-                    : activeRole === "staff"
-                      ? "staff"
-                      : filteredUsers.length === 1
-                        ? "admin"
-                        : "admins"
-                }
-                showRange
-                onPageChange={setCurrentPage}
-              />
-            </div>
+            {filteredUsers.length > 0 && (
+              <div className="shrink-0 border-t border-neutral-100 px-5 py-3 dark:border-neutral-800">
+                <ReviewPager
+                  page={page}
+                  totalPages={pageCount}
+                  rangeStart={rangeStart}
+                  rangeEnd={rangeEnd}
+                  totalItems={filteredUsers.length}
+                  itemUnitLabel={
+                    activeRole === "all" || activeRole === "school_user"
+                      ? filteredUsers.length === 1
+                        ? "user"
+                        : "users"
+                      : activeRole === "staff"
+                        ? "staff"
+                        : filteredUsers.length === 1
+                          ? "admin"
+                          : "admins"
+                  }
+                  showRange
+                  onPageChange={setCurrentPage}
+                />
+              </div>
+            )}
           </Panel>
       )}
 

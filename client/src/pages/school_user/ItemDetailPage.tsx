@@ -37,9 +37,8 @@ import {
   useUpdateReturnRequest,
 } from "@/hooks/useReturns";
 import { toClientItem, toClientItems } from "@/lib/itemAdapter";
-import { extractItemDateAndTime } from "@/lib/date";
+import { extractItemDateAndTime, formatTime12Hour, parseItemEventDate } from "@/lib/date";
 import { toFoundReportClaims } from "@/lib/claimAdapter";
-import { parseItemEventDate } from "@/lib/date";
 import { UUID_RE } from "@/services/itemService";
 import type {
   ClaimRequest,
@@ -265,11 +264,11 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
 
   const existingClaim = useMemo(() => {
     if (!item) return null;
-    return (
-      submittedClaims.find(
-        (claim) => claim.itemId === item.id && claim.status !== "Rejected",
-      ) ?? null
-    );
+    const itemClaims = submittedClaims.filter((claim) => claim.itemId === item.id);
+    const activeClaim = itemClaims.find((claim) => claim.status !== "Rejected");
+    if (activeClaim) return activeClaim;
+    const rejectedClaims = itemClaims.filter((claim) => claim.status === "Rejected");
+    return rejectedClaims.length >= 2 ? rejectedClaims[0] : null;
   }, [item, submittedClaims]);
 
   const existingFoundReport = useMemo(() => {
@@ -295,7 +294,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
         submissionStatusLabel(existingFoundReport),
       );
     }
-    if (existingClaim) {
+    if (existingClaim && existingClaim.status !== "Rejected") {
       return getItemDetailSubmissionPill(
         "claim",
         simplifyClaimStatus(existingClaim.status),
@@ -308,6 +307,12 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
       return getItemDetailSubmissionPill(
         "return",
         submissionStatusLabel(existingFoundReport),
+      );
+    }
+    if (existingClaim) {
+      return getItemDetailSubmissionPill(
+        "claim",
+        simplifyClaimStatus(existingClaim.status),
       );
     }
     return null;
@@ -803,7 +808,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
                                     : "Time lost"}
                                 </dt>
                                 <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
-                                  {submission.timeLost || "Not provided"}
+                                  {formatTime12Hour(submission.timeLost) || "Not provided"}
                                 </dd>
                               </div>
                               <div className="bg-white px-3 py-3 dark:bg-neutral-900">
@@ -1030,7 +1035,7 @@ export const ItemDetailPage: React.FC<ItemDetailPageProps> = ({
                                   Time found
                                 </dt>
                                 <dd className="mt-1 font-semibold text-neutral-900 dark:text-neutral-100">
-                                  {claim.timeLost || "Not provided"}
+                                  {formatTime12Hour(claim.timeLost) || "Not provided"}
                                 </dd>
                               </div>
                               <div

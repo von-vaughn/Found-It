@@ -921,6 +921,7 @@ export async function updateOsaReceipt(
   id: string,
   receivedByOsa: boolean,
   viewerId: string,
+  meta?: { changed: boolean },
 ): Promise<Item | null> {
   const client = await pool.connect();
   let updatedCount = 0;
@@ -963,13 +964,20 @@ export async function updateOsaReceipt(
       }
     }
 
-    const { rowCount } = await client.query(
-      `UPDATE item SET received_by_osa = $2, updated_at = NOW() WHERE id = $1`,
-      [id, receivedByOsa],
-    );
-    updatedCount = rowCount ?? 0;
+    const changed = locked[0].received_by_osa !== receivedByOsa;
+    if (meta) meta.changed = changed;
+    if (changed) {
+      const { rowCount } = await client.query(
+        `UPDATE item SET received_by_osa = $2, updated_at = NOW() WHERE id = $1`,
+        [id, receivedByOsa],
+      );
+      updatedCount = rowCount ?? 0;
+    } else {
+      updatedCount = 1;
+    }
     if (
       updatedCount > 0 &&
+      changed &&
       receivedByOsa &&
       !locked[0].received_by_osa &&
       !locked[0].posted_as_staff &&
