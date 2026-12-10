@@ -147,7 +147,7 @@ function AdminAccountMenu({ labelsVisible }: AdminAccountMenuProps) {
               {email}
             </p>
           </div>
-          {user?.role === "staff" && (
+          {(user?.role === "staff" || user?.role === "admin") && (
             <button
               type="button"
               role="menuitem"
